@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -32,10 +31,9 @@ import com.meeqat.app.ui.screens.QiblaScreen
 import com.meeqat.app.ui.screens.SettingsScreen
 import com.meeqat.app.ui.screens.TodayScreen
 import com.meeqat.app.ui.theme.MeeqatTheme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,11 +55,17 @@ class SettingsAndUiInteractionTest {
     @Test
     fun settingsScreenInteractiveControlsPersistViaRealDataStoreWithoutCrashing() {
         val repo = SettingsRepository(context)
+        val pendingUpdates = ArrayDeque<(AppSettings) -> AppSettings>()
         var locationOpened = false
+
+        fun saveAfterTap(label: String) {
+            tapSetting(label)
+            val update = composeRule.runOnIdle { pendingUpdates.removeFirst() }
+            runBlocking { withTimeout(10_000L) { repo.update(update) } }
+        }
 
         composeRule.setContent {
             val settings by repo.settingsFlow.collectAsState(initial = AppSettings())
-            val scope = rememberCoroutineScope()
             MeeqatTheme {
                 SettingsScreen(
                     settings = settings,
@@ -71,9 +75,7 @@ class SettingsAndUiInteractionTest {
                     focusUpdates = false,
                     onRefreshReliability = {},
                     onOpenLocation = { locationOpened = true },
-                    onUpdateSettings = { transform ->
-                        scope.launch { repo.update(transform) }
-                    },
+                    onUpdateSettings = { pendingUpdates.addLast(it) },
                     onUpdatePrayerNotification = { _, _ -> },
                     onToggleSilentMode = {},
                     onPreviewSound = {},
@@ -89,23 +91,18 @@ class SettingsAndUiInteractionTest {
             }
         }
 
-        tapSetting("Every 12 hours")
+        saveAfterTap("Every 12 hours")
         tapSetting("Location: Makkah, SA")
         composeRule.runOnIdle { assertTrue("Location button should invoke onOpenLocation", locationOpened) }
-        tapSetting("Muslim World League")
-        tapSetting("Hanafi (2x Shadow)")
-        tapSetting("Seventh of the Night")
+        saveAfterTap("Muslim World League")
+        saveAfterTap("Hanafi (2x Shadow)")
+        saveAfterTap("Seventh of the Night")
 
-        runBlocking {
-            withTimeout(10_000L) {
-                repo.settingsFlow.first {
-                    it.updateCheckInterval == UpdateCheckInterval.EVERY_12H &&
-                        it.calculationMethod == CalculationMethodOption.MUSLIM_WORLD_LEAGUE &&
-                        it.madhab == MadhabOption.HANAFI &&
-                        it.highLatitudeRule == HighLatitudeOption.SEVENTH_OF_THE_NIGHT
-                }
-            }
-        }
+        val persisted = runBlocking { withTimeout(10_000L) { repo.getCurrent() } }
+        assertEquals(UpdateCheckInterval.EVERY_12H, persisted.updateCheckInterval)
+        assertEquals(CalculationMethodOption.MUSLIM_WORLD_LEAGUE, persisted.calculationMethod)
+        assertEquals(MadhabOption.HANAFI, persisted.madhab)
+        assertEquals(HighLatitudeOption.SEVENTH_OF_THE_NIGHT, persisted.highLatitudeRule)
     }
 
     @Test

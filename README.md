@@ -36,7 +36,7 @@ Install JDK 21 and the Android SDK Platform 35. Meeqat uses Kotlin and Jetpack C
 
 ## Automated GitHub releases
 
-Push a new stable version tag such as `v1.0.2`. GitHub Actions builds from the tagged commit, runs tests and lint, verifies APK alignment and signing, and publishes the APK with its SHA-256 checksum. To supply release notes, add `.github/releases/<tag>.md` to the tagged commit.
+Push a new stable version tag. GitHub Actions builds from the tagged commit, runs tests and lint, verifies APK alignment and signing, and publishes the APK with its SHA-256 checksum. To supply release notes, add `.github/releases/<tag>.md` to the tagged commit.
 
 The release workflow uses four Actions secrets (`SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`). Keep a secure backup of the key and use the same key for every release so Android can install updates over earlier releases.
 
