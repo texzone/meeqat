@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.meeqat.app.ui.MeeqatViewModel
 import com.meeqat.app.ui.screens.AlarmsScreen
@@ -149,10 +151,15 @@ private fun MeeqatRootApp(
     val statusToast by viewModel.statusToast.collectAsState()
     val deepLink by deepLinkFlow.collectAsState()
 
-    var currentTab by remember { mutableStateOf(MeeqatTab.TODAY) }
-    var showSettings by remember { mutableStateOf(false) }
-    var focusUpdates by remember { mutableStateOf(false) }
-    var showLocation by remember { mutableStateOf(false) }
+    var currentTab by rememberSaveable { mutableStateOf(MeeqatTab.TODAY) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var focusUpdates by rememberSaveable { mutableStateOf(false) }
+    var showLocation by rememberSaveable { mutableStateOf(false) }
+    val setup = settings.needsLocationSetup && !showSettings && currentTab == MeeqatTab.TODAY
+    val closeLocation = {
+        if (setup) viewModel.dismissLocationSetup()
+        showLocation = false
+    }
 
     LaunchedEffect(deepLink) {
         when (deepLink) {
@@ -173,9 +180,7 @@ private fun MeeqatRootApp(
     }
 
     // Native Back navigation from Settings & Location modals back to main tabs
-    BackHandler(enabled = showLocation) {
-        showLocation = false
-    }
+    BackHandler(enabled = showLocation || setup, onBack = closeLocation)
     BackHandler(enabled = !showLocation && showSettings) {
         viewModel.stopPreviewAudio()
         showSettings = false
@@ -204,7 +209,8 @@ private fun MeeqatRootApp(
             .statusBarsPadding(),
     ) {
         when {
-            showLocation -> LocationScreen(
+            showLocation || setup -> LocationScreen(
+                isSetup = setup,
                 currentLocation = settings.location,
                 cityResults = cityResults,
                 isLocating = isLocating,
@@ -212,7 +218,7 @@ private fun MeeqatRootApp(
                 onSelectCity = viewModel::selectOfflineCity,
                 onSubmitCoordinates = viewModel::selectManualCoordinates,
                 onUseCurrentGps = viewModel::detectCurrentLocation,
-                onClose = { showLocation = false },
+                onClose = closeLocation,
             )
 
             showSettings -> SettingsScreen(
@@ -343,6 +349,7 @@ private fun FloatingGlassNavBar(
             val isSelected = tab == selected
             Row(
                 modifier = Modifier
+                    .then(if (isSelected) Modifier.weight(1f, fill = false) else Modifier)
                     .clip(CircleShape)
                     .background(if (isSelected) ChampagneGold else Color.Transparent)
                     .clickable { onSelect(tab) }
@@ -359,6 +366,8 @@ private fun FloatingGlassNavBar(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(tab.labelRes),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         style = MeeqatTypography.labelLarge,
                         color = ObsidianDeep,
                     )

@@ -49,4 +49,13 @@
     <string name="alarm_mode_percent_elapsed">نسبة الانقضاء</string>
     <string name="alarm_mode_from_start">من البداية</string>
     <string name="system_language">النظام</string>
+    <string name="widget_small_label">ميقات — الصلاة التالية</string>
+    <string name="widget_medium_label">ميقات — مواقيت اليوم</string>
+    <string name="widget_strip_label">ميقات — العد التنازلي</string>
+    <string name="widget_small_desc">الصلاة الحالية ووقت الصلاة التالية.</string>
+    <string name="widget_medium_desc">المواقيت الستة لليوم.</string>
+    <string name="widget_strip_desc">الوقت المتبقي لكل صلاة من الصلوات الخمس. ‎+1 يعني غدًا.</string>
+    <string name="widget_next">التالية · %s</string>
+    <string name="widget_now">الآن · %s</string>
+    <string name="widget_in">بعد %s</string>
 </resources>

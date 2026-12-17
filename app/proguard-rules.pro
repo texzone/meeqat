@@ -21,13 +21,6 @@
     <methods>;
 }
 
-# Reinforce Jetpack Glance protobuf-lite keep rules under R8 full mode
--keep class androidx.glance.appwidget.proto.** { *; }
--keepclassmembers class * extends androidx.glance.appwidget.protobuf.GeneratedMessageLite {
-    <fields>;
-    <methods>;
-}
-
 -keepattributes *Annotation*
 
 # kotlinx-datetime references optional kotlinx-serialization annotations unused at runtime

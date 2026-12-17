@@ -167,6 +167,16 @@ class ReviewRegressionsTest {
     }
 
     @Test
+    fun locationSetupRemainsPendingUntilAChoiceAndStaysDismissed() = runTest {
+        val repo = SettingsRepository(context)
+        assertTrue(repo.getCurrent().needsLocationSetup)
+        repo.update { it.copy(updateWifiOnly = false) }
+        assertTrue(repo.getCurrent().needsLocationSetup)
+        repo.update { it.copy(needsLocationSetup = false) }
+        assertFalse(SettingsRepository(context).getCurrent().needsLocationSetup)
+    }
+
+    @Test
     fun freshInstallEmptyDataStoreDefaultsToMakkahAndSchedulesAlarmsAndNotifications() = runTest {
         val freshSettings = SettingsRepository(context).getCurrent()
         assertTrue("Fresh install location must be configured", freshSettings.location.isConfigured)

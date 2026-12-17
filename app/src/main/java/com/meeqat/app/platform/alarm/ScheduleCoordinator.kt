@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.UserManager
-import androidx.glance.appwidget.updateAll
 import com.meeqat.app.MainActivity
 import com.meeqat.app.R
 import com.meeqat.app.data.db.AlarmRepository
@@ -21,8 +20,7 @@ import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
 import com.meeqat.app.platform.notification.AthanTriggerReceiver
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
-import com.meeqat.app.widget.MediumMeeqatWidget
-import com.meeqat.app.widget.SmallMeeqatWidget
+import com.meeqat.app.widget.PrayerWidgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -88,10 +86,7 @@ object ScheduleCoordinator {
 
             if (isUnlocked) {
                 runCatching { RescheduleWorker.ensureScheduled(appCtx) }
-                runCatching {
-                    SmallMeeqatWidget().updateAll(appCtx)
-                    MediumMeeqatWidget().updateAll(appCtx)
-                }
+                PrayerWidgets.refresh(appCtx)
             }
             summary
         }

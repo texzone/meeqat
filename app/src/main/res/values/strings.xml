@@ -47,7 +47,7 @@
     <string name="hijri_civil">Islamic Civil</string>
     <string name="hijri_tabular">Islamic Tabular</string>
     <string name="alarm_mode_before_end">Before End</string>
-    <string name="alarm_mode_percent_elapsed">% Elapsed</string>
+    <string name="alarm_mode_percent_elapsed" formatted="false">% Elapsed</string>
     <string name="alarm_mode_from_start">From Start</string>
     <string name="isha_end_next_fajr">Next Day\'s Fajr</string>
     <string name="isha_end_midnight">Islamic Midnight</string>
@@ -56,12 +56,12 @@
     <string name="prayer_alarms_title">Prayer Alarms</string>
     <string name="qibla_astrolabe_title">Qibla Astrolabe</string>
     <string name="timetable_title">Timetable</string>
-    <string name="reliability_title">Reliability Health Check</string>
-    <string name="updates_title">App Updates (GitHub Releases)</string>
-    <string name="calculation_title">Prayer Calculation</string>
-    <string name="audio_notifications_title">Audio &amp; Prayer Notifications</string>
-    <string name="personalization_title">Personalization &amp; Language</string>
-    <string name="privacy_title">Privacy &amp; Open Source</string>
+    <string name="reliability_title">Alarm permissions</string>
+    <string name="updates_title">App updates</string>
+    <string name="calculation_title">Prayer calculation</string>
+    <string name="audio_notifications_title">Sound &amp; notifications</string>
+    <string name="personalization_title">Appearance &amp; language</string>
+    <string name="privacy_title">Privacy &amp; licenses</string>
     <string name="add_alarm">Add alarm</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
@@ -73,6 +73,11 @@
     <string name="dismiss">Dismiss</string>
     <string name="snooze">Snooze</string>
     <string name="stop_audio">Stop Audio</string>
+    <string name="widget_strip_label">Meeqat — Prayer countdowns</string>
+    <string name="widget_strip_desc">Times and live countdowns to all five prayers. +1 means tomorrow.</string>
+    <string name="widget_next">Next · %s</string>
+    <string name="widget_now">Now · %s</string>
+    <string name="widget_in">in %s</string>
     <string name="widget_small_label">Meeqat — Next Prayer</string>
     <string name="widget_medium_label">Meeqat — Daily Schedule</string>
     <string name="widget_small_desc">Current prayer and exact next prayer time.</string>

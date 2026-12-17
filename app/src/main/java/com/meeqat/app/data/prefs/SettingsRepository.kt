@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.meeqat.app.BuildConfig
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.CalculationMethodOption
@@ -27,7 +26,6 @@ import com.meeqat.app.domain.model.UpdateCheckInterval
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.time.ZoneId
 
 private val Context.meeqatDataStore: DataStore<Preferences> by preferencesDataStore(name = "meeqat_settings")
 
@@ -63,7 +61,7 @@ class SettingsRepository(private val context: Context) {
         val BANNER_NEW = stringPreferencesKey("banner_new_method")
         val BANNER_CC = stringPreferencesKey("banner_cc")
 
-        val GITHUB_REPO = stringPreferencesKey("github_repo")
+        val NEEDS_LOCATION_SETUP = booleanPreferencesKey("needs_location_setup")
         val UPDATE_INTERVAL = stringPreferencesKey("update_interval")
         val UPDATE_WIFI_ONLY = booleanPreferencesKey("update_wifi_only")
         val AVAILABLE_UPDATE_TAG = stringPreferencesKey("available_update_tag")
@@ -76,7 +74,9 @@ class SettingsRepository(private val context: Context) {
         fun adjMin(p: PrayerType) = intPreferencesKey("adj_min_${p.storageKey}")
     }
 
-    val settingsFlow: Flow<AppSettings> = context.meeqatDataStore.data.map { prefs ->
+    val settingsFlow: Flow<AppSettings> = context.meeqatDataStore.data.map(::readSettings)
+
+    private fun readSettings(prefs: Preferences): AppSettings {
         val storedLocName = prefs[Keys.LOC_NAME]?.trim().orEmpty()
         val isFreshInstall = storedLocName.isEmpty()
         val loc = if (isFreshInstall) {
@@ -135,7 +135,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.HANDLED_COUNTRY]?.ifBlank { null }
         }
 
-        AppSettings(
+        return AppSettings(
             location = loc,
             calculationMethod = resolvedMethod,
             madhab = MadhabOption.fromStorageKey(prefs[Keys.MADHAB]),
@@ -156,7 +156,7 @@ class SettingsRepository(private val context: Context) {
             ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(prefs[Keys.ISHA_END_MODE]),
             handledAutoMethodCountry = resolvedHandledCountry,
             pendingMethodBanner = banner,
-            githubRepo = prefs[Keys.GITHUB_REPO] ?: BuildConfig.DEFAULT_GITHUB_REPO,
+            needsLocationSetup = prefs[Keys.NEEDS_LOCATION_SETUP] ?: isFreshInstall,
             updateCheckInterval = UpdateCheckInterval.fromStorageKey(prefs[Keys.UPDATE_INTERVAL]),
             updateWifiOnly = prefs[Keys.UPDATE_WIFI_ONLY] ?: true,
             availableUpdateTag = prefs[Keys.AVAILABLE_UPDATE_TAG]?.ifBlank { null },
@@ -166,13 +166,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun getCurrent(): AppSettings = settingsFlow.first()
 
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings {
-        val updated = transform(getCurrent())
-        save(updated)
-        return updated
-    }
-
-    suspend fun save(settings: AppSettings) {
-        context.meeqatDataStore.edit { prefs ->
+        val updated = context.meeqatDataStore.edit { prefs ->
+            val settings = transform(readSettings(prefs))
             prefs[Keys.LOC_NAME] = settings.location.name
             prefs[Keys.LOC_LAT] = settings.location.latitude
             prefs[Keys.LOC_LON] = settings.location.longitude
@@ -217,7 +212,7 @@ class SettingsRepository(private val context: Context) {
                 prefs.remove(Keys.BANNER_CC)
             }
 
-            prefs[Keys.GITHUB_REPO] = settings.githubRepo.trim()
+            prefs[Keys.NEEDS_LOCATION_SETUP] = settings.needsLocationSetup
             prefs[Keys.UPDATE_INTERVAL] = settings.updateCheckInterval.storageKey
             prefs[Keys.UPDATE_WIFI_ONLY] = settings.updateWifiOnly
             if (!settings.availableUpdateTag.isNullOrBlank()) {
@@ -238,5 +233,10 @@ class SettingsRepository(private val context: Context) {
                 prefs[Keys.adjMin(p)] = notif.timeAdjustmentMinutes.coerceIn(-190, 190)
             }
         }
+        return readSettings(updated)
+    }
+
+    suspend fun save(settings: AppSettings) {
+        update { settings }
     }
 }

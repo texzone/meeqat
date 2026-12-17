@@ -5,17 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,20 +24,27 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,21 +56,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +100,15 @@ import com.meeqat.app.ui.theme.ObsidianCard
 import com.meeqat.app.ui.theme.ObsidianDeep
 import com.meeqat.app.ui.theme.ObsidianElevated
 import com.meeqat.app.ui.theme.SubtleBorder
-import kotlinx.coroutines.delay
+
+private enum class Section(val title: Int, val icon: ImageVector) {
+    CALCULATION(R.string.calculation_title, Icons.Rounded.Schedule),
+    ALERTS(R.string.audio_notifications_title, Icons.Rounded.Notifications),
+    PERMISSIONS(R.string.reliability_title, Icons.Rounded.Alarm),
+    APPEARANCE(R.string.personalization_title, Icons.Rounded.Language),
+    UPDATES(R.string.updates_title, Icons.Rounded.CloudDownload),
+    ABOUT(R.string.privacy_title, Icons.Rounded.Shield),
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -116,17 +129,17 @@ fun SettingsScreen(
     onTestAlarm5s: () -> Unit,
     onTestAthan5s: () -> Unit,
     onSaveGithubToken: (String) -> Unit,
-    onCheckUpdatesNow: (String?) -> Unit,
+    onCheckUpdatesNow: () -> Unit,
     onDownloadUpdate: (GitHubReleaseInfo) -> Unit,
     onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(Unit) { onRefreshReliability() }
-    LaunchedEffect(focusUpdates) {
-        if (focusUpdates) listState.animateScrollToItem(2)
+    var section by rememberSaveable(focusUpdates) { mutableStateOf(if (focusUpdates) Section.UPDATES else null) }
+    var prayer by rememberSaveable(focusUpdates) { mutableStateOf<PrayerType?>(null) }
+    val back = {
+        if (prayer != null) prayer = null else section = null
     }
+    BackHandler(enabled = section != null, onBack = back)
+    LaunchedEffect(Unit) { onRefreshReliability() }
 
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         onRefreshReliability()
@@ -135,34 +148,367 @@ fun SettingsScreen(
         if (uri != null) onImportCustomAudio(uri)
     }
 
-    var repoDraft by remember(settings.githubRepo) { mutableStateOf(settings.githubRepo) }
     var patDraft by remember { mutableStateOf("") }
-    var expandedPrayer by remember { mutableStateOf<PrayerType?>(null) }
-
-    // Debounced local map for custom prayer names so fast typing never jumps the cursor or storms ScheduleCoordinator
-    val customNameDrafts = remember {
-        mutableStateMapOf<PrayerType, String>().apply {
-            PrayerType.entries.forEach { p -> put(p, settings.customNames[p].orEmpty()) }
-        }
+    val lang = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore(',').substringBefore('-')
+    val selectedPrayer = prayer
+    val title = when {
+        selectedPrayer != null -> settings.customNameOrNull(selectedPrayer) ?: stringResource(selectedPrayer.labelRes)
+        else -> stringResource(section?.title ?: R.string.settings)
     }
-    val draftSnapshot = customNameDrafts.toMap()
-    LaunchedEffect(draftSnapshot) {
-        val currentStored = PrayerType.entries.associateWith { settings.customNames[it].orEmpty() }
-        if (draftSnapshot != currentStored) {
-            delay(550L)
-            onUpdateSettings { curr ->
-                val cleaned = buildMap {
-                    draftSnapshot.forEach { (p, v) -> if (v.isNotBlank()) put(p, v.trim()) }
+    Column(
+        modifier = Modifier.fillMaxSize().background(ObsidianDeep).navigationBarsPadding().imePadding()
+            .padding(horizontal = 18.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (section != null) {
+                IconButton(onClick = back) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ChampagneGold)
                 }
-                curr.copy(customNames = cleaned)
+            }
+            Text(
+                title, modifier = Modifier.weight(1f),
+                style = if (section == null) MeeqatTypography.displaySerif else MeeqatTypography.headlineSerif,
+                color = IvoryText, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Close", tint = IvoryText) }
+        }
+        key(section, prayer) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (section) {
+                    null -> {
+                        SettingLink(stringResource(R.string.location), settings.location.name, Icons.Rounded.MyLocation, onOpenLocation)
+                        Section.entries.forEach { page ->
+                            val summary = when (page) {
+                                Section.CALCULATION -> stringResource(settings.calculationMethod.labelRes)
+                                Section.ALERTS -> if (settings.isSilentMode) "Silent · Reminders and offsets" else "Athan, reminders and time offsets"
+                                Section.PERMISSIONS -> {
+                                    val count = listOf(reliability.notificationsGranted, reliability.exactAlarmsGranted,
+                                        reliability.fullScreenIntentGranted, reliability.ignoringBatteryOptimizations).count { !it }
+                                    when (count) {
+                                        0 -> "Ready · Test alarm and Athan"
+                                        1 -> "1 permission to review"
+                                        else -> "$count permissions to review"
+                                    }
+                                }
+                                Section.APPEARANCE -> "Sky theme, language and prayer names"
+                                Section.UPDATES -> settings.availableUpdateTag?.let { "Update available · $it" } ?: "Meeqat ${BuildConfig.VERSION_NAME}"
+                                Section.ABOUT -> "Data use and credits"
+                            }
+                            SettingLink(stringResource(page.title), summary, page.icon) { section = page }
+                        }
+                    }
+                    Section.CALCULATION -> {
+                        ChoiceSetting("Calculation method", settings.calculationMethod, CalculationMethodOption.entries,
+                            { stringResource(it.labelRes) }) { method -> onUpdateSettings { it.copy(calculationMethod = method) } }
+                        ChoiceSetting("Asr method", settings.madhab, MadhabOption.entries,
+                            { stringResource(it.labelRes) }) { method -> onUpdateSettings { it.copy(madhab = method) } }
+                        ChoiceSetting("High latitude rule", settings.highLatitudeRule, HighLatitudeOption.entries,
+                            { stringResource(it.labelRes) }) { rule -> onUpdateSettings { it.copy(highLatitudeRule = rule) } }
+                        val recommended = HighLatitudeOption.recommendedFor(settings.location.latitude)
+                        Text("Recommended for ${settings.location.name} · ${stringResource(recommended.labelRes)}",
+                            style = MeeqatTypography.bodyMedium, color = MutedIvory)
+                    }
+                    Section.ALERTS -> if (selectedPrayer != null) {
+                        val cfg = settings.prayerNotifications[selectedPrayer] ?: PerPrayerNotificationConfig.defaultFor(selectedPrayer)
+                        PrayerControls(cfg) { change -> onUpdatePrayerNotification(selectedPrayer, change) }
+                    } else {
+                        SettingsPanel {
+                            ToggleSetting("Silent mode", settings.isSilentMode, "Show alerts without sound", onToggleSilentMode)
+                            ToggleSetting("Use alarm priority", settings.highReliabilityAthan, "Use if Athan alerts arrive late") { enabled ->
+                                onUpdateSettings { it.copy(highReliabilityAthan = enabled) }
+                            }
+                        }
+                        ChoiceSetting("Alert sound", settings.selectedSound, MeeqatSound.entries, { sound ->
+                            if (sound == MeeqatSound.CUSTOM_IMPORTED && !settings.customAudioDisplayName.isNullOrBlank()) {
+                                settings.customAudioDisplayName
+                            } else stringResource(sound.labelRes)
+                        }) { sound ->
+                            if (sound == MeeqatSound.CUSTOM_IMPORTED && settings.customAudioFilePath.isNullOrBlank()) {
+                                audioPickerLauncher.launch(arrayOf("audio/*"))
+                            } else {
+                                onUpdateSettings { it.copy(selectedSound = sound) }
+                                onPreviewSound(sound)
+                            }
+                        }
+                        ChoiceSetting("Playback duration", settings.playbackDuration, AudioPlaybackDuration.entries,
+                            { stringResource(it.labelRes) }) { duration -> onUpdateSettings { it.copy(playbackDuration = duration) } }
+                        OutlinedButton(onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.AudioFile, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Import audio")
+                        }
+                        Text("Alerts and time offsets", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                        PrayerType.entries.forEach { p ->
+                            val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
+                            val alert = if (cfg.athanAlertEnabled) "Alert on" else "Alert off"
+                            val reminder = if (cfg.reminderEnabled) "${cfg.reminderMinutesBefore} min early" else "No reminder"
+                            val offset = if (cfg.timeAdjustmentMinutes != 0) " · ${offsetText(cfg)}" else ""
+                            SettingLink(settings.customNameOrNull(p) ?: stringResource(p.labelRes), "$alert · $reminder$offset") { prayer = p }
+                        }
+                    }
+                    Section.PERMISSIONS -> AlarmPermissions(reliability, { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        onTestAlarm5s, onTestAthan5s)
+                    Section.APPEARANCE -> {
+                        SettingsPanel {
+                            ToggleSetting("Living sky", settings.dynamicSkyTheme, "Change the sky colors with each prayer") { enabled ->
+                                onUpdateSettings { it.copy(dynamicSkyTheme = enabled) }
+                            }
+                        }
+                        val langs = listOf(
+                            null to stringResource(R.string.system_language),
+                            "en" to "English",
+                            "ar" to "العربية",
+                            "tr" to "Türkçe",
+                            "id" to "Indonesia",
+                            "ms" to "Melayu",
+                            "ur" to "اردو",
+                            "fr" to "Français",
+                            "de" to "Deutsch",
+                            "es" to "Español",
+                        )
+                        val selected = langs.firstOrNull { it.first == lang } ?: langs.first()
+                        ChoiceSetting("App language", selected, langs, { it.second }) { onSetLanguage(it.first) }
+                        Text("Prayer names", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                        Text("Leave a name blank to use the default.", style = MeeqatTypography.bodyMedium, color = MutedIvory)
+                        PrayerType.entries.forEach { p ->
+                            val default = stringResource(p.labelRes)
+                            var editing by rememberSaveable { mutableStateOf(false) }
+                            SettingLink(default, settings.customNameOrNull(p) ?: "Default") { editing = true }
+                            if (editing) {
+                                var name by rememberSaveable { mutableStateOf(settings.customNames[p].orEmpty()) }
+                                AlertDialog(
+                                    onDismissRequest = { editing = false },
+                                    title = { Text(default) },
+                                    text = {
+                                        OutlinedTextField(
+                                            value = name, onValueChange = { name = it },
+                                            placeholder = { Text(default) }, singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            onUpdateSettings { current ->
+                                                val names = current.customNames.toMutableMap()
+                                                if (name.isBlank()) names.remove(p) else names[p] = name.trim()
+                                                current.copy(customNames = names)
+                                            }
+                                            editing = false
+                                        }) { Text(stringResource(R.string.save)) }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Section.UPDATES -> {
+                        Text("Meeqat ${BuildConfig.VERSION_NAME} · ${BuildConfig.DEFAULT_GITHUB_REPO}", style = MeeqatTypography.bodyMedium, color = MutedIvory)
+                        Button(
+                            onClick = onCheckUpdatesNow,
+                            enabled = updaterState !is UpdaterUiState.Checking && updaterState !is UpdaterUiState.Downloading,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Check for updates")
+                        }
+                        UpdateStatus(updaterState, reliability, onDownloadUpdate)
+                        ChoiceSetting("Automatic checks", settings.updateCheckInterval, UpdateCheckInterval.entries, { it.label }) { interval ->
+                            onUpdateSettings { it.copy(updateCheckInterval = interval) }
+                        }
+                        if (settings.updateCheckInterval != UpdateCheckInterval.OFF) {
+                            ToggleSetting("Unmetered networks only", settings.updateWifiOnly) { enabled ->
+                                onUpdateSettings { it.copy(updateWifiOnly = enabled) }
+                            }
+                        }
+                        var advanced by rememberSaveable { mutableStateOf(false) }
+                        TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide advanced settings" else "Advanced settings") }
+                        if (advanced) {
+                            OutlinedTextField(
+                                value = patDraft,
+                                onValueChange = { patDraft = it },
+                                label = { Text("Optional GitHub token") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = ChampagneGold) },
+                                singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(enabled = patDraft.isNotBlank(), onClick = {
+                                    onSaveGithubToken(patDraft)
+                                    patDraft = ""
+                                }) { Text("Save token") }
+                                if (hasSavedToken) {
+                                    TextButton(onClick = { onSaveGithubToken("") }) { Text("Clear token") }
+                                }
+                            }
+                        }
+                    }
+                    Section.ABOUT -> SettingsPanel {
+                        Text("Meeqat calculates prayer times, finds cities and runs alarms on this device. It uses GitHub to check for and download updates. It does not collect analytics.",
+                            style = MeeqatTypography.bodyMedium, color = IvoryText)
+                        HorizontalDivider(color = SubtleBorder)
+                        Text("Meeqat and Adhan Kotlin (MIT) · GeoNames (CC BY 4.0) · Athan by Aaqib Azeez and Adam-synagda (CC0) · Cormorant Garamond, Amiri and Plus Jakarta Sans (SIL OFL 1.1).",
+                            style = MeeqatTypography.bodyMedium, color = MutedIvory)
+                    }
+                }
             }
         }
     }
+}
 
-    val activeLanguageTag = remember(AppCompatDelegate.getApplicationLocales()) {
-        AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore(',').ifBlank { null }
+@Composable
+private fun SettingsPanel(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(ObsidianCard, RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
+}
+
+private fun offsetText(cfg: PerPrayerNotificationConfig): String =
+    (if (cfg.timeAdjustmentMinutes > 0) "+" else "") + "${cfg.timeAdjustmentMinutes} min"
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PrayerControls(cfg: PerPrayerNotificationConfig, change: ((PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit) {
+    SettingsPanel {
+        ToggleSetting("Prayer alert", cfg.athanAlertEnabled) { on -> change { it.copy(athanAlertEnabled = on) } }
+        ToggleSetting("Early reminder", cfg.reminderEnabled) { on -> change { it.copy(reminderEnabled = on) } }
+        if (cfg.reminderEnabled) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(5, 10, 15, 30).forEach { minutes ->
+                    FilterChip(
+                        selected = minutes == cfg.reminderMinutesBefore,
+                        onClick = { change { it.copy(reminderMinutesBefore = minutes) } },
+                        label = { Text("$minutes min", style = MeeqatTypography.labelMedium, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
+                    )
+                }
+            }
+        }
     }
+    SettingsPanel {
+        Text("Time offset", style = MeeqatTypography.titleMedium, color = IvoryText)
+        Text("Each tap changes the time by 1 minute.", style = MeeqatTypography.bodyMedium, color = MutedIvory)
+        NumberStepper(offsetText(cfg), cfg.timeAdjustmentMinutes, -190..190) { step ->
+            change { it.copy(timeAdjustmentMinutes = (it.timeAdjustmentMinutes + step).coerceIn(-190, 190)) }
+        }
+        TextButton(onClick = { change { it.copy(timeAdjustmentMinutes = 0) } }, enabled = cfg.timeAdjustmentMinutes != 0) {
+            Text("Reset offset")
+        }
+    }
+}
 
+@Composable
+private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityStatus, onDownloadUpdate: (GitHubReleaseInfo) -> Unit) {
+    val context = LocalContext.current
+    when (updaterState) {
+        UpdaterUiState.Idle -> Unit
+        UpdaterUiState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = ChampagneGold, strokeWidth = 2.dp)
+            Text("Checking GitHub Releases…", style = MeeqatTypography.bodyMedium, color = MutedIvory)
+        }
+        is UpdaterUiState.UpToDate -> Text(
+            text = "Up to date (latest release: ${updaterState.latestTag})",
+            style = MeeqatTypography.bodyMedium,
+            color = Color(0xFF7FD1AE),
+        )
+        is UpdaterUiState.Error -> Text(
+            text = updaterState.message,
+            style = MeeqatTypography.labelSmall,
+            color = Color(0xFFE07A5F),
+        )
+        is UpdaterUiState.Available -> {
+            val rel = updaterState.release
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ObsidianElevated)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Update Available: ${rel.tagName}", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                if (rel.body.isNotBlank()) {
+                    Text(rel.body.take(360), style = MeeqatTypography.labelSmall, color = MutedIvory)
+                }
+                Button(
+                    onClick = { onDownloadUpdate(rel) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
+                ) {
+                    Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Download update", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        is UpdaterUiState.Downloading -> {
+            val pct = if (updaterState.totalBytes > 0L) {
+                (updaterState.downloadedBytes.toFloat() / updaterState.totalBytes.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            Text(
+                text = "Downloading ${updaterState.release.tagName}… ${(pct * 100).toInt()}%",
+                style = MeeqatTypography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = ChampagneGold,
+            )
+            LinearProgressIndicator(
+                progress = { pct },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                color = ChampagneGold,
+            )
+        }
+        is UpdaterUiState.ReadyToInstall -> {
+            val canInstall = reliability.canInstallUnknownApps
+            Text(
+                text = if (updaterState.sha256Verified) {
+                    "SHA-256 checksum & APK package verified."
+                } else {
+                    "APK package verified (no .sha256 asset was attached to this release)."
+                },
+                style = MeeqatTypography.labelSmall,
+                color = if (updaterState.sha256Verified) Color(0xFF7FD1AE) else Color(0xFFF0B45B),
+            )
+            Button(
+                onClick = {
+                    if (!canInstall) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                },
+                            )
+                        }
+                    } else {
+                        val installIntent = GitHubReleaseClient.buildInstallIntent(context, updaterState.apkFile)
+                        runCatching { context.startActivity(installIntent) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
+            ) {
+                Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (canInstall) "Install ${updaterState.release.tagName}" else "Allow installation",
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotifications: () -> Unit, onTestAlarm5s: () -> Unit, onTestAthan5s: () -> Unit) {
+    val context = LocalContext.current
     val oemManufacturer = remember { Build.MANUFACTURER.orEmpty() }
     val oemHint = remember(oemManufacturer) {
         when {
@@ -177,573 +523,70 @@ fun SettingsScreen(
             oemManufacturer.contains("vivo", true) ->
                 "Vivo: Battery → High background power consumption → enable Meeqat."
             else ->
-                "Pixel / AOSP: Disabling Battery Optimization above ensures reliable Doze delivery."
+                "If alarms run late, check that Android allows Meeqat to run in the background."
         }
     }
-
-    LazyColumn(
-        state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianDeep)
-            .navigationBarsPadding()
-            .imePadding(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(stringResource(R.string.settings), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
-                    Text("Meeqat v${BuildConfig.VERSION_NAME}", style = MeeqatTypography.labelSmall, color = ChampagneGold)
+    SettingsPanel {
+        HealthRow(
+            label = "Notifications",
+            ok = reliability.notificationsGranted,
+            actionLabel = "Grant",
+            onFix = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    requestNotifications()
                 }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = IvoryText)
-                }
-            }
-        }
-
-        // 1. Reliability Health Check
-        item {
-            SettingsCard(
-                title = stringResource(R.string.reliability_title),
-                subtitle = "Guarantee alarms & Athan survive Doze, reboots & OEM battery managers",
-            ) {
-                HealthRow(
-                    label = "Notifications Permission",
-                    ok = reliability.notificationsGranted,
-                    actionLabel = "Grant",
-                    onFix = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    },
-                )
-                HealthRow(
-                    label = "Exact Alarms Permission",
-                    ok = reliability.exactAlarmsGranted,
-                    actionLabel = "Enable",
-                    onFix = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    },
-                                )
-                            }
-                        }
-                    },
-                )
-                HealthRow(
-                    label = "Lock-Screen Full-Screen Alarm UI",
-                    ok = reliability.fullScreenIntentGranted,
-                    actionLabel = "Allow",
-                    onFix = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    },
-                                )
-                            }
-                        }
-                    },
-                )
-                HealthRow(
-                    label = "Unrestricted Battery (Doze Exemption)",
-                    ok = reliability.ignoringBatteryOptimizations,
-                    actionLabel = "Exempt",
-                    onFix = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                    data = Uri.parse("package:${context.packageName}")
-                                },
-                            )
-                        }
-                    },
-                )
-                Text(oemHint, style = MeeqatTypography.labelSmall, color = MutedIvory)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = onTestAlarm5s,
-                        modifier = Modifier.weight(1f),
-                        shape = CircleShape,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
-                    ) {
-                        Text("Test Alarm (5s)", color = ChampagneGold, style = MeeqatTypography.labelSmall)
-                    }
-                    OutlinedButton(
-                        onClick = onTestAthan5s,
-                        modifier = Modifier.weight(1f),
-                        shape = CircleShape,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, SubtleBorder),
-                    ) {
-                        Text("Test Athan (5s)", color = IvoryText, style = MeeqatTypography.labelSmall)
-                    }
-                }
-            }
-        }
-
-        // 2. GitHub Releases Self-Updater
-        item {
-            SettingsCard(
-                title = stringResource(R.string.updates_title),
-                subtitle = "HTTPS-only allowlist (api.github.com). Supports public & private repos.",
-                highlight = focusUpdates || !settings.availableUpdateTag.isNullOrBlank(),
-            ) {
-                OutlinedTextField(
-                    value = repoDraft,
-                    onValueChange = { repoDraft = it },
-                    label = { Text("GitHub Repository (owner/repo)") },
-                    placeholder = { Text("username/meeqat-android") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(
-                    onClick = { onCheckUpdatesNow(repoDraft.trim()) },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Check Releases", fontWeight = FontWeight.Bold)
-                }
-
-                OutlinedTextField(
-                    value = patDraft,
-                    onValueChange = { patDraft = it },
-                    label = { Text(if (hasSavedToken) "Private Repo Token (Encrypted & Saved)" else "Optional Fine-Grained GitHub PAT (Private Repo)") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(16.dp)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        onSaveGithubToken(patDraft)
-                        patDraft = ""
-                    }) {
-                        Text("Save Encrypted Token", color = ChampagneGold)
-                    }
-                    if (hasSavedToken) {
-                        TextButton(onClick = { onSaveGithubToken("") }) {
-                            Text("Clear Token", color = Color(0xFFE07A5F))
-                        }
-                    }
-                }
-
-                Text("Background Release Check", style = MeeqatTypography.labelMedium, color = IvoryText)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    UpdateCheckInterval.entries.forEach { interval ->
-                        FilterChip(
-                            selected = settings.updateCheckInterval == interval,
-                            onClick = { onUpdateSettings { it.copy(updateCheckInterval = interval) } },
-                            label = { Text(interval.label, style = MeeqatTypography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
-                        )
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Check on unmetered Wi-Fi only", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                    Switch(
-                        checked = settings.updateWifiOnly,
-                        onCheckedChange = { wifi -> onUpdateSettings { it.copy(updateWifiOnly = wifi) } },
-                        colors = SwitchDefaults.colors(checkedThumbColor = ObsidianDeep, checkedTrackColor = ChampagneGold),
-                    )
-                }
-
-                when (updaterState) {
-                    UpdaterUiState.Idle -> Unit
-                    UpdaterUiState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = ChampagneGold, strokeWidth = 2.dp)
-                        Text("Checking GitHub Releases…", style = MeeqatTypography.bodyMedium, color = MutedIvory)
-                    }
-                    is UpdaterUiState.UpToDate -> Text(
-                        text = "Up to date (latest release: ${updaterState.latestTag})",
-                        style = MeeqatTypography.bodyMedium,
-                        color = Color(0xFF7FD1AE),
-                    )
-                    is UpdaterUiState.Error -> Text(
-                        text = updaterState.message,
-                        style = MeeqatTypography.labelSmall,
-                        color = Color(0xFFE07A5F),
-                    )
-                    is UpdaterUiState.Available -> {
-                        val rel = updaterState.release
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ObsidianElevated)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text("Update Available: ${rel.tagName}", style = MeeqatTypography.titleMedium, color = ChampagneGold)
-                            if (rel.body.isNotBlank()) {
-                                Text(rel.body.take(360), style = MeeqatTypography.labelSmall, color = MutedIvory)
-                            }
-                            Button(
-                                onClick = { onDownloadUpdate(rel) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
-                            ) {
-                                Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Download & Verify APK", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    is UpdaterUiState.Downloading -> {
-                        val pct = if (updaterState.totalBytes > 0L) {
-                            (updaterState.downloadedBytes.toFloat() / updaterState.totalBytes.toFloat()).coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        }
-                        Text(
-                            text = "Downloading ${updaterState.release.tagName}… ${(pct * 100).toInt()}%",
-                            style = MeeqatTypography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            color = ChampagneGold,
-                        )
-                        LinearProgressIndicator(
-                            progress = { pct },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                            color = ChampagneGold,
-                        )
-                    }
-                    is UpdaterUiState.ReadyToInstall -> {
-                        val canInstall = reliability.canInstallUnknownApps
-                        Text(
-                            text = if (updaterState.sha256Verified) {
-                                "SHA-256 checksum & APK package verified."
-                            } else {
-                                "APK package verified (no .sha256 asset was attached to this release)."
+            },
+        )
+        HealthRow(
+            label = "Exact alarms",
+            ok = reliability.exactAlarmsGranted,
+            actionLabel = "Enable",
+            onFix = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                data = Uri.parse("package:${context.packageName}")
                             },
-                            style = MeeqatTypography.labelSmall,
-                            color = if (updaterState.sha256Verified) Color(0xFF7FD1AE) else Color(0xFFF0B45B),
                         )
-                        Button(
-                            onClick = {
-                                if (!canInstall) {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                                                data = Uri.parse("package:${context.packageName}")
-                                            },
-                                        )
-                                    }
-                                } else {
-                                    val installIntent = GitHubReleaseClient.buildInstallIntent(context, updaterState.apkFile)
-                                    runCatching { context.startActivity(installIntent) }
-                                }
+                    }
+                }
+            },
+        )
+        HealthRow(
+            label = "Lock screen alarms",
+            ok = reliability.fullScreenIntentGranted,
+            actionLabel = "Allow",
+            onFix = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                data = Uri.parse("package:${context.packageName}")
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
-                        ) {
-                            Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (canInstall) "Install ${updaterState.release.tagName}" else "Allow Install Unknown Apps",
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Prayer Calculation
-        item {
-            SettingsCard(title = stringResource(R.string.calculation_title), subtitle = "On-device Adhan astronomical engine") {
-                OutlinedButton(
-                    onClick = onOpenLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CircleShape,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, SubtleBorder),
-                ) {
-                    Text("${stringResource(R.string.location)}: ${settings.location.name}", color = IvoryText)
-                }
-
-                Text("Calculation Method", style = MeeqatTypography.labelMedium, color = ChampagneGold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CalculationMethodOption.entries.forEach { method ->
-                        FilterChip(
-                            selected = settings.calculationMethod == method,
-                            onClick = { onUpdateSettings { it.copy(calculationMethod = method) } },
-                            label = { Text(stringResource(method.labelRes), style = MeeqatTypography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
                         )
                     }
                 }
-
-                Text("Asr Juristic Method (Madhab)", style = MeeqatTypography.labelMedium, color = ChampagneGold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MadhabOption.entries.forEach { m ->
-                        FilterChip(
-                            selected = settings.madhab == m,
-                            onClick = { onUpdateSettings { it.copy(madhab = m) } },
-                            label = { Text(stringResource(m.labelRes), style = MeeqatTypography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
-                        )
-                    }
-                }
-
-                val recommendedLat = HighLatitudeOption.recommendedFor(settings.location.latitude)
-                Text(
-                    text = "High-Latitude Rule (Recommended: ${stringResource(recommendedLat.labelRes)})",
-                    style = MeeqatTypography.labelMedium,
-                    color = ChampagneGold,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HighLatitudeOption.entries.forEach { rule ->
-                        FilterChip(
-                            selected = settings.highLatitudeRule == rule,
-                            onClick = { onUpdateSettings { it.copy(highLatitudeRule = rule) } },
-                            label = { Text(stringResource(rule.labelRes), style = MeeqatTypography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
-                        )
-                    }
-                }
-            }
-        }
-
-        // 4. Audio & Per-Prayer Notifications
-        item {
-            SettingsCard(
-                title = stringResource(R.string.audio_notifications_title),
-                subtitle = "Verified CC0 human Athan recitations, clean-room chimes, or import from device",
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Silent Mode (Notify without Audio)", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                    Switch(
-                        checked = settings.isSilentMode,
-                        onCheckedChange = onToggleSilentMode,
-                        colors = SwitchDefaults.colors(checkedThumbColor = ObsidianDeep, checkedTrackColor = ChampagneGold),
+            },
+        )
+        HealthRow(
+            label = "Battery use",
+            ok = reliability.ignoringBatteryOptimizations,
+            actionLabel = "Allow",
+            onFix = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:${context.packageName}")
+                        },
                     )
                 }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("High-Reliability Athan Timing", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                        Text("Uses AlarmClock priority for Athan notifications on aggressive OEMs", style = MeeqatTypography.labelSmall, color = MutedIvory)
-                    }
-                    Switch(
-                        checked = settings.highReliabilityAthan,
-                        onCheckedChange = { on -> onUpdateSettings { it.copy(highReliabilityAthan = on) } },
-                        colors = SwitchDefaults.colors(checkedThumbColor = ObsidianDeep, checkedTrackColor = ChampagneGold),
-                    )
-                }
-
-                Text("Alert Sound (tap to preview)", style = MeeqatTypography.labelMedium, color = ChampagneGold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MeeqatSound.entries.forEach { s ->
-                        val title = if (s == MeeqatSound.CUSTOM_IMPORTED && !settings.customAudioDisplayName.isNullOrBlank()) {
-                            "Custom: ${settings.customAudioDisplayName}"
-                        } else {
-                            stringResource(s.labelRes)
-                        }
-                        FilterChip(
-                            selected = settings.selectedSound == s,
-                            onClick = {
-                                onUpdateSettings { it.copy(selectedSound = s) }
-                                onPreviewSound(s)
-                            },
-                            label = { Text(title, style = MeeqatTypography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CircleShape,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
-                ) {
-                    Icon(Icons.Rounded.AudioFile, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Import Custom Athan Audio from Device", color = IvoryText, style = MeeqatTypography.labelLarge)
-                }
-
-                Text("Playback Duration", style = MeeqatTypography.labelMedium, color = ChampagneGold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AudioPlaybackDuration.entries.forEach { dur ->
-                        FilterChip(
-                            selected = settings.playbackDuration == dur,
-                            onClick = { onUpdateSettings { it.copy(playbackDuration = dur) } },
-                            label = { Text(stringResource(dur.labelRes), style = MeeqatTypography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = SubtleBorder)
-                Text("Per-Prayer Alerts, Reminders & Minute Adjustments", style = MeeqatTypography.labelMedium, color = ChampagneGold)
-                PrayerType.entries.forEach { p ->
-                    val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
-                    val expanded = expandedPrayer == p
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ObsidianElevated)
-                            .clickable { expandedPrayer = if (expanded) null else p }
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(settings.customNameOrNull(p) ?: stringResource(p.labelRes), style = MeeqatTypography.titleMedium, color = IvoryText)
-                            Text(
-                                text = "Adj ${if (cfg.timeAdjustmentMinutes >= 0) "+" else ""}${cfg.timeAdjustmentMinutes}m · Rem ${if (cfg.reminderEnabled) "${cfg.reminderMinutesBefore}m" else "Off"}",
-                                style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = ChampagneGold,
-                            )
-                        }
-                        if (expanded) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Prayer Notification", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                                Switch(checked = cfg.athanAlertEnabled, onCheckedChange = { on -> onUpdatePrayerNotification(p) { it.copy(athanAlertEnabled = on) } })
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Pre-Prayer Reminder (${cfg.reminderMinutesBefore}m early)", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                                Switch(checked = cfg.reminderEnabled, onCheckedChange = { on -> onUpdatePrayerNotification(p) { it.copy(reminderEnabled = on) } })
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Reminder:", style = MeeqatTypography.labelSmall, color = MutedIvory)
-                                listOf(5, 10, 15, 30).forEach { m ->
-                                    FilterChip(
-                                        selected = cfg.reminderMinutesBefore == m,
-                                        onClick = { onUpdatePrayerNotification(p) { it.copy(reminderMinutesBefore = m, reminderEnabled = true) } },
-                                        label = { Text("${m}m") },
-                                    )
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Time Offset:", style = MeeqatTypography.labelSmall, color = MutedIvory)
-                                TextButton(onClick = { onUpdatePrayerNotification(p) { it.copy(timeAdjustmentMinutes = (it.timeAdjustmentMinutes - 1).coerceAtLeast(-190)) } }) { Text("−1m", color = ChampagneGold) }
-                                Text("${cfg.timeAdjustmentMinutes}m", style = MeeqatTypography.tabularTime, color = IvoryText)
-                                TextButton(onClick = { onUpdatePrayerNotification(p) { it.copy(timeAdjustmentMinutes = (it.timeAdjustmentMinutes + 1).coerceAtMost(190)) } }) { Text("+1m", color = ChampagneGold) }
-                                if (cfg.timeAdjustmentMinutes != 0) {
-                                    TextButton(onClick = { onUpdatePrayerNotification(p) { it.copy(timeAdjustmentMinutes = 0) } }) { Text("Reset", color = MutedIvory) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5. Personalization, Language & Debounced Custom Prayer Names
-        item {
-            SettingsCard(
-                title = stringResource(R.string.personalization_title),
-                subtitle = "Celestial sky theme, custom prayer spellings & RTL locales",
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Dynamic Living Sky by Prayer", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                        Text("Shifts sky palette across all 6 prayer periods (Off = Obsidian & Gold)", style = MeeqatTypography.labelSmall, color = MutedIvory)
-                    }
-                    Switch(
-                        checked = settings.dynamicSkyTheme,
-                        onCheckedChange = { dyn -> onUpdateSettings { it.copy(dynamicSkyTheme = dyn) } },
-                        colors = SwitchDefaults.colors(checkedThumbColor = ObsidianDeep, checkedTrackColor = ChampagneGold),
-                    )
-                }
-
-                Text("App Language", style = MeeqatTypography.labelMedium, color = ChampagneGold)
-                val langs = listOf(
-                    null to stringResource(R.string.system_language),
-                    "en" to "English",
-                    "ar" to "العربية",
-                    "tr" to "Türkçe",
-                    "id" to "Indonesia",
-                    "ms" to "Melayu",
-                    "ur" to "اردو",
-                    "fr" to "Français",
-                    "de" to "Deutsch",
-                    "es" to "Español",
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    langs.forEach { (tag, label) ->
-                        val isSelected = if (tag == null) {
-                            activeLanguageTag == null
-                        } else {
-                            activeLanguageTag?.startsWith(tag, ignoreCase = true) == true
-                        }
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onSetLanguage(tag) },
-                            label = { Text(label, style = MeeqatTypography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = SubtleBorder)
-                Text("Custom Prayer Names (auto-saved)", style = MeeqatTypography.labelMedium, color = ChampagneGold)
-                PrayerType.entries.forEach { p ->
-                    OutlinedTextField(
-                        value = customNameDrafts[p].orEmpty(),
-                        onValueChange = { v -> customNameDrafts[p] = v },
-                        label = { Text(stringResource(p.labelRes)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-
-        // 6. Privacy & Open Source
-        item {
-            SettingsCard(title = stringResource(R.string.privacy_title), subtitle = "Verifiable offline-first design") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = "All prayer calculations, city search (34,295 GeoNames cities), GPS reverse-geocoding, Hijri calendars, alarms, and notifications execute 100% on-device. Cloud Auto Backup is disabled (allowBackup=false). Zero Google Play Services, zero Firebase, zero analytics. Network access is HTTPS-only (cleartext disabled) and strictly allowlisted to GitHub Releases inside data/updater/ solely for optional APK updates.",
-                        style = MeeqatTypography.labelSmall,
-                        color = MutedIvory,
-                    )
-                }
-                Text(
-                    text = "MIT Licensed · Adhan Kotlin (MIT) · GeoNames (CC BY 4.0) · Athan recitations by Aaqib Azeez & Adam-synagda (CC0 1.0) · Cormorant Garamond, Amiri & Plus Jakarta Sans (SIL OFL 1.1).",
-                    style = MeeqatTypography.labelSmall,
-                    color = ChampagneGold.copy(alpha = 0.8f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsCard(
-    title: String,
-    subtitle: String,
-    highlight: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(ObsidianCard)
-            .border(if (highlight) 1.4.dp else 1.dp, if (highlight) ChampagneGold else SubtleBorder, RoundedCornerShape(22.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column {
-            Text(title, style = MeeqatTypography.headlineSerif, fontSize = 23.sp, color = IvoryText)
-            Text(subtitle, style = MeeqatTypography.labelSmall, color = MutedIvory)
-        }
-        content()
+            },
+        )
+        Text(oemHint, style = MeeqatTypography.bodyMedium, color = MutedIvory)
+        Text("Tests start after 5 seconds.", style = MeeqatTypography.bodyMedium, color = IvoryText)
+        OutlinedButton(onClick = onTestAlarm5s, modifier = Modifier.fillMaxWidth()) { Text("Test alarm") }
+        OutlinedButton(onClick = onTestAthan5s, modifier = Modifier.fillMaxWidth()) { Text("Test Athan") }
     }
 }
 

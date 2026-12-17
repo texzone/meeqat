@@ -11,8 +11,8 @@ android {
     namespace = "com.meeqat.app"
     compileSdk = 35
 
-    val defaultGithubRepo = (project.findProperty("meeqatGithubRepo") as String?) ?: ""
-    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.2"
+    val defaultGithubRepo = providers.gradleProperty("meeqatGithubRepo").orNull?.trim().orEmpty().ifBlank { "texzone/meeqat" }
+    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.3"
     val releaseVersionCode = (project.findProperty("meeqatVersionCode") as String?)?.toIntOrNull() ?: 1
 
     defaultConfig {
@@ -117,10 +117,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.foundation:foundation")
-
-    // Jetpack Glance Home-Screen Widgets
-    implementation("androidx.glance:glance-appwidget:1.1.1")
-    implementation("androidx.glance:glance-material3:1.1.1")
 
     // On-device Prayer Time Calculation (MIT — Batoul Apps Adhan)
     implementation("com.batoulapps.adhan:adhan2:0.0.5")

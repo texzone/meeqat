@@ -1,0 +1,14 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/widget_sky"
+        style="@style/WidgetSky"
+        android:contentDescription="@null" />
+    <LinearLayout
+        android:id="@+id/widget_prayers"
+        style="@style/WidgetRow"
+        android:layout_height="match_parent"
+        android:layoutDirection="ltr" />
+</FrameLayout>

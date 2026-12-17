@@ -1,0 +1,44 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:paddingHorizontal="2dp"
+    android:paddingTop="2dp"
+    android:paddingBottom="4dp"
+    android:orientation="vertical">
+    <TextView
+        android:id="@+id/widget_icon_space"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1.60"
+        android:includeFontPadding="false"
+        android:gravity="end|top"
+        android:paddingStart="0dp"
+        android:paddingEnd="5dp"
+        android:paddingTop="1dp"
+        android:textColor="#FFF3D498"
+        android:fontFamily="sans-serif-medium"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="7dp"
+        android:autoSizeMaxTextSize="9sp"
+        android:maxLines="1" />
+    <TextView
+        android:id="@+id/widget_label"
+        style="@style/WidgetLine"
+        android:autoSizeMaxTextSize="15sp" />
+    <TextView
+        android:id="@+id/widget_time"
+        style="@style/WidgetLine"
+        android:layout_weight="1.26"
+        android:autoSizeMaxTextSize="21sp"
+        android:fontFamily="sans-serif"
+        android:textStyle="bold" />
+    <Chronometer
+        android:id="@+id/widget_remaining"
+        style="@style/WidgetLine"
+        android:layout_weight="0.95"
+        android:autoSizeMaxTextSize="12sp"
+        android:textColor="#FFF3D498"
+        android:countDown="true"
+        android:fontFeatureSettings="tnum" />
+</LinearLayout>

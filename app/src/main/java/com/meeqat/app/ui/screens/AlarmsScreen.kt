@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -97,6 +98,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AlarmsScreen(
     settings: AppSettings,
@@ -138,10 +140,10 @@ fun AlarmsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.prayer_alarms_title), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
                     Text(
-                        text = "Auto-updating native Android Alarm Clock",
+                        text = "Times adjust each day",
                         style = MeeqatTypography.labelSmall,
                         color = ChampagneGold,
                     )
@@ -175,32 +177,21 @@ fun AlarmsScreen(
                     val remMin = Duration.between(now, nextAlarm.triggerAt).toMinutes().coerceAtLeast(0L)
                     val remStr = if (remMin >= 60) "${remMin / 60}h ${remMin % 60}m" else "${remMin}m"
                     val pName = settings.customNameOrNull(nextAlarm.rule.prayer) ?: stringResource(nextAlarm.rule.prayer.labelRes)
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = timeFmt.format(nextAlarm.triggerAt),
-                                style = MeeqatTypography.tabularHero,
-                                color = IvoryText,
-                            )
-                            Text(
-                                text = "$pName · ${PrayerAlarmCalculator.describeRuleShort(nextAlarm.rule)} · ${dateFmt.format(nextAlarm.triggerAt)}",
-                                style = MeeqatTypography.bodyMedium,
-                                color = MutedIvory,
-                            )
-                        }
-                        Text(
-                            text = "in $remStr",
-                            style = MeeqatTypography.tabularTime,
-                            color = ChampagneGold,
-                        )
+                        Text(timeFmt.format(nextAlarm.triggerAt), style = MeeqatTypography.tabularHero, color = IvoryText)
+                        Text("in $remStr", style = MeeqatTypography.tabularTime, color = ChampagneGold,
+                            modifier = Modifier.align(Alignment.CenterVertically))
                     }
+                    Text(
+                        text = "$pName · ${PrayerAlarmCalculator.describeRuleShort(nextAlarm.rule)} · ${dateFmt.format(nextAlarm.triggerAt)}",
+                        style = MeeqatTypography.bodyMedium, color = MutedIvory,
+                    )
                 } else {
                     Text(
-                        text = if (settings.alarmsMasterEnabled) "Toggle any prayer alarm below to arm daily auto-updating alarms." else "All prayer alarms paused.",
+                        text = if (settings.alarmsMasterEnabled) "Turn on an alarm below. Its time follows the prayer each day." else "All prayer alarms paused.",
                         style = MeeqatTypography.bodyMedium,
                         color = MutedIvory,
                     )
@@ -209,8 +200,8 @@ fun AlarmsScreen(
                 HorizontalDivider(color = SubtleBorder)
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Isha Window End Definition", style = MeeqatTypography.labelMedium, color = IvoryText)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("End of Isha", style = MeeqatTypography.labelMedium, color = IvoryText)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         IshaWindowEndMode.entries.forEach { mode ->
                             val selected = settings.ishaWindowEndMode == mode
                             FilterChip(
@@ -234,7 +225,7 @@ fun AlarmsScreen(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Test Native Alarm (5s · Lock Screen)", color = IvoryText, style = MeeqatTypography.labelLarge)
+                    Text("Test alarm · 5 s", color = IvoryText, style = MeeqatTypography.labelLarge)
                 }
             }
         }
@@ -258,9 +249,11 @@ fun AlarmsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(pName, style = MeeqatTypography.headlineSerif, fontSize = 24.sp, color = IvoryText)
-                        Text(prayer.arabicName, style = MeeqatTypography.arabicCalligraphy, fontSize = 15.sp, color = ChampagneGold.copy(alpha = 0.75f))
+                        if (pName != prayer.arabicName) {
+                            Text(prayer.arabicName, style = MeeqatTypography.arabicCalligraphy, fontSize = 15.sp, color = ChampagneGold.copy(alpha = 0.75f))
+                        }
                     }
                     TextButton(
                         onClick = {
@@ -302,7 +295,7 @@ fun AlarmsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
                                         text = occ?.let { timeFmt.format(it.triggerAt) } ?: "--:--",
                                         style = MeeqatTypography.tabularTime.copy(fontSize = 20.sp),
@@ -444,7 +437,7 @@ private fun AlarmRuleEditorSheet(
                 color = IvoryText,
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 AlarmTimingMode.entries.forEach { m ->
                     val selected = mode == m
                     FilterChip(
@@ -457,8 +450,7 @@ private fun AlarmRuleEditorSheet(
                                 AlarmTimingMode.OFFSET_FROM_START -> value.coerceIn(-120, 120)
                             }
                         },
-                        modifier = Modifier.weight(1f),
-                        label = { Text(stringResource(m.labelRes), style = MeeqatTypography.labelSmall, maxLines = 1) },
+                        label = { Text(stringResource(m.labelRes), style = MeeqatTypography.labelMedium) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = ChampagneGold,
                             selectedLabelColor = ObsidianDeep,
@@ -477,7 +469,7 @@ private fun AlarmRuleEditorSheet(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text("TODAY", style = MeeqatTypography.labelSmall, color = MutedIvory)
                         Text(timeFmt.format(todayPreview.triggerAt), style = MeeqatTypography.tabularHero.copy(fontSize = 26.sp), color = ChampagneGold)
@@ -504,12 +496,12 @@ private fun AlarmRuleEditorSheet(
                     drawCircle(ChampagneGold, radius = 6.dp.toPx(), center = Offset(mx, cy))
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Start ${timeFmt.format(todayPreview.windowStart)}", style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MutedIvory)
-                    Text(PrayerAlarmCalculator.describeRuleShort(draftRule), style = MeeqatTypography.labelSmall, color = ChampagneGold)
                     Text("End ${timeFmt.format(todayPreview.windowEnd)}", style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MutedIvory)
                 }
 
+                Text(PrayerAlarmCalculator.describeRuleShort(draftRule), style = MeeqatTypography.bodyMedium, color = ChampagneGold)
                 if (todayPreview.wasClampedToStart) {
                     Text(
                         text = "Offset exceeds window length today — safely clamped to prayer start.",
@@ -531,30 +523,18 @@ private fun AlarmRuleEditorSheet(
                 AlarmTimingMode.OFFSET_FROM_START -> listOf(-30 to "-30m", -15 to "-15m", 0 to "Start", 15 to "+15m")
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        presets.forEach { (presetVal, presetLbl) ->
-                            FilterChip(
-                                selected = value == presetVal,
-                                onClick = { value = presetVal },
-                                label = { Text(presetLbl, style = MeeqatTypography.labelSmall) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
-                            )
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { value = (value - 1).coerceIn(range) }) {
-                            Text("−1", color = ChampagneGold, style = MeeqatTypography.labelLarge)
-                        }
-                        TextButton(onClick = { value = (value + 1).coerceIn(range) }) {
-                            Text("+1", color = ChampagneGold, style = MeeqatTypography.labelLarge)
-                        }
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    presets.forEach { (presetVal, presetLbl) ->
+                        FilterChip(
+                            selected = value == presetVal,
+                            onClick = { value = presetVal },
+                            label = { Text(presetLbl, style = MeeqatTypography.labelMedium, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
+                        )
                     }
                 }
+                val amount = if (mode == AlarmTimingMode.PERCENT_ELAPSED) "$value%" else "$value min"
+                NumberStepper(amount, value, range) { step -> value = (value + step).coerceIn(range) }
                 Slider(
                     value = value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),
                     onValueChange = { value = it.roundToInt() },
@@ -575,7 +555,7 @@ private fun AlarmRuleEditorSheet(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(40.dp)
+                                .heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (on) ChampagneGold else ObsidianElevated)
                                 .border(1.dp, if (on) ChampagneGold else SubtleBorder, RoundedCornerShape(10.dp))
@@ -608,17 +588,11 @@ private fun AlarmRuleEditorSheet(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Vibrate", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                Switch(checked = vibrate, onCheckedChange = { vibrate = it }, colors = SwitchDefaults.colors(checkedThumbColor = ObsidianDeep, checkedTrackColor = ChampagneGold))
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Gradual Volume (Crescendo)", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                Switch(checked = crescendo, onCheckedChange = { crescendo = it }, colors = SwitchDefaults.colors(checkedThumbColor = ObsidianDeep, checkedTrackColor = ChampagneGold))
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Snooze Duration: $snoozeMinutes min", style = MeeqatTypography.bodyMedium, color = IvoryText)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ToggleSetting("Vibrate", vibrate) { vibrate = it }
+            ToggleSetting("Gradually raise volume", crescendo) { crescendo = it }
+            Column {
+                Text("Snooze duration", style = MeeqatTypography.bodyMedium, color = IvoryText)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(5, 10, 15).forEach { mins ->
                         FilterChip(
                             selected = snoozeMinutes == mins,
@@ -633,7 +607,7 @@ private fun AlarmRuleEditorSheet(
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
-                label = { Text("Optional label (e.g. Suhoor, Final reminder)") },
+                label = { Text("Optional label") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -654,7 +628,7 @@ private fun AlarmRuleEditorSheet(
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, tint = MutedIvory, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Copy once to System Clock (does not auto-update)", color = MutedIvory, style = MeeqatTypography.labelSmall)
+                Text("Copy once to Clock", color = MutedIvory, style = MeeqatTypography.labelSmall)
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -669,11 +643,11 @@ private fun AlarmRuleEditorSheet(
                 }
                 Button(
                     onClick = { onSave(draftRule) },
-                    modifier = Modifier.weight(1f).height(50.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
                 ) {
-                    Text("Save Auto-Updating Alarm", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
                 }
             }
 

@@ -6,13 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.meeqat.app.data.prefs.SettingsRepository
@@ -20,6 +18,7 @@ import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.HighLatitudeOption
 import com.meeqat.app.domain.model.MadhabOption
+import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.UpdateCheckInterval
 import com.meeqat.app.platform.sensors.CompassReading
 import com.meeqat.app.ui.ReliabilityStatus
@@ -57,6 +56,7 @@ class SettingsAndUiInteractionTest {
         val repo = SettingsRepository(context)
         val pendingUpdates = ArrayDeque<(AppSettings) -> AppSettings>()
         var locationOpened = false
+        var checked = false
 
         fun saveAfterTap(label: String) {
             tapSetting(label)
@@ -76,7 +76,12 @@ class SettingsAndUiInteractionTest {
                     onRefreshReliability = {},
                     onOpenLocation = { locationOpened = true },
                     onUpdateSettings = { pendingUpdates.addLast(it) },
-                    onUpdatePrayerNotification = { _, _ -> },
+                    onUpdatePrayerNotification = { prayer, change ->
+                        pendingUpdates.addLast { current ->
+                            val notification = current.prayerNotifications.getValue(prayer)
+                            current.copy(prayerNotifications = current.prayerNotifications + (prayer to change(notification)))
+                        }
+                    },
                     onToggleSilentMode = {},
                     onPreviewSound = {},
                     onImportCustomAudio = {},
@@ -84,18 +89,29 @@ class SettingsAndUiInteractionTest {
                     onTestAlarm5s = {},
                     onTestAthan5s = {},
                     onSaveGithubToken = {},
-                    onCheckUpdatesNow = {},
+                    onCheckUpdatesNow = { checked = true },
                     onDownloadUpdate = {},
                     onClose = {},
                 )
             }
         }
 
+        tapSetting("App updates")
+        composeRule.onNodeWithText("GitHub Repository", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("texzone/meeqat", substring = true).assertIsDisplayed()
+        tapSetting("Check for updates")
+        composeRule.runOnIdle { assertTrue(checked) }
+        tapSetting("Automatic checks")
         saveAfterTap("Every 12 hours")
-        tapSetting("Location: Makkah, SA")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        tapSetting("Location")
         composeRule.runOnIdle { assertTrue("Location button should invoke onOpenLocation", locationOpened) }
+        tapSetting("Prayer calculation")
+        tapSetting("Calculation method")
         saveAfterTap("Muslim World League")
+        tapSetting("Asr method")
         saveAfterTap("Hanafi (2x Shadow)")
+        tapSetting("High latitude rule")
         saveAfterTap("Seventh of the Night")
 
         val persisted = runBlocking { withTimeout(10_000L) { repo.getCurrent() } }
@@ -103,6 +119,18 @@ class SettingsAndUiInteractionTest {
         assertEquals(CalculationMethodOption.MUSLIM_WORLD_LEAGUE, persisted.calculationMethod)
         assertEquals(MadhabOption.HANAFI, persisted.madhab)
         assertEquals(HighLatitudeOption.SEVENTH_OF_THE_NIGHT, persisted.highLatitudeRule)
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        tapSetting("Sound & notifications")
+        tapSetting("Fajr")
+        saveAfterTap("30 min")
+        composeRule.onNodeWithContentDescription("Increase").performClick()
+        val change = composeRule.runOnIdle { pendingUpdates.removeFirst() }
+        val adjusted = runBlocking { repo.update(change) }.prayerNotifications.getValue(PrayerType.FAJR)
+        assertEquals(30, adjusted.reminderMinutesBefore)
+        assertEquals(1, adjusted.timeAdjustmentMinutes)
+        saveAfterTap("Reset offset")
+        assertEquals(0, runBlocking { repo.getCurrent() }.adjustmentFor(PrayerType.FAJR))
     }
 
     @Test
@@ -179,7 +207,6 @@ class SettingsAndUiInteractionTest {
     }
 
     private fun tapSetting(label: String) {
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(label))
-        composeRule.onNodeWithText(label).performClick()
+        composeRule.onNodeWithText(label).performScrollTo().performClick()
     }
 }

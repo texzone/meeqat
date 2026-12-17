@@ -6,7 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,6 +106,7 @@ object TodayHighlightLogic {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TodayScreen(
     settings: AppSettings,
@@ -279,16 +284,16 @@ fun TodayScreen(
 
         settings.pendingMethodBanner?.let { banner ->
             item {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(ObsidianElevated)
                         .border(1.dp, ChampagneGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column {
                         Text(
                             text = "Calculation Method Updated (${banner.countryCode})",
                             style = MeeqatTypography.labelLarge,
@@ -300,11 +305,13 @@ fun TodayScreen(
                             color = MutedIvory,
                         )
                     }
-                    TextButton(onClick = onUndoAutoMethod) {
-                        Text(stringResource(com.meeqat.app.R.string.undo), color = IvoryText)
-                    }
-                    TextButton(onClick = onAcknowledgeAutoMethod) {
-                        Text(stringResource(com.meeqat.app.R.string.ok), color = ChampagneGold, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onUndoAutoMethod) {
+                            Text(stringResource(com.meeqat.app.R.string.undo), color = IvoryText)
+                        }
+                        TextButton(onClick = onAcknowledgeAutoMethod) {
+                            Text(stringResource(com.meeqat.app.R.string.ok), color = ChampagneGold, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -339,7 +346,7 @@ fun TodayScreen(
                     val selected = offset == selectedDayOffset
                     Column(
                         modifier = Modifier
-                            .width(58.dp)
+                            .width(58.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (selected) ChampagneGold else ObsidianCard)
                             .border(
@@ -397,7 +404,7 @@ fun TodayScreen(
         }
 
         item {
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
@@ -439,6 +446,7 @@ fun TodayScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PrayerCardRow(
     prayer: PrayerType,
@@ -471,71 +479,78 @@ private fun PrayerCardRow(
             .clickable(onClick = onClickAlarms)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = label,
-                        style = if (isActive) MeeqatTypography.headlineSerif else MeeqatTypography.titleMedium,
-                        color = titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = prayer.arabicName,
-                        style = MeeqatTypography.arabicCalligraphy,
-                        fontSize = 15.sp,
-                        color = titleColor.copy(alpha = 0.7f),
-                    )
-                }
-                if (activeAlarmCount > 0 && firstAlarmSummary != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(top = 2.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Alarm,
-                            contentDescription = null,
-                            tint = ChampagneGold,
-                            modifier = Modifier.size(12.dp),
-                        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 300.dp * LocalDensity.current.fontScale
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = if (activeAlarmCount == 1) firstAlarmSummary else "$activeAlarmCount alarms · $firstAlarmSummary",
-                            style = MeeqatTypography.labelSmall,
-                            color = ChampagneGold.copy(alpha = 0.9f),
+                            text = label,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            style = if (isActive) MeeqatTypography.headlineSerif else MeeqatTypography.titleMedium,
+                            color = titleColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (label != prayer.arabicName) Text(
+                            text = prayer.arabicName,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            style = MeeqatTypography.arabicCalligraphy,
+                            fontSize = 15.sp,
+                            color = titleColor.copy(alpha = 0.7f),
+                        )
+                    }
+                    if (compact) Text(timeText, style = MeeqatTypography.tabularTime, color = titleColor)
+                    if (activeAlarmCount > 0 && firstAlarmSummary != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(top = 2.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Alarm,
+                                contentDescription = null,
+                                tint = ChampagneGold,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = if (activeAlarmCount == 1) firstAlarmSummary else "$activeAlarmCount alarms · $firstAlarmSummary",
+                                style = MeeqatTypography.labelSmall,
+                                color = ChampagneGold.copy(alpha = 0.9f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
-            }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = timeText,
-                    style = MeeqatTypography.tabularTime.copy(fontSize = if (isActive) 19.sp else 16.sp),
-                    color = titleColor,
-                )
-                IconButton(onClick = onToggleAlert, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        imageVector = if (notifConfig.athanAlertEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
-                        contentDescription = "Toggle alert",
-                        tint = if (notifConfig.athanAlertEnabled) ChampagneGold.copy(alpha = 0.85f) else MutedIvory.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp),
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!compact) Text(
+                        text = timeText,
+                        modifier = Modifier.padding(start = 6.dp),
+                        style = MeeqatTypography.tabularTime.copy(fontSize = if (isActive) 19.sp else 16.sp),
+                        color = titleColor,
                     )
-                }
-                if (prayer.isObligatory) {
-                    IconButton(onClick = onToggleSound, modifier = Modifier.size(34.dp)) {
+                    IconButton(onClick = onToggleAlert, modifier = Modifier.size(40.dp)) {
                         Icon(
-                            imageVector = if (notifConfig.athanSoundEnabled && notifConfig.athanAlertEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                            contentDescription = "Toggle sound",
-                            tint = if (notifConfig.athanSoundEnabled && notifConfig.athanAlertEnabled) IvoryText.copy(alpha = 0.85f) else MutedIvory.copy(alpha = 0.35f),
+                            imageVector = if (notifConfig.athanAlertEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
+                            contentDescription = "Toggle alert",
+                            tint = if (notifConfig.athanAlertEnabled) ChampagneGold.copy(alpha = 0.85f) else MutedIvory.copy(alpha = 0.35f),
                             modifier = Modifier.size(18.dp),
                         )
+                    }
+                    if (prayer.isObligatory) {
+                        IconButton(onClick = onToggleSound, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                imageVector = if (notifConfig.athanSoundEnabled && notifConfig.athanAlertEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                                contentDescription = "Toggle sound",
+                                tint = if (notifConfig.athanSoundEnabled && notifConfig.athanAlertEnabled) IvoryText.copy(alpha = 0.85f) else MutedIvory.copy(alpha = 0.35f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }

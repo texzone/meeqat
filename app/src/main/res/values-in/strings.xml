@@ -20,4 +20,13 @@
     <string name="add_alarm">Tambah alarm</string>
     <string name="done">Selesai</string>
     <string name="today">Hari Ini</string>
+    <string name="widget_small_label">Meeqat — Salat berikutnya</string>
+    <string name="widget_medium_label">Meeqat — Jadwal harian</string>
+    <string name="widget_strip_label">Meeqat — Hitung mundur salat</string>
+    <string name="widget_small_desc">Waktu salat saat ini dan berikutnya.</string>
+    <string name="widget_medium_desc">Keenam waktu hari ini.</string>
+    <string name="widget_strip_desc">Waktu dan hitung mundur untuk setiap salat wajib. +1 berarti besok.</string>
+    <string name="widget_next">Berikut · %s</string>
+    <string name="widget_now">Kini · %s</string>
+    <string name="widget_in">dalam %s</string>
 </resources>

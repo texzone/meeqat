@@ -32,13 +32,13 @@ class UpdateCheckWorker(
     override suspend fun doWork(): Result {
         val repoStore = SettingsRepository(applicationContext)
         val settings = repoStore.getCurrent()
-        if (settings.githubRepo.isBlank() || settings.updateCheckInterval == UpdateCheckInterval.OFF) {
+        if (settings.updateCheckInterval == UpdateCheckInterval.OFF) {
             return Result.success()
         }
 
         val token = SecureTokenStore(applicationContext).readToken()
         val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug")
-        val outcome = GitHubReleaseClient.checkLatestRelease(settings.githubRepo, currentVersion, token)
+        val outcome = GitHubReleaseClient.checkLatestRelease(BuildConfig.DEFAULT_GITHUB_REPO, currentVersion, token)
         return handleOutcome(outcome, previouslyNotifiedTag = settings.availableUpdateTag, onPersistTag = { newTag ->
             repoStore.update { it.copy(availableUpdateTag = newTag) }
         }, onNotify = { tag, body ->
@@ -112,13 +112,12 @@ class UpdateCheckWorker(
 
         fun syncSchedule(
             context: Context,
-            repo: String,
             interval: UpdateCheckInterval,
             wifiOnly: Boolean,
         ) {
             val wm = WorkManager.getInstance(context.applicationContext)
             val hours = interval.hours
-            if (repo.isBlank() || hours == null) {
+            if (hours == null) {
                 wm.cancelUniqueWork(WORK_NAME)
                 return
             }

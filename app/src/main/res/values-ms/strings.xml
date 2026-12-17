@@ -17,4 +17,13 @@
     <string name="add_alarm">Tambah penggera</string>
     <string name="done">Selesai</string>
     <string name="today">Hari Ini</string>
+    <string name="widget_small_label">Meeqat — Solat seterusnya</string>
+    <string name="widget_medium_label">Meeqat — Jadual harian</string>
+    <string name="widget_strip_label">Meeqat — Kira detik solat</string>
+    <string name="widget_small_desc">Waktu solat semasa dan seterusnya.</string>
+    <string name="widget_medium_desc">Keenam-enam waktu hari ini.</string>
+    <string name="widget_strip_desc">Waktu dan kira detik bagi setiap solat fardu. +1 bermaksud esok.</string>
+    <string name="widget_next">Selepas ini · %s</string>
+    <string name="widget_now">Kini · %s</string>
+    <string name="widget_in">dalam %s</string>
 </resources>

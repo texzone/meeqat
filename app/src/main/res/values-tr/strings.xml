@@ -24,4 +24,13 @@
     <string name="today">Bugün</string>
     <string name="dismiss">Kapat</string>
     <string name="snooze">Ertele</string>
+    <string name="widget_small_label">Meeqat — Sonraki namaz</string>
+    <string name="widget_medium_label">Meeqat — Günlük vakitler</string>
+    <string name="widget_strip_label">Meeqat — Geri sayım</string>
+    <string name="widget_small_desc">Şimdiki vakit ve sonraki namazın saati.</string>
+    <string name="widget_medium_desc">Bugünün altı vakti.</string>
+    <string name="widget_strip_desc">Beş namazın vakitleri ve her birine kalan süre. +1 yarını gösterir.</string>
+    <string name="widget_next">Sırada · %s</string>
+    <string name="widget_now">Şimdi · %s</string>
+    <string name="widget_in">%s sonra</string>
 </resources>

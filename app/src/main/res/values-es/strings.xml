@@ -18,4 +18,13 @@
     <string name="add_alarm">Añadir alarma</string>
     <string name="done">Listo</string>
     <string name="today">Hoy</string>
+    <string name="widget_small_label">Meeqat — Próxima oración</string>
+    <string name="widget_medium_label">Meeqat — Horario diario</string>
+    <string name="widget_strip_label">Meeqat — Cuenta atrás</string>
+    <string name="widget_small_desc">Oración actual y hora de la próxima.</string>
+    <string name="widget_medium_desc">Los seis horarios de hoy.</string>
+    <string name="widget_strip_desc">Hora y tiempo restante para cada una de las cinco oraciones. +1 indica mañana.</string>
+    <string name="widget_next">Próxima · %s</string>
+    <string name="widget_now">Ahora · %s</string>
+    <string name="widget_in">en %s</string>
 </resources>

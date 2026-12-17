@@ -1,0 +1,65 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/widget_sky"
+        style="@style/WidgetSky"
+        android:contentDescription="@null" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingVertical="6dp"
+        android:paddingHorizontal="8dp"
+        android:orientation="vertical">
+        <LinearLayout
+            style="@style/WidgetRow"
+            android:layout_weight="1.15"
+            android:paddingHorizontal="6dp">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.08"
+                android:paddingStart="0dp"
+                android:paddingEnd="10dp"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/widget_city"
+                    style="@style/WidgetLine"
+                    android:autoSizeMaxTextSize="15sp"
+                    android:gravity="start|center_vertical"
+                    android:textColor="#FFF3D498" />
+                <TextView
+                    android:id="@+id/widget_label"
+                    style="@style/WidgetLine"
+                    android:layout_weight="1.4"
+                    android:autoSizeMaxTextSize="20sp"
+                    android:gravity="start|center_vertical"
+                    android:fontFamily="serif"
+                    android:textStyle="bold" />
+            </LinearLayout>
+            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="0.45"
+                android:importantForAccessibility="no"
+                android:contentDescription="@null" />
+            <Chronometer
+                android:id="@+id/widget_remaining"
+                style="@style/WidgetLine"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="20sp"
+                android:gravity="end|center_vertical"
+                android:countDown="true"
+                android:textColor="#FFF3D498" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/widget_prayers"
+            style="@style/WidgetRow" />
+        <LinearLayout
+            android:id="@+id/widget_evening"
+            style="@style/WidgetRow" />
+    </LinearLayout>
+</FrameLayout>

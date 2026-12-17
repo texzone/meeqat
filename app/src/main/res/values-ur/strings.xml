@@ -20,4 +20,13 @@
     <string name="today">آج</string>
     <string name="dismiss">بند کریں</string>
     <string name="snooze">سنوز</string>
+    <string name="widget_small_label">میقات — اگلی نماز</string>
+    <string name="widget_medium_label">میقات — آج کے اوقات</string>
+    <string name="widget_strip_label">میقات — باقی وقت</string>
+    <string name="widget_small_desc">موجودہ نماز اور اگلی نماز کا وقت۔</string>
+    <string name="widget_medium_desc">آج کے چھ اوقات۔</string>
+    <string name="widget_strip_desc">پانچوں نمازوں کے اوقات اور ہر نماز تک باقی وقت۔ ‎+1 کا مطلب کل ہے۔</string>
+    <string name="widget_next">اگلی · %s</string>
+    <string name="widget_now">ابھی · %s</string>
+    <string name="widget_in">%s بعد</string>
 </resources>

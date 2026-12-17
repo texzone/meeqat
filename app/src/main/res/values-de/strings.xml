@@ -18,4 +18,13 @@
     <string name="add_alarm">Wecker hinzufügen</string>
     <string name="done">Fertig</string>
     <string name="today">Heute</string>
+    <string name="widget_small_label">Meeqat — Nächstes Gebet</string>
+    <string name="widget_medium_label">Meeqat — Tagesübersicht</string>
+    <string name="widget_strip_label">Meeqat — Gebetscountdowns</string>
+    <string name="widget_small_desc">Aktuelles Gebet und nächste Gebetszeit.</string>
+    <string name="widget_medium_desc">Alle sechs Zeiten für heute.</string>
+    <string name="widget_strip_desc">Uhrzeit und Countdown für jedes der fünf Gebete. +1 bedeutet morgen.</string>
+    <string name="widget_next">Danach · %s</string>
+    <string name="widget_now">Jetzt · %s</string>
+    <string name="widget_in">in %s</string>
 </resources>

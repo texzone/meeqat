@@ -8,11 +8,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,9 +35,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,142 +69,135 @@ fun LocationScreen(
     onSubmitCoordinates: (String) -> Boolean,
     onUseCurrentGps: () -> Unit,
     onClose: () -> Unit,
+    isSetup: Boolean = false,
 ) {
-    var query by remember { mutableStateOf("") }
-    var coordError by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var coordError by rememberSaveable { mutableStateOf(false) }
 
+    var requested by rememberSaveable { mutableStateOf(false) }
+    var denied by rememberSaveable { mutableStateOf(false) }
     val locPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
-        if (result.values.any { it }) {
+        denied = result.values.none { it }
+        if (!denied) {
             onUseCurrentGps()
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianDeep)
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    fun requestLocation() {
+        requested = true
+        locPermLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+    }
+    LaunchedEffect(isSetup) {
+        if (isSetup && !requested && !isLocating) requestLocation()
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(ObsidianDeep).navigationBarsPadding().imePadding(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.location), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
-                Text(
-                    text = "Current: ${currentLocation.name} (${"%.2f".format(currentLocation.latitude)}, ${"%.2f".format(currentLocation.longitude)})",
-                    style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = ChampagneGold,
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = IvoryText)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.location), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
+                    Text(
+                        text = if (isSetup) "Close to keep ${currentLocation.name}." else "Current: ${currentLocation.name} (${"%.2f".format(currentLocation.latitude)}, ${"%.2f".format(currentLocation.longitude)})",
+                        style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = ChampagneGold,
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = IvoryText)
+                }
             }
         }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(ObsidianElevated)
-                .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(Icons.Rounded.Shield, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(16.dp))
+        item {
             Text(
-                text = "100% Offline: Searches 34,295 bundled cities & on-device GPS with zero network or Google Location calls.",
-                style = MeeqatTypography.labelSmall,
+                text = if (denied) "Location access is off. Search for a city or enter coordinates." else
+                    "Use your location to calculate prayer times on this device, or choose a city offline.",
+                style = MeeqatTypography.bodyMedium,
                 color = MutedIvory,
             )
         }
-
-        Button(
-            onClick = {
-                locPermLauncher.launch(
-                    arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
-                )
-            },
-            enabled = !isLocating,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
-        ) {
-            if (isLocating) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ObsidianDeep, strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Text("Acquiring on-device GPS…", fontWeight = FontWeight.Bold)
-            } else {
-                Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Use Current Location (On-Device GPS)", fontWeight = FontWeight.Bold)
-            }
-        }
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = { text ->
-                query = text
-                coordError = false
-                onSearchQuery(text)
-            },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = ChampagneGold) },
-            placeholder = { Text("Search city or enter lat, lon (e.g. 21.42, 39.82)") },
-            singleLine = true,
-            isError = coordError,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        if (query.contains(",")) {
+        item {
             Button(
-                onClick = {
-                    val ok = onSubmitCoordinates(query)
-                    if (ok) onClose() else coordError = true
-                },
-                modifier = Modifier.fillMaxWidth(),
+                onClick = ::requestLocation,
+                enabled = !isLocating,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = ObsidianElevated, contentColor = ChampagneGold),
+                colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
             ) {
-                Text("Use Exact Coordinates: $query")
+                if (isLocating) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ObsidianDeep, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Finding location…", fontWeight = FontWeight.Bold)
+                } else {
+                    Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Use current location", fontWeight = FontWeight.Bold)
+                }
             }
         }
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            items(cityResults, key = { it.id }) { city ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ObsidianCard)
-                        .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
-                        .clickable {
-                            onSelectCity(city)
-                            onClose()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { text ->
+                    query = text
+                    coordError = false
+                    onSearchQuery(text)
+                },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = ChampagneGold) },
+                placeholder = { Text("City or latitude, longitude") },
+                singleLine = true,
+                isError = coordError,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.contains(",")) {
+            item {
+                Button(
+                    onClick = {
+                        val ok = onSubmitCoordinates(query)
+                        if (!ok) coordError = true else if (!isSetup) onClose()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = ObsidianElevated, contentColor = ChampagneGold),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(city.displayName, style = MeeqatTypography.titleMedium, color = IvoryText)
-                        Text(
-                            text = "${city.timeZoneId} · ${"%.2f".format(city.latitude)}, ${"%.2f".format(city.longitude)}",
-                            style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = MutedIvory,
-                        )
-                    }
-                    Text(city.countryCode, style = MeeqatTypography.labelLarge, color = ChampagneGold)
+                    Text("Use coordinates")
                 }
+            }
+        }
+        items(cityResults, key = { it.id }) { city ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ObsidianCard)
+                    .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
+                    .clickable {
+                        onSelectCity(city)
+                        if (!isSetup) onClose()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(city.displayName, style = MeeqatTypography.titleMedium, color = IvoryText)
+                    Text(
+                        text = "${city.timeZoneId} · ${"%.2f".format(city.latitude)}, ${"%.2f".format(city.longitude)}",
+                        style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MutedIvory,
+                    )
+                }
+                Text(city.countryCode, style = MeeqatTypography.labelLarge, color = ChampagneGold)
             }
         }
     }

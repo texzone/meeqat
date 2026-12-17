@@ -18,4 +18,13 @@
     <string name="add_alarm">Ajouter une alarme</string>
     <string name="done">Terminé</string>
     <string name="today">Aujourd\'hui</string>
+    <string name="widget_small_label">Meeqat — Prochaine prière</string>
+    <string name="widget_medium_label">Meeqat — Horaires du jour</string>
+    <string name="widget_strip_label">Meeqat — Comptes à rebours</string>
+    <string name="widget_small_desc">Prière actuelle et heure de la prochaine prière.</string>
+    <string name="widget_medium_desc">Les six horaires du jour.</string>
+    <string name="widget_strip_desc">Horaires et temps restant avant chacune des cinq prières. +1 indique demain.</string>
+    <string name="widget_next">Ensuite · %s</string>
+    <string name="widget_now">En cours · %s</string>
+    <string name="widget_in">dans %s</string>
 </resources>

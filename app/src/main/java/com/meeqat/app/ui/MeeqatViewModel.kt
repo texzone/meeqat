@@ -44,7 +44,10 @@ import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import com.meeqat.app.platform.notification.AthanPlaybackService
 import com.meeqat.app.platform.sensors.CompassReading
 import com.meeqat.app.platform.sensors.CompassSensorManager
+import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,8 +56,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.Instant
 
 data class ReliabilityStatus(
     val notificationsGranted: Boolean,
@@ -99,6 +100,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     private val _cityResults = MutableStateFlow<List<OfflineCity>>(emptyList())
     val cityResults: StateFlow<List<OfflineCity>> = _cityResults.asStateFlow()
 
+    private var locationJob: Job? = null
     private val _isLocating = MutableStateFlow(false)
     val isLocating: StateFlow<Boolean> = _isLocating.asStateFlow()
 
@@ -124,7 +126,6 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "app_init")
             UpdateCheckWorker.syncSchedule(
                 appCtx,
-                loaded.githubRepo,
                 loaded.updateCheckInterval,
                 loaded.updateWifiOnly,
             )
@@ -158,7 +159,8 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshGpsIfTrackingEnabled() {
         val current = settings.value
         if (!current.location.useCurrentLocation || !locationProvider.hasLocationPermission() || _isLocating.value) return
-        viewModelScope.launch {
+        if (locationJob?.isActive == true) return
+        locationJob = viewModelScope.launch {
             val fix = locationProvider.getSingleFix(timeoutMillis = 6_000L) ?: return@launch
             val movedMeters = CalculationMethodOption.haversineMeters(
                 current.location.latitude,
@@ -200,25 +202,34 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectOfflineCity(city: OfflineCity) {
-        applyNewLocation(city.toLocationConfig(useCurrentLocation = false))
+        locationJob?.cancel()
+        locationJob = viewModelScope.launch { applyNewLocation(city.toLocationConfig(useCurrentLocation = false)) }
     }
 
     fun selectManualCoordinates(rawText: String): Boolean {
         val parsed = cityDb.parseCoordinates(rawText) ?: return false
-        viewModelScope.launch {
+        locationJob?.cancel()
+        locationJob = viewModelScope.launch {
             val loc = cityDb.resolveCoordinateToLocation(parsed.first, parsed.second, useCurrentLocation = false)
             applyNewLocation(loc)
         }
         return true
     }
 
+    fun dismissLocationSetup() {
+        locationJob?.cancel()
+        viewModelScope.launch { settingsRepo.update { it.copy(needsLocationSetup = false) } }
+    }
+
     fun detectCurrentLocation() {
-        viewModelScope.launch {
+        if (_isLocating.value) return
+        locationJob?.cancel()
+        locationJob = viewModelScope.launch {
             _isLocating.value = true
             try {
                 val fix = locationProvider.getSingleFix()
                 if (fix == null) {
-                    showToast("Unable to acquire on-device GPS fix. Check Location Services or search offline.")
+                    showToast("Location unavailable. Choose a city or check device location settings.")
                 } else {
                     val loc = cityDb.resolveCoordinateToLocation(fix.latitude, fix.longitude, useCurrentLocation = true)
                     applyNewLocation(loc)
@@ -230,33 +241,32 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun applyNewLocation(newLoc: LocationConfig) {
-        viewModelScope.launch {
-            compassManager.updateLocationForDeclination(newLoc.latitude, newLoc.longitude)
-            settingsRepo.update { curr ->
-                val cc = newLoc.countryCode?.uppercase()
-                var method = curr.calculationMethod
-                var banner = curr.pendingMethodBanner
-                var handled = curr.handledAutoMethodCountry
-                // Only auto-switch when entering a DIFFERENT country so deliberate method overrides stay intact
-                if (!cc.isNullOrBlank() && handled != cc) {
-                    val rec = CalculationMethodOption.recommendedFor(cc, newLoc.latitude, newLoc.longitude)
-                    if (rec != curr.calculationMethod) {
-                        banner = MethodUpdateBanner(oldMethod = curr.calculationMethod, newMethod = rec, countryCode = cc)
-                        method = rec
-                    }
-                    handled = cc
+    private suspend fun applyNewLocation(newLoc: LocationConfig) {
+        compassManager.updateLocationForDeclination(newLoc.latitude, newLoc.longitude)
+        settingsRepo.update { curr ->
+            val cc = newLoc.countryCode?.uppercase()
+            var method = curr.calculationMethod
+            var banner = curr.pendingMethodBanner
+            var handled = curr.handledAutoMethodCountry
+            // Only auto-switch when entering a DIFFERENT country so deliberate method overrides stay intact
+            if (!cc.isNullOrBlank() && handled != cc) {
+                val rec = CalculationMethodOption.recommendedFor(cc, newLoc.latitude, newLoc.longitude)
+                if (rec != curr.calculationMethod) {
+                    banner = MethodUpdateBanner(oldMethod = curr.calculationMethod, newMethod = rec, countryCode = cc)
+                    method = rec
                 }
-                curr.copy(
-                    location = newLoc,
-                    calculationMethod = method,
-                    highLatitudeRule = HighLatitudeOption.recommendedFor(newLoc.latitude),
-                    handledAutoMethodCountry = handled,
-                    pendingMethodBanner = banner,
-                )
+                handled = cc
             }
-            ScheduleCoordinator.rescheduleAll(appCtx, reason = "location_changed")
+            curr.copy(
+                location = newLoc,
+                needsLocationSetup = false,
+                calculationMethod = method,
+                highLatitudeRule = HighLatitudeOption.recommendedFor(newLoc.latitude),
+                handledAutoMethodCountry = handled,
+                pendingMethodBanner = banner,
+            )
         }
+        ScheduleCoordinator.rescheduleAll(appCtx, reason = "location_changed")
     }
 
     fun undoMethodUpdate() {
@@ -281,7 +291,6 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "settings_changed")
             UpdateCheckWorker.syncSchedule(
                 appCtx,
-                updated.githubRepo,
                 updated.updateCheckInterval,
                 updated.updateWifiOnly,
             )
@@ -352,7 +361,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         if (scheduled) {
             showToast("Native alarm scheduled in 5 seconds — lock your screen to test!")
         } else {
-            showToast("Enable Exact Alarms in Reliability Health Check first.")
+            showToast("Enable exact alarms in Settings → Alarm permissions.")
         }
     }
 
@@ -465,25 +474,9 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /**
-     * Accepts [repoOverride] directly from the input field so first-tap "Check Releases"
-     * persists and checks atomically with zero DataStore race condition.
-     */
-    fun checkForUpdatesNow(repoOverride: String? = null) {
+    fun checkForUpdatesNow() {
         viewModelScope.launch {
-            val repo = (repoOverride ?: settings.value.githubRepo).trim()
-            if (repo.isBlank()) {
-                _updaterState.value = UpdaterUiState.Error("Enter your GitHub repository (owner/repo) first.")
-                return@launch
-            }
-            val updated = settingsRepo.update { it.copy(githubRepo = repo) }
-            UpdateCheckWorker.syncSchedule(
-                appCtx,
-                updated.githubRepo,
-                updated.updateCheckInterval,
-                updated.updateWifiOnly,
-            )
-
+            val repo = BuildConfig.DEFAULT_GITHUB_REPO
             _updaterState.value = UpdaterUiState.Checking
             val token = tokenStore.readToken()
             val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug")

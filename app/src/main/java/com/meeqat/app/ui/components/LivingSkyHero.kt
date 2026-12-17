@@ -13,7 +13,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +46,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -67,6 +71,7 @@ import kotlin.math.sin
 
 private data class StarPoint(val nx: Float, val ny: Float, val radius: Float, val phase: Float)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LivingSkyHeroCard(
     active: ActivePrayerSnapshot,
@@ -222,8 +227,7 @@ fun LivingSkyHeroCard(
 
             Spacer(Modifier.height(4.dp))
 
-            Row(
-                verticalAlignment = Alignment.Bottom,
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
@@ -237,7 +241,7 @@ fun LivingSkyHeroCard(
                     color = IvoryText.copy(alpha = 0.78f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    modifier = Modifier.align(Alignment.Bottom).padding(bottom = 6.dp),
                 )
             }
 
@@ -253,26 +257,28 @@ fun LivingSkyHeroCard(
                     .clickable(onClick = onAlarmBarClick)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = timeFmt.format(active.currentPrayerStart),
-                        style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = IvoryText.copy(alpha = 0.75f),
-                    )
-                    Text(
-                        text = "${(active.progress * 100).toInt()}% elapsed",
-                        style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = accent,
-                    )
-                    Text(
-                        text = timeFmt.format(active.nextPrayerStart),
-                        style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = IvoryText.copy(alpha = 0.75f),
-                    )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val compact = maxWidth < 235.dp * LocalDensity.current.fontScale
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = timeFmt.format(active.currentPrayerStart),
+                            style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = IvoryText.copy(alpha = 0.75f),
+                        )
+                        Text(
+                            text = "${(active.progress * 100).toInt()}%" + if (compact) "" else " elapsed",
+                            style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = accent,
+                        )
+                        Text(
+                            text = timeFmt.format(active.nextPrayerStart),
+                            style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = IvoryText.copy(alpha = 0.75f),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))

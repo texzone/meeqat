@@ -1,7 +1,6 @@
 package com.meeqat.app.domain.model
 
 import androidx.annotation.StringRes
-import com.meeqat.app.BuildConfig
 import com.meeqat.app.R
 import java.time.Instant
 import java.time.LocalDate
@@ -94,6 +93,7 @@ data class MethodUpdateBanner(
 
 data class AppSettings(
     val location: LocationConfig = LocationConfig(),
+    val needsLocationSetup: Boolean = false,
     val calculationMethod: CalculationMethodOption = CalculationMethodOption.UMM_AL_QURA,
     val madhab: MadhabOption = MadhabOption.SHAFI,
     val highLatitudeRule: HighLatitudeOption = HighLatitudeOption.MIDDLE_OF_THE_NIGHT,
@@ -112,7 +112,6 @@ data class AppSettings(
     val handledAutoMethodCountry: String? = "SA",
     val pendingMethodBanner: MethodUpdateBanner? = null,
     // GitHub Releases self-updater config (network access strictly isolated to data/updater/)
-    val githubRepo: String = BuildConfig.DEFAULT_GITHUB_REPO,
     val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
     val updateWifiOnly: Boolean = true,
     val availableUpdateTag: String? = null,
