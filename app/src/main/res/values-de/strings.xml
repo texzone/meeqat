@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meeqat</string>
+    <string name="tab_today">Heute</string>
+    <string name="tab_alarms">Wecker</string>
+    <string name="tab_qibla">Qibla</string>
+    <string name="tab_calendar">Kalender</string>
+    <string name="prayer_fajr">Fadschr</string>
+    <string name="prayer_sunrise">Sonnenaufgang</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Ischa</string>
+    <string name="settings">Einstellungen</string>
+    <string name="location">Standort</string>
+    <string name="prayer_alarms_title">Gebetswecker</string>
+    <string name="timetable_title">Zeitplan</string>
+    <string name="add_alarm">Wecker hinzufügen</string>
+    <string name="done">Fertig</string>
+    <string name="today">Heute</string>
+</resources>

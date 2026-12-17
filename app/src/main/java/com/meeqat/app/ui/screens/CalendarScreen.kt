@@ -1,0 +1,435 @@
+package com.meeqat.app.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.meeqat.app.R
+import com.meeqat.app.data.export.CalendarExporter
+import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.DailyPrayerTimes
+import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.prayer.HijriCalendarEngine
+import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.ui.theme.ChampagneGold
+import com.meeqat.app.ui.theme.IvoryText
+import com.meeqat.app.ui.theme.MeeqatTypography
+import com.meeqat.app.ui.theme.MutedIvory
+import com.meeqat.app.ui.theme.ObsidianCard
+import com.meeqat.app.ui.theme.ObsidianDeep
+import com.meeqat.app.ui.theme.ObsidianElevated
+import com.meeqat.app.ui.theme.SubtleBorder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private data class MonthScheduleBlock(
+    val ym: YearMonth,
+    val title: String,
+    val hijriTitle: String,
+    val hasRamadan: Boolean,
+    val rows: List<Triple<LocalDate, DailyPrayerTimes, Boolean>>,
+)
+
+@Composable
+fun CalendarScreen(
+    settings: AppSettings,
+    onExportCsv: ((PrayerType) -> String, (File) -> Unit) -> Unit,
+    onExportPdf: ((PrayerType) -> String, (File) -> Unit) -> Unit,
+    onSyncCalendar: (Set<PrayerType>, Int, Int?, (PrayerType) -> String) -> Unit,
+    onRemoveCalendar: () -> Unit,
+    bottomPadding: Dp,
+) {
+    val context = LocalContext.current
+    val zone = settings.location.zoneId
+    val today = remember(zone) { LocalDate.now(zone) }
+    val startMonth = remember(today) { YearMonth.from(today) }
+    val is24h = remember(context) { DateFormat.is24HourFormat(context) }
+    val shortFmt = remember(zone, is24h) {
+        DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm", Locale.getDefault()).withZone(zone)
+    }
+
+    val prayerNameResolver: (PrayerType) -> String = { p ->
+        settings.customNameOrNull(p) ?: context.getString(p.labelRes)
+    }
+
+    // Compute 13 months off the main thread on Dispatchers.Default for zero frame drops
+    val monthBlocks by produceState<List<MonthScheduleBlock>?>(initialValue = null, startMonth, settings) {
+        value = withContext(Dispatchers.Default) {
+            val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())
+            (0L until 13L).map { mOffset ->
+                val ym = startMonth.plusMonths(mOffset)
+                val rows = (1..ym.lengthOfMonth()).map { day ->
+                    val d = ym.atDay(day)
+                    Triple(d, PrayerCalculationEngine.calculateDay(d, settings), HijriCalendarEngine.isRamadan(d, settings.hijri))
+                }
+                MonthScheduleBlock(
+                    ym = ym,
+                    title = ym.atDay(1).format(monthFmt),
+                    hijriTitle = HijriCalendarEngine.formatHijriMonthHeader(ym.atDay(15), settings.hijri),
+                    hasRamadan = rows.any { it.third },
+                    rows = rows,
+                )
+            }
+        }
+    }
+
+    var showSyncSheet by remember { mutableStateOf(false) }
+
+    fun shareFile(file: File, mimeType: String) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share Prayer Timetable"))
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianDeep),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.timetable_title), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
+                Text(
+                    text = "13-month schedule for ${settings.location.name}",
+                    style = MeeqatTypography.labelSmall,
+                    color = ChampagneGold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { onExportCsv(prayerNameResolver) { shareFile(it, "text/csv") } },
+                        modifier = Modifier.weight(1f),
+                        shape = CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, SubtleBorder),
+                    ) {
+                        Icon(Icons.Rounded.Description, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("CSV", color = IvoryText, style = MeeqatTypography.labelSmall)
+                    }
+                    OutlinedButton(
+                        onClick = { onExportPdf(prayerNameResolver) { shareFile(it, "application/pdf") } },
+                        modifier = Modifier.weight(1f),
+                        shape = CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, SubtleBorder),
+                    ) {
+                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("PDF", color = IvoryText, style = MeeqatTypography.labelSmall)
+                    }
+                    Button(
+                        onClick = { showSyncSheet = true },
+                        modifier = Modifier.weight(1.3f),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
+                    ) {
+                        Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Sync", style = MeeqatTypography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        val readyBlocks = monthBlocks
+        if (readyBlocks == null) {
+            item {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = ChampagneGold)
+                }
+            }
+        } else {
+            items(readyBlocks, key = { it.ym.toString() }) { block ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(ObsidianCard)
+                        .border(1.dp, if (block.hasRamadan) ChampagneGold.copy(alpha = 0.5f) else SubtleBorder, RoundedCornerShape(20.dp))
+                        .padding(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text(block.title, style = MeeqatTypography.headlineSerif, fontSize = 22.sp, color = IvoryText)
+                            Text(block.hijriTitle, style = MeeqatTypography.labelSmall, color = ChampagneGold)
+                        }
+                        if (block.hasRamadan) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(ChampagneGold.copy(alpha = 0.16f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text("Ramadan", style = MeeqatTypography.labelSmall, color = ChampagneGold)
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ObsidianElevated)
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                    ) {
+                        Text("Day", style = MeeqatTypography.labelSmall, color = ChampagneGold, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
+                        PrayerType.entries.forEach { p ->
+                            Text(
+                                text = prayerNameResolver(p).take(4),
+                                style = MeeqatTypography.labelSmall,
+                                color = MutedIvory,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    block.rows.forEach { (date, times, isRamadanDay) ->
+                        val isToday = date == today
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(
+                                    when {
+                                        isToday -> ChampagneGold.copy(alpha = 0.18f)
+                                        isRamadanDay -> Color(0x12DFC086)
+                                        else -> Color.Transparent
+                                    },
+                                )
+                                .padding(vertical = 5.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = date.dayOfMonth.toString(),
+                                style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = if (isToday) ChampagneGold else MutedIvory,
+                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.width(28.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                            PrayerType.entries.forEach { p ->
+                                Text(
+                                    text = shortFmt.format(times.timeFor(p)),
+                                    style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum", fontSize = 11.sp),
+                                    color = if (isToday) ChampagneGold else IvoryText.copy(alpha = 0.88f),
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSyncSheet) {
+        CalendarSyncSheet(
+            prayerNameResolver = prayerNameResolver,
+            onSync = { prayers, monthsCount, alertMin ->
+                onSyncCalendar(prayers, monthsCount, alertMin, prayerNameResolver)
+                showSyncSheet = false
+            },
+            onRemove = {
+                onRemoveCalendar()
+                showSyncSheet = false
+            },
+            onDismiss = { showSyncSheet = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarSyncSheet(
+    prayerNameResolver: (PrayerType) -> String,
+    onSync: (Set<PrayerType>, Int, Int?) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var selectedPrayers by remember { mutableStateOf(PrayerType.obligatoryPrayers.toSet()) }
+    var monthsAhead by remember { mutableIntStateOf(3) }
+    var addAlert by remember { mutableStateOf(false) }
+    var alertMin by remember { mutableIntStateOf(10) }
+
+    val hasCalPerms = {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.values.all { it }) {
+            onSync(selectedPrayers, monthsAhead, if (addAlert) alertMin else null)
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ObsidianCard) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Sync to Device Calendar", style = MeeqatTypography.headlineSerif, color = IvoryText)
+            Text(
+                text = "Events are written into a dedicated local \"Meeqat — Prayer Times\" calendar so they can be updated or removed in one tap.",
+                style = MeeqatTypography.labelSmall,
+                color = MutedIvory,
+            )
+
+            PrayerType.entries.forEach { p ->
+                val checked = p in selectedPrayers
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            selectedPrayers = if (checked) selectedPrayers - p else selectedPrayers + p
+                        }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(prayerNameResolver(p), style = MeeqatTypography.bodyMedium, color = IvoryText)
+                    Icon(
+                        imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (checked) ChampagneGold else MutedIvory,
+                    )
+                }
+            }
+
+            HorizontalDivider(color = SubtleBorder)
+            Text("Duration", style = MeeqatTypography.labelMedium, color = IvoryText)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1 to "1 mo", 3 to "3 mo", 6 to "6 mo", 12 to "1 yr").forEach { (m, lbl) ->
+                    FilterChip(
+                        selected = monthsAhead == m,
+                        onClick = { monthsAhead = m },
+                        label = { Text(lbl) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
+                    )
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Add calendar reminder ($alertMin min before)", style = MeeqatTypography.bodyMedium, color = IvoryText)
+                Switch(checked = addAlert, onCheckedChange = { addAlert = it }, colors = SwitchDefaults.colors(checkedThumbColor = ObsidianDeep, checkedTrackColor = ChampagneGold))
+            }
+
+            Button(
+                onClick = {
+                    if (hasCalPerms()) {
+                        onSync(selectedPrayers, monthsAhead, if (addAlert) alertMin else null)
+                    } else {
+                        permLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+                    }
+                },
+                enabled = selectedPrayers.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
+            ) {
+                Text("Write Prayer Events to Calendar", fontWeight = FontWeight.Bold)
+            }
+
+            if (hasCalPerms() && CalendarExporter.hasDedicatedCalendar(context)) {
+                OutlinedButton(
+                    onClick = onRemove,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE07A5F)),
+                ) {
+                    Text("Remove Meeqat Calendar", color = Color(0xFFE07A5F))
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}

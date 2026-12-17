@@ -1,0 +1,242 @@
+package com.meeqat.app.data.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.meeqat.app.BuildConfig
+import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.AudioPlaybackDuration
+import com.meeqat.app.domain.model.CalculationMethodOption
+import com.meeqat.app.domain.model.HighLatitudeOption
+import com.meeqat.app.domain.model.HijriCalendarMode
+import com.meeqat.app.domain.model.HijriConfig
+import com.meeqat.app.domain.model.IshaWindowEndMode
+import com.meeqat.app.domain.model.LocationConfig
+import com.meeqat.app.domain.model.MadhabOption
+import com.meeqat.app.domain.model.MeeqatSound
+import com.meeqat.app.domain.model.MethodUpdateBanner
+import com.meeqat.app.domain.model.PerPrayerNotificationConfig
+import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.UpdateCheckInterval
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.time.ZoneId
+
+private val Context.meeqatDataStore: DataStore<Preferences> by preferencesDataStore(name = "meeqat_settings")
+
+class SettingsRepository(private val context: Context) {
+
+    private object Keys {
+        val LOC_NAME = stringPreferencesKey("loc_name")
+        val LOC_LAT = doublePreferencesKey("loc_lat")
+        val LOC_LON = doublePreferencesKey("loc_lon")
+        val LOC_TZ = stringPreferencesKey("loc_tz")
+        val LOC_GPS = booleanPreferencesKey("loc_gps")
+        val LOC_COUNTRY = stringPreferencesKey("loc_country")
+
+        val CALC_METHOD = stringPreferencesKey("calc_method")
+        val MADHAB = stringPreferencesKey("madhab")
+        val HIGH_LAT = stringPreferencesKey("high_lat")
+
+        val SOUND = stringPreferencesKey("selected_sound")
+        val CUSTOM_AUDIO_NAME = stringPreferencesKey("custom_audio_name")
+        val CUSTOM_AUDIO_PATH = stringPreferencesKey("custom_audio_path")
+        val PLAYBACK_DURATION = stringPreferencesKey("playback_duration")
+        val HIGH_REL_ATHAN = booleanPreferencesKey("high_rel_athan")
+
+        val DYNAMIC_SKY = booleanPreferencesKey("dynamic_sky")
+        val HIJRI_MODE = stringPreferencesKey("hijri_mode")
+        val HIJRI_OFFSET = intPreferencesKey("hijri_offset")
+
+        val ALARMS_MASTER = booleanPreferencesKey("alarms_master")
+        val ISHA_END_MODE = stringPreferencesKey("isha_end_mode")
+
+        val HANDLED_COUNTRY = stringPreferencesKey("handled_auto_country")
+        val BANNER_OLD = stringPreferencesKey("banner_old_method")
+        val BANNER_NEW = stringPreferencesKey("banner_new_method")
+        val BANNER_CC = stringPreferencesKey("banner_cc")
+
+        val GITHUB_REPO = stringPreferencesKey("github_repo")
+        val UPDATE_INTERVAL = stringPreferencesKey("update_interval")
+        val UPDATE_WIFI_ONLY = booleanPreferencesKey("update_wifi_only")
+        val AVAILABLE_UPDATE_TAG = stringPreferencesKey("available_update_tag")
+
+        fun customName(p: PrayerType) = stringPreferencesKey("custom_name_${p.storageKey}")
+        fun alertEnabled(p: PrayerType) = booleanPreferencesKey("alert_${p.storageKey}")
+        fun soundEnabled(p: PrayerType) = booleanPreferencesKey("sound_${p.storageKey}")
+        fun reminderEnabled(p: PrayerType) = booleanPreferencesKey("rem_${p.storageKey}")
+        fun reminderMin(p: PrayerType) = intPreferencesKey("rem_min_${p.storageKey}")
+        fun adjMin(p: PrayerType) = intPreferencesKey("adj_min_${p.storageKey}")
+    }
+
+    val settingsFlow: Flow<AppSettings> = context.meeqatDataStore.data.map { prefs ->
+        val storedLocName = prefs[Keys.LOC_NAME]?.trim().orEmpty()
+        val isFreshInstall = storedLocName.isEmpty()
+        val loc = if (isFreshInstall) {
+            LocationConfig()
+        } else {
+            LocationConfig(
+                name = storedLocName,
+                latitude = prefs[Keys.LOC_LAT] ?: 21.4225,
+                longitude = prefs[Keys.LOC_LON] ?: 39.8262,
+                timeZoneId = prefs[Keys.LOC_TZ] ?: "Asia/Riyadh",
+                useCurrentLocation = prefs[Keys.LOC_GPS] ?: false,
+                countryCode = prefs[Keys.LOC_COUNTRY]?.ifBlank { null },
+            )
+        }
+
+        val customNames = buildMap {
+            PrayerType.entries.forEach { p ->
+                val v = prefs[Keys.customName(p)]
+                if (!v.isNullOrBlank()) put(p, v)
+            }
+        }
+
+        val prayerNotifs = PrayerType.entries.associateWith { p ->
+            val def = PerPrayerNotificationConfig.defaultFor(p)
+            PerPrayerNotificationConfig(
+                athanAlertEnabled = prefs[Keys.alertEnabled(p)] ?: def.athanAlertEnabled,
+                athanSoundEnabled = prefs[Keys.soundEnabled(p)] ?: def.athanSoundEnabled,
+                reminderEnabled = prefs[Keys.reminderEnabled(p)] ?: def.reminderEnabled,
+                reminderMinutesBefore = (prefs[Keys.reminderMin(p)] ?: def.reminderMinutesBefore).coerceIn(1, 120),
+                timeAdjustmentMinutes = (prefs[Keys.adjMin(p)] ?: def.timeAdjustmentMinutes).coerceIn(-190, 190),
+            )
+        }
+
+        val bannerOld = prefs[Keys.BANNER_OLD]
+        val bannerNew = prefs[Keys.BANNER_NEW]
+        val bannerCc = prefs[Keys.BANNER_CC]
+        val banner = if (!bannerOld.isNullOrBlank() && !bannerNew.isNullOrBlank() && !bannerCc.isNullOrBlank()) {
+            MethodUpdateBanner(
+                oldMethod = CalculationMethodOption.fromStorageKey(bannerOld),
+                newMethod = CalculationMethodOption.fromStorageKey(bannerNew),
+                countryCode = bannerCc,
+            )
+        } else {
+            null
+        }
+
+        val storedMethod = prefs[Keys.CALC_METHOD]
+        val resolvedMethod = if (isFreshInstall && storedMethod.isNullOrBlank()) {
+            CalculationMethodOption.UMM_AL_QURA
+        } else {
+            CalculationMethodOption.fromStorageKey(storedMethod)
+        }
+        val resolvedHandledCountry = if (isFreshInstall && prefs[Keys.HANDLED_COUNTRY].isNullOrBlank()) {
+            "SA"
+        } else {
+            prefs[Keys.HANDLED_COUNTRY]?.ifBlank { null }
+        }
+
+        AppSettings(
+            location = loc,
+            calculationMethod = resolvedMethod,
+            madhab = MadhabOption.fromStorageKey(prefs[Keys.MADHAB]),
+            highLatitudeRule = HighLatitudeOption.fromStorageKey(prefs[Keys.HIGH_LAT]),
+            customNames = customNames,
+            selectedSound = MeeqatSound.fromStorageKey(prefs[Keys.SOUND]),
+            customAudioDisplayName = prefs[Keys.CUSTOM_AUDIO_NAME]?.ifBlank { null },
+            customAudioFilePath = prefs[Keys.CUSTOM_AUDIO_PATH]?.ifBlank { null },
+            playbackDuration = AudioPlaybackDuration.fromStorageKey(prefs[Keys.PLAYBACK_DURATION]),
+            highReliabilityAthan = prefs[Keys.HIGH_REL_ATHAN] ?: false,
+            prayerNotifications = prayerNotifs,
+            dynamicSkyTheme = prefs[Keys.DYNAMIC_SKY] ?: true,
+            hijri = HijriConfig(
+                mode = HijriCalendarMode.fromStorageKey(prefs[Keys.HIJRI_MODE]),
+                dayOffset = (prefs[Keys.HIJRI_OFFSET] ?: 0).coerceIn(-2, 2),
+            ),
+            alarmsMasterEnabled = prefs[Keys.ALARMS_MASTER] ?: true,
+            ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(prefs[Keys.ISHA_END_MODE]),
+            handledAutoMethodCountry = resolvedHandledCountry,
+            pendingMethodBanner = banner,
+            githubRepo = prefs[Keys.GITHUB_REPO] ?: BuildConfig.DEFAULT_GITHUB_REPO,
+            updateCheckInterval = UpdateCheckInterval.fromStorageKey(prefs[Keys.UPDATE_INTERVAL]),
+            updateWifiOnly = prefs[Keys.UPDATE_WIFI_ONLY] ?: true,
+            availableUpdateTag = prefs[Keys.AVAILABLE_UPDATE_TAG]?.ifBlank { null },
+        )
+    }
+
+    suspend fun getCurrent(): AppSettings = settingsFlow.first()
+
+    suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings {
+        val updated = transform(getCurrent())
+        save(updated)
+        return updated
+    }
+
+    suspend fun save(settings: AppSettings) {
+        context.meeqatDataStore.edit { prefs ->
+            prefs[Keys.LOC_NAME] = settings.location.name
+            prefs[Keys.LOC_LAT] = settings.location.latitude
+            prefs[Keys.LOC_LON] = settings.location.longitude
+            prefs[Keys.LOC_TZ] = settings.location.timeZoneId
+            prefs[Keys.LOC_GPS] = settings.location.useCurrentLocation
+            prefs[Keys.LOC_COUNTRY] = settings.location.countryCode.orEmpty()
+
+            prefs[Keys.CALC_METHOD] = settings.calculationMethod.storageKey
+            prefs[Keys.MADHAB] = settings.madhab.storageKey
+            prefs[Keys.HIGH_LAT] = settings.highLatitudeRule.storageKey
+
+            prefs[Keys.SOUND] = settings.selectedSound.storageKey
+            if (settings.customAudioDisplayName != null) {
+                prefs[Keys.CUSTOM_AUDIO_NAME] = settings.customAudioDisplayName
+            } else {
+                prefs.remove(Keys.CUSTOM_AUDIO_NAME)
+            }
+            if (settings.customAudioFilePath != null) {
+                prefs[Keys.CUSTOM_AUDIO_PATH] = settings.customAudioFilePath
+            } else {
+                prefs.remove(Keys.CUSTOM_AUDIO_PATH)
+            }
+            prefs[Keys.PLAYBACK_DURATION] = settings.playbackDuration.storageKey
+            prefs[Keys.HIGH_REL_ATHAN] = settings.highReliabilityAthan
+
+            prefs[Keys.DYNAMIC_SKY] = settings.dynamicSkyTheme
+            prefs[Keys.HIJRI_MODE] = settings.hijri.mode.storageKey
+            prefs[Keys.HIJRI_OFFSET] = settings.hijri.clampedOffset
+
+            prefs[Keys.ALARMS_MASTER] = settings.alarmsMasterEnabled
+            prefs[Keys.ISHA_END_MODE] = settings.ishaWindowEndMode.storageKey
+
+            prefs[Keys.HANDLED_COUNTRY] = settings.handledAutoMethodCountry.orEmpty()
+            val banner = settings.pendingMethodBanner
+            if (banner != null) {
+                prefs[Keys.BANNER_OLD] = banner.oldMethod.storageKey
+                prefs[Keys.BANNER_NEW] = banner.newMethod.storageKey
+                prefs[Keys.BANNER_CC] = banner.countryCode
+            } else {
+                prefs.remove(Keys.BANNER_OLD)
+                prefs.remove(Keys.BANNER_NEW)
+                prefs.remove(Keys.BANNER_CC)
+            }
+
+            prefs[Keys.GITHUB_REPO] = settings.githubRepo.trim()
+            prefs[Keys.UPDATE_INTERVAL] = settings.updateCheckInterval.storageKey
+            prefs[Keys.UPDATE_WIFI_ONLY] = settings.updateWifiOnly
+            if (!settings.availableUpdateTag.isNullOrBlank()) {
+                prefs[Keys.AVAILABLE_UPDATE_TAG] = settings.availableUpdateTag
+            } else {
+                prefs.remove(Keys.AVAILABLE_UPDATE_TAG)
+            }
+
+            PrayerType.entries.forEach { p ->
+                val custom = settings.customNames[p].orEmpty().trim()
+                if (custom.isBlank()) prefs.remove(Keys.customName(p)) else prefs[Keys.customName(p)] = custom
+
+                val notif = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
+                prefs[Keys.alertEnabled(p)] = notif.athanAlertEnabled
+                prefs[Keys.soundEnabled(p)] = notif.athanSoundEnabled
+                prefs[Keys.reminderEnabled(p)] = notif.reminderEnabled
+                prefs[Keys.reminderMin(p)] = notif.reminderMinutesBefore.coerceIn(1, 120)
+                prefs[Keys.adjMin(p)] = notif.timeAdjustmentMinutes.coerceIn(-190, 190)
+            }
+        }
+    }
+}

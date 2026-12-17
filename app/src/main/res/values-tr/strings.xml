@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meeqat</string>
+    <string name="tab_today">Bugün</string>
+    <string name="tab_alarms">Alarmlar</string>
+    <string name="tab_qibla">Kıble</string>
+    <string name="tab_calendar">Takvim</string>
+    <string name="prayer_fajr">İmsak</string>
+    <string name="prayer_sunrise">Güneş</string>
+    <string name="prayer_dhuhr">Öğle</string>
+    <string name="prayer_asr">İkindi</string>
+    <string name="prayer_maghrib">Akşam</string>
+    <string name="prayer_isha">Yatsı</string>
+    <string name="sound_athan_classic">Ezan — Klasik</string>
+    <string name="sound_athan_aaqib">Ezan — Aaqib Azeez</string>
+    <string name="settings">Ayarlar</string>
+    <string name="location">Konum</string>
+    <string name="prayer_alarms_title">Namaz Alarmları</string>
+    <string name="qibla_astrolabe_title">Kıble Pusulası</string>
+    <string name="timetable_title">Takvim</string>
+    <string name="add_alarm">Alarm ekle</string>
+    <string name="done">Bitti</string>
+    <string name="cancel">İptal</string>
+    <string name="today">Bugün</string>
+    <string name="dismiss">Kapat</string>
+    <string name="snooze">Ertele</string>
+</resources>

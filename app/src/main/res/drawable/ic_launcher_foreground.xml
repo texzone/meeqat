@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Celestial Brass Astrolabe Outer Ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#DFC086"
+        android:strokeWidth="2.0"
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
+    <!-- 8-Pointed Rub el Hizb Girih Geometry -->
+    <path
+        android:fillColor="#1ADFC086"
+        android:strokeColor="#B3DFC086"
+        android:strokeWidth="1.4"
+        android:pathData="M54,29 L79,54 L54,79 L29,54 Z" />
+    <path
+        android:fillColor="#1ADFC086"
+        android:strokeColor="#B3DFC086"
+        android:strokeWidth="1.4"
+        android:pathData="M36.3,36.3 L71.7,36.3 L71.7,71.7 L36.3,71.7 Z" />
+    <!-- Inner Champagne Gold Crescent -->
+    <path
+        android:fillColor="#F4E2BE"
+        android:pathData="M57,41 A13,13 0 1,0 67,61 A10,10 0 1,1 57,41 Z" />
+</vector>

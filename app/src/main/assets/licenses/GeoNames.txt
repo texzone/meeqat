@@ -1,0 +1,7 @@
+Meeqat's offline city database is derived from the GeoNames cities15000
+and admin1CodesASCII exports. Meeqat converts these exports to SQLite
+for city search, time zone lookup, and reverse geocoding.
+
+Data source: GeoNames, https://download.geonames.org/export/dump/
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/

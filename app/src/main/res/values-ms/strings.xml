@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meeqat</string>
+    <string name="tab_today">Hari Ini</string>
+    <string name="tab_alarms">Penggera</string>
+    <string name="tab_qibla">Kiblat</string>
+    <string name="tab_calendar">Kalendar</string>
+    <string name="prayer_fajr">Subuh</string>
+    <string name="prayer_sunrise">Syuruk</string>
+    <string name="prayer_dhuhr">Zohor</string>
+    <string name="prayer_asr">Asar</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isyak</string>
+    <string name="sound_athan_classic">Azan — Klasik</string>
+    <string name="settings">Tetapan</string>
+    <string name="location">Lokasi</string>
+    <string name="add_alarm">Tambah penggera</string>
+    <string name="done">Selesai</string>
+    <string name="today">Hari Ini</string>
+</resources>

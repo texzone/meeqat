@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">میقات</string>
+    <string name="tab_today">آج</string>
+    <string name="tab_alarms">الارم</string>
+    <string name="tab_qibla">قبلہ</string>
+    <string name="tab_calendar">کیلنڈر</string>
+    <string name="prayer_fajr">فجر</string>
+    <string name="prayer_sunrise">طلوع آفتاب</string>
+    <string name="prayer_dhuhr">ظہر</string>
+    <string name="prayer_asr">عصر</string>
+    <string name="prayer_maghrib">مغرب</string>
+    <string name="prayer_isha">عشاء</string>
+    <string name="sound_athan_classic">اذان — کلاسک</string>
+    <string name="settings">ترتیبات</string>
+    <string name="location">مقام</string>
+    <string name="prayer_alarms_title">نماز الارم</string>
+    <string name="add_alarm">الارم شامل کریں</string>
+    <string name="done">مکمل</string>
+    <string name="today">آج</string>
+    <string name="dismiss">بند کریں</string>
+    <string name="snooze">سنوز</string>
+</resources>

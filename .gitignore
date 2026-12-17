@@ -1,0 +1,16 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+**/build/
+/dist/
+local.properties
+*.iml
+.idea/
+.DS_Store
+# Signing secrets (never commit keystores)
+*.jks
+*.keystore
+*.p12
+*.pfx
+signing.properties

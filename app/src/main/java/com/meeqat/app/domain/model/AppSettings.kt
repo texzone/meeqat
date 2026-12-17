@@ -1,0 +1,163 @@
+package com.meeqat.app.domain.model
+
+import androidx.annotation.StringRes
+import com.meeqat.app.BuildConfig
+import com.meeqat.app.R
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+data class SkyPalette(
+    val zenithArgb: Int,
+    val midArgb: Int,
+    val horizonArgb: Int,
+    val accentArgb: Int,
+)
+
+enum class HijriCalendarMode(
+    val storageKey: String,
+    @StringRes val labelRes: Int,
+) {
+    UMM_AL_QURA("umm_al_qura", R.string.hijri_umm_al_qura),
+    ISLAMIC_CIVIL("islamic_civil", R.string.hijri_civil),
+    ISLAMIC_TABULAR("islamic_tabular", R.string.hijri_tabular);
+
+    companion object {
+        fun fromStorageKey(key: String?): HijriCalendarMode =
+            entries.firstOrNull { it.storageKey == key } ?: UMM_AL_QURA
+    }
+}
+
+data class HijriConfig(
+    val mode: HijriCalendarMode = HijriCalendarMode.UMM_AL_QURA,
+    val dayOffset: Int = 0,
+) {
+    val clampedOffset: Int get() = dayOffset.coerceIn(-2, 2)
+}
+
+enum class UpdateCheckInterval(
+    val storageKey: String,
+    val hours: Long?,
+    val label: String,
+) {
+    OFF("off", null, "Off"),
+    EVERY_12H("12h", 12L, "Every 12 hours"),
+    DAILY("daily", 24L, "Daily");
+
+    companion object {
+        fun fromStorageKey(key: String?): UpdateCheckInterval =
+            entries.firstOrNull { it.storageKey == key } ?: DAILY
+    }
+}
+
+data class LocationConfig(
+    val name: String = "Makkah, SA",
+    val latitude: Double = 21.4225,
+    val longitude: Double = 39.8262,
+    val timeZoneId: String = "Asia/Riyadh",
+    val useCurrentLocation: Boolean = false,
+    val countryCode: String? = "SA",
+) {
+    val isConfigured: Boolean get() = name.isNotBlank()
+    val zoneId: ZoneId
+        get() = runCatching { ZoneId.of(timeZoneId) }.getOrElse { ZoneId.systemDefault() }
+}
+
+data class PerPrayerNotificationConfig(
+    val athanAlertEnabled: Boolean = true,
+    val athanSoundEnabled: Boolean = true,
+    val reminderEnabled: Boolean = true,
+    val reminderMinutesBefore: Int = 15,
+    val timeAdjustmentMinutes: Int = 0,
+) {
+    companion object {
+        fun defaultFor(prayer: PrayerType): PerPrayerNotificationConfig =
+            if (prayer == PrayerType.SUNRISE) {
+                PerPrayerNotificationConfig(
+                    athanAlertEnabled = true,
+                    athanSoundEnabled = false,
+                    reminderEnabled = false,
+                    reminderMinutesBefore = 15,
+                    timeAdjustmentMinutes = 0,
+                )
+            } else {
+                PerPrayerNotificationConfig()
+            }
+    }
+}
+
+data class MethodUpdateBanner(
+    val oldMethod: CalculationMethodOption,
+    val newMethod: CalculationMethodOption,
+    val countryCode: String,
+)
+
+data class AppSettings(
+    val location: LocationConfig = LocationConfig(),
+    val calculationMethod: CalculationMethodOption = CalculationMethodOption.UMM_AL_QURA,
+    val madhab: MadhabOption = MadhabOption.SHAFI,
+    val highLatitudeRule: HighLatitudeOption = HighLatitudeOption.MIDDLE_OF_THE_NIGHT,
+    val customNames: Map<PrayerType, String> = emptyMap(),
+    val selectedSound: MeeqatSound = MeeqatSound.ATHAN_CLASSIC,
+    val customAudioDisplayName: String? = null,
+    val customAudioFilePath: String? = null,
+    val playbackDuration: AudioPlaybackDuration = AudioPlaybackDuration.FULL,
+    val highReliabilityAthan: Boolean = false,
+    val prayerNotifications: Map<PrayerType, PerPrayerNotificationConfig> =
+        PrayerType.entries.associateWith { PerPrayerNotificationConfig.defaultFor(it) },
+    val dynamicSkyTheme: Boolean = true,
+    val hijri: HijriConfig = HijriConfig(),
+    val alarmsMasterEnabled: Boolean = true,
+    val ishaWindowEndMode: IshaWindowEndMode = IshaWindowEndMode.NEXT_FAJR,
+    val handledAutoMethodCountry: String? = "SA",
+    val pendingMethodBanner: MethodUpdateBanner? = null,
+    // GitHub Releases self-updater config (network access strictly isolated to data/updater/)
+    val githubRepo: String = BuildConfig.DEFAULT_GITHUB_REPO,
+    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.DAILY,
+    val updateWifiOnly: Boolean = true,
+    val availableUpdateTag: String? = null,
+) {
+    val isSilentMode: Boolean
+        get() = PrayerType.obligatoryPrayers.none { prayer ->
+            prayerNotifications[prayer]?.athanSoundEnabled ?: true
+        }
+
+    fun adjustmentFor(prayer: PrayerType): Int =
+        (prayerNotifications[prayer]?.timeAdjustmentMinutes ?: 0).coerceIn(-190, 190)
+
+    fun customNameOrNull(prayer: PrayerType): String? =
+        customNames[prayer]?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+data class DailyPrayerTimes(
+    val localDate: LocalDate,
+    val zoneId: ZoneId,
+    val fajr: Instant,
+    val sunrise: Instant,
+    val dhuhr: Instant,
+    val asr: Instant,
+    val maghrib: Instant,
+    val isha: Instant,
+    val middleOfTheNight: Instant,
+    val lastThirdOfTheNight: Instant,
+) {
+    fun timeFor(prayer: PrayerType): Instant = when (prayer) {
+        PrayerType.FAJR -> fajr
+        PrayerType.SUNRISE -> sunrise
+        PrayerType.DHUHR -> dhuhr
+        PrayerType.ASR -> asr
+        PrayerType.MAGHRIB -> maghrib
+        PrayerType.ISHA -> isha
+    }
+
+    fun allOrdered(): List<Pair<PrayerType, Instant>> =
+        PrayerType.entries.map { it to timeFor(it) }
+}
+
+data class ActivePrayerSnapshot(
+    val currentPrayer: PrayerType,
+    val currentPrayerStart: Instant,
+    val nextPrayer: PrayerType,
+    val nextPrayerStart: Instant,
+    val progress: Float,
+)

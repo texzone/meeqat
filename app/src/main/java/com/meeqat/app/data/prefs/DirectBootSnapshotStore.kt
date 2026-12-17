@@ -1,0 +1,163 @@
+package com.meeqat.app.data.prefs
+
+import android.content.Context
+import com.meeqat.app.domain.model.AlarmTimingMode
+import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.AudioPlaybackDuration
+import com.meeqat.app.domain.model.CalculationMethodOption
+import com.meeqat.app.domain.model.HighLatitudeOption
+import com.meeqat.app.domain.model.IshaWindowEndMode
+import com.meeqat.app.domain.model.LocationConfig
+import com.meeqat.app.domain.model.MadhabOption
+import com.meeqat.app.domain.model.MeeqatSound
+import com.meeqat.app.domain.model.PerPrayerNotificationConfig
+import com.meeqat.app.domain.model.PrayerAlarmRule
+import com.meeqat.app.domain.model.PrayerType
+import org.json.JSONArray
+import org.json.JSONObject
+
+object DirectBootSnapshotStore {
+    private const val PREFS_NAME = "meeqat_direct_boot_snapshot"
+    private const val KEY_JSON = "snapshot_v1"
+
+    data class ScheduleSnapshot(
+        val settings: AppSettings,
+        val alarmRules: List<PrayerAlarmRule>,
+    )
+
+    private fun prefs(context: Context) =
+        context.applicationContext
+            .createDeviceProtectedStorageContext()
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun save(context: Context, settings: AppSettings, rules: List<PrayerAlarmRule>) {
+        val root = JSONObject().apply {
+            put("loc_name", settings.location.name)
+            put("loc_lat", settings.location.latitude)
+            put("loc_lon", settings.location.longitude)
+            put("loc_tz", settings.location.timeZoneId)
+            put("loc_gps", settings.location.useCurrentLocation)
+            put("loc_cc", settings.location.countryCode.orEmpty())
+            put("method", settings.calculationMethod.storageKey)
+            put("madhab", settings.madhab.storageKey)
+            put("high_lat", settings.highLatitudeRule.storageKey)
+            put("sound", settings.selectedSound.storageKey)
+            put("custom_audio_path", settings.customAudioFilePath.orEmpty())
+            put("duration", settings.playbackDuration.storageKey)
+            put("high_rel_athan", settings.highReliabilityAthan)
+            put("alarms_master", settings.alarmsMasterEnabled)
+            put("isha_end", settings.ishaWindowEndMode.storageKey)
+
+            val names = JSONObject()
+            settings.customNames.forEach { (p, n) -> names.put(p.storageKey, n) }
+            put("custom_names", names)
+
+            val notifObj = JSONObject()
+            PrayerType.entries.forEach { p ->
+                val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
+                notifObj.put(
+                    p.storageKey,
+                    JSONObject().apply {
+                        put("alert", cfg.athanAlertEnabled)
+                        put("sound", cfg.athanSoundEnabled)
+                        put("rem", cfg.reminderEnabled)
+                        put("rem_min", cfg.reminderMinutesBefore)
+                        put("adj_min", cfg.timeAdjustmentMinutes)
+                    },
+                )
+            }
+            put("notifications", notifObj)
+
+            val rulesArr = JSONArray()
+            rules.forEach { r ->
+                rulesArr.put(
+                    JSONObject().apply {
+                        put("id", r.id)
+                        put("prayer", r.prayer.storageKey)
+                        put("enabled", r.enabled)
+                        put("mode", r.timingMode.storageKey)
+                        put("value", r.value)
+                        put("weekdays", r.weekdayMask)
+                        put("sound", r.sound.storageKey)
+                        put("vibrate", r.vibrate)
+                        put("crescendo", r.crescendo)
+                        put("snooze", r.snoozeMinutes)
+                        put("label", r.label)
+                    },
+                )
+            }
+            put("rules", rulesArr)
+        }
+        prefs(context).edit().putString(KEY_JSON, root.toString()).apply()
+    }
+
+    fun load(context: Context): ScheduleSnapshot? {
+        val raw = prefs(context).getString(KEY_JSON, null) ?: return null
+        return runCatching {
+            val root = JSONObject(raw)
+            val loc = LocationConfig(
+                name = root.optString("loc_name", ""),
+                latitude = root.optDouble("loc_lat", 37.3230),
+                longitude = root.optDouble("loc_lon", -122.0322),
+                timeZoneId = root.optString("loc_tz", java.time.ZoneId.systemDefault().id),
+                useCurrentLocation = root.optBoolean("loc_gps", false),
+                countryCode = root.optString("loc_cc", "").ifBlank { null },
+            )
+            val customNames = mutableMapOf<PrayerType, String>()
+            root.optJSONObject("custom_names")?.let { obj ->
+                PrayerType.entries.forEach { p ->
+                    val v = obj.optString(p.storageKey, "")
+                    if (v.isNotBlank()) customNames[p] = v
+                }
+            }
+            val notifs = mutableMapOf<PrayerType, PerPrayerNotificationConfig>()
+            val notifObj = root.optJSONObject("notifications")
+            PrayerType.entries.forEach { p ->
+                val def = PerPrayerNotificationConfig.defaultFor(p)
+                val o = notifObj?.optJSONObject(p.storageKey)
+                notifs[p] = if (o == null) def else PerPrayerNotificationConfig(
+                    athanAlertEnabled = o.optBoolean("alert", def.athanAlertEnabled),
+                    athanSoundEnabled = o.optBoolean("sound", def.athanSoundEnabled),
+                    reminderEnabled = o.optBoolean("rem", def.reminderEnabled),
+                    reminderMinutesBefore = o.optInt("rem_min", def.reminderMinutesBefore),
+                    timeAdjustmentMinutes = o.optInt("adj_min", def.timeAdjustmentMinutes),
+                )
+            }
+            val settings = AppSettings(
+                location = loc,
+                calculationMethod = CalculationMethodOption.fromStorageKey(root.optString("method")),
+                madhab = MadhabOption.fromStorageKey(root.optString("madhab")),
+                highLatitudeRule = HighLatitudeOption.fromStorageKey(root.optString("high_lat")),
+                customNames = customNames,
+                selectedSound = MeeqatSound.fromStorageKey(root.optString("sound")),
+                customAudioFilePath = root.optString("custom_audio_path", "").ifBlank { null },
+                playbackDuration = AudioPlaybackDuration.fromStorageKey(root.optString("duration")),
+                highReliabilityAthan = root.optBoolean("high_rel_athan", false),
+                prayerNotifications = notifs,
+                alarmsMasterEnabled = root.optBoolean("alarms_master", true),
+                ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(root.optString("isha_end")),
+            )
+            val rules = mutableListOf<PrayerAlarmRule>()
+            val arr = root.optJSONArray("rules") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                rules.add(
+                    PrayerAlarmRule(
+                        id = o.optLong("id", i.toLong() + 1L),
+                        prayer = PrayerType.fromStorageKey(o.optString("prayer")),
+                        enabled = o.optBoolean("enabled", false),
+                        timingMode = AlarmTimingMode.fromStorageKey(o.optString("mode")),
+                        value = o.optInt("value", 15),
+                        weekdayMask = o.optInt("weekdays", 0b1111111),
+                        sound = MeeqatSound.fromStorageKey(o.optString("sound")),
+                        vibrate = o.optBoolean("vibrate", true),
+                        crescendo = o.optBoolean("crescendo", true),
+                        snoozeMinutes = o.optInt("snooze", 5),
+                        label = o.optString("label", ""),
+                    ),
+                )
+            }
+            ScheduleSnapshot(settings = settings, alarmRules = rules)
+        }.getOrNull()
+    }
+}

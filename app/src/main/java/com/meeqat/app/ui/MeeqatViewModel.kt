@@ -1,0 +1,573 @@
+package com.meeqat.app.ui
+
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.OpenableColumns
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.meeqat.app.BuildConfig
+import com.meeqat.app.data.db.AlarmRepository
+import com.meeqat.app.data.db.MeeqatDatabase
+import com.meeqat.app.data.export.CalendarExporter
+import com.meeqat.app.data.location.DeviceLocationProvider
+import com.meeqat.app.data.location.OfflineCity
+import com.meeqat.app.data.location.OfflineCityDatabase
+import com.meeqat.app.data.prefs.SettingsRepository
+import com.meeqat.app.data.updater.GitHubReleaseClient
+import com.meeqat.app.data.updater.GitHubReleaseInfo
+import com.meeqat.app.data.updater.SecureTokenStore
+import com.meeqat.app.data.updater.UpdateCheckOutcome
+import com.meeqat.app.data.updater.UpdateCheckWorker
+import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.CalculationMethodOption
+import com.meeqat.app.domain.model.HighLatitudeOption
+import com.meeqat.app.domain.model.HijriCalendarMode
+import com.meeqat.app.domain.model.IshaWindowEndMode
+import com.meeqat.app.domain.model.LocationConfig
+import com.meeqat.app.domain.model.MeeqatSound
+import com.meeqat.app.domain.model.MethodUpdateBanner
+import com.meeqat.app.domain.model.PerPrayerNotificationConfig
+import com.meeqat.app.domain.model.PrayerAlarmRule
+import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.platform.alarm.ScheduleCoordinator
+import com.meeqat.app.platform.notification.AthanPlaybackService
+import com.meeqat.app.platform.sensors.CompassReading
+import com.meeqat.app.platform.sensors.CompassSensorManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.Instant
+
+data class ReliabilityStatus(
+    val notificationsGranted: Boolean,
+    val exactAlarmsGranted: Boolean,
+    val fullScreenIntentGranted: Boolean,
+    val ignoringBatteryOptimizations: Boolean,
+    val canInstallUnknownApps: Boolean,
+)
+
+sealed class UpdaterUiState {
+    data object Idle : UpdaterUiState()
+    data object Checking : UpdaterUiState()
+    data class UpToDate(val latestTag: String) : UpdaterUiState()
+    data class Available(val release: GitHubReleaseInfo) : UpdaterUiState()
+    data class Downloading(val release: GitHubReleaseInfo, val downloadedBytes: Long, val totalBytes: Long) : UpdaterUiState()
+    data class ReadyToInstall(val release: GitHubReleaseInfo, val apkFile: File, val sha256Verified: Boolean) : UpdaterUiState()
+    data class Error(val message: String) : UpdaterUiState()
+}
+
+class MeeqatViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appCtx: Context = application.applicationContext
+    val settingsRepo = SettingsRepository(appCtx)
+    private val alarmRepo = AlarmRepository(MeeqatDatabase.getInstance(appCtx).alarmRuleDao())
+    val cityDb = OfflineCityDatabase(appCtx)
+    private val locationProvider = DeviceLocationProvider(appCtx)
+    val tokenStore = SecureTokenStore(appCtx)
+    val compassManager = CompassSensorManager(appCtx)
+
+    val settings: StateFlow<AppSettings> = settingsRepo.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    val alarmRules: StateFlow<List<PrayerAlarmRule>> = alarmRepo.observeRules()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val compassReading: StateFlow<CompassReading> = compassManager.reading
+    val isAthanPlaying: StateFlow<Boolean> = AthanPlaybackService.isPlaying
+
+    private val _now = MutableStateFlow(Instant.now())
+    val now: StateFlow<Instant> = _now.asStateFlow()
+
+    private val _cityResults = MutableStateFlow<List<OfflineCity>>(emptyList())
+    val cityResults: StateFlow<List<OfflineCity>> = _cityResults.asStateFlow()
+
+    private val _isLocating = MutableStateFlow(false)
+    val isLocating: StateFlow<Boolean> = _isLocating.asStateFlow()
+
+    private val _statusToast = MutableStateFlow<String?>(null)
+    val statusToast: StateFlow<String?> = _statusToast.asStateFlow()
+
+    private val _updaterState = MutableStateFlow<UpdaterUiState>(UpdaterUiState.Idle)
+    val updaterState: StateFlow<UpdaterUiState> = _updaterState.asStateFlow()
+
+    private val _hasSavedToken = MutableStateFlow(tokenStore.hasToken())
+    val hasSavedToken: StateFlow<Boolean> = _hasSavedToken.asStateFlow()
+
+    private val _reliability = MutableStateFlow(computeReliability())
+    val reliability: StateFlow<ReliabilityStatus> = _reliability.asStateFlow()
+
+    private var previewPlayer: MediaPlayer? = null
+
+    init {
+        viewModelScope.launch {
+            alarmRepo.seedDefaultsIfEmpty()
+            val loaded = settingsRepo.getCurrent()
+            compassManager.updateLocationForDeclination(loaded.location.latitude, loaded.location.longitude)
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "app_init")
+            UpdateCheckWorker.syncSchedule(
+                appCtx,
+                loaded.githubRepo,
+                loaded.updateCheckInterval,
+                loaded.updateWifiOnly,
+            )
+            _cityResults.value = cityDb.topPopularCities(20)
+        }
+
+        viewModelScope.launch {
+            while (true) {
+                _now.value = Instant.now()
+                delay(1_000L)
+            }
+        }
+    }
+
+    fun consumeToast() {
+        _statusToast.value = null
+    }
+
+    fun showToast(msg: String) {
+        _statusToast.value = msg
+    }
+
+    fun refreshReliability() {
+        _reliability.value = computeReliability()
+    }
+
+    /**
+     * Silently refreshes GPS location on resume when user opted into Current Location,
+     * so travel across cities/timezones updates automatically without clobbering same-country method choices.
+     */
+    fun refreshGpsIfTrackingEnabled() {
+        val current = settings.value
+        if (!current.location.useCurrentLocation || !locationProvider.hasLocationPermission() || _isLocating.value) return
+        viewModelScope.launch {
+            val fix = locationProvider.getSingleFix(timeoutMillis = 6_000L) ?: return@launch
+            val movedMeters = CalculationMethodOption.haversineMeters(
+                current.location.latitude,
+                current.location.longitude,
+                fix.latitude,
+                fix.longitude,
+            )
+            if (movedMeters > 3_000.0) {
+                val loc = cityDb.resolveCoordinateToLocation(fix.latitude, fix.longitude, useCurrentLocation = true)
+                applyNewLocation(loc)
+            }
+        }
+    }
+
+    private fun computeReliability(): ReliabilityStatus {
+        val notifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val exactGranted = ScheduleCoordinator.canScheduleExactAlarms(appCtx)
+        val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val fullScreenGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            nm?.canUseFullScreenIntent() ?: true
+        } else {
+            true
+        }
+        val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val ignoringBattery = pm?.isIgnoringBatteryOptimizations(appCtx.packageName) ?: false
+        val canInstall = appCtx.packageManager.canRequestPackageInstalls()
+        return ReliabilityStatus(notifGranted, exactGranted, fullScreenGranted, ignoringBattery, canInstall)
+    }
+
+    fun searchCities(query: String) {
+        viewModelScope.launch {
+            _cityResults.value = cityDb.searchCities(query, limit = 30)
+        }
+    }
+
+    fun selectOfflineCity(city: OfflineCity) {
+        applyNewLocation(city.toLocationConfig(useCurrentLocation = false))
+    }
+
+    fun selectManualCoordinates(rawText: String): Boolean {
+        val parsed = cityDb.parseCoordinates(rawText) ?: return false
+        viewModelScope.launch {
+            val loc = cityDb.resolveCoordinateToLocation(parsed.first, parsed.second, useCurrentLocation = false)
+            applyNewLocation(loc)
+        }
+        return true
+    }
+
+    fun detectCurrentLocation() {
+        viewModelScope.launch {
+            _isLocating.value = true
+            try {
+                val fix = locationProvider.getSingleFix()
+                if (fix == null) {
+                    showToast("Unable to acquire on-device GPS fix. Check Location Services or search offline.")
+                } else {
+                    val loc = cityDb.resolveCoordinateToLocation(fix.latitude, fix.longitude, useCurrentLocation = true)
+                    applyNewLocation(loc)
+                    showToast("Location set to ${loc.name}")
+                }
+            } finally {
+                _isLocating.value = false
+            }
+        }
+    }
+
+    private fun applyNewLocation(newLoc: LocationConfig) {
+        viewModelScope.launch {
+            compassManager.updateLocationForDeclination(newLoc.latitude, newLoc.longitude)
+            settingsRepo.update { curr ->
+                val cc = newLoc.countryCode?.uppercase()
+                var method = curr.calculationMethod
+                var banner = curr.pendingMethodBanner
+                var handled = curr.handledAutoMethodCountry
+                // Only auto-switch when entering a DIFFERENT country so deliberate method overrides stay intact
+                if (!cc.isNullOrBlank() && handled != cc) {
+                    val rec = CalculationMethodOption.recommendedFor(cc, newLoc.latitude, newLoc.longitude)
+                    if (rec != curr.calculationMethod) {
+                        banner = MethodUpdateBanner(oldMethod = curr.calculationMethod, newMethod = rec, countryCode = cc)
+                        method = rec
+                    }
+                    handled = cc
+                }
+                curr.copy(
+                    location = newLoc,
+                    calculationMethod = method,
+                    highLatitudeRule = HighLatitudeOption.recommendedFor(newLoc.latitude),
+                    handledAutoMethodCountry = handled,
+                    pendingMethodBanner = banner,
+                )
+            }
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "location_changed")
+        }
+    }
+
+    fun undoMethodUpdate() {
+        viewModelScope.launch {
+            settingsRepo.update { curr ->
+                val b = curr.pendingMethodBanner ?: return@update curr
+                curr.copy(calculationMethod = b.oldMethod, pendingMethodBanner = null)
+            }
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "method_undo")
+        }
+    }
+
+    fun acknowledgeMethodUpdate() {
+        viewModelScope.launch {
+            settingsRepo.update { it.copy(pendingMethodBanner = null) }
+        }
+    }
+
+    fun updateSettingsAndReschedule(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch {
+            val updated = settingsRepo.update(transform)
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "settings_changed")
+            UpdateCheckWorker.syncSchedule(
+                appCtx,
+                updated.githubRepo,
+                updated.updateCheckInterval,
+                updated.updateWifiOnly,
+            )
+        }
+    }
+
+    fun updateHijri(mode: HijriCalendarMode? = null, dayOffset: Int? = null) {
+        updateSettingsAndReschedule { curr ->
+            curr.copy(
+                hijri = curr.hijri.copy(
+                    mode = mode ?: curr.hijri.mode,
+                    dayOffset = (dayOffset ?: curr.hijri.dayOffset).coerceIn(-2, 2),
+                ),
+            )
+        }
+    }
+
+    fun updatePrayerNotification(prayer: PrayerType, transform: (PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) {
+        updateSettingsAndReschedule { curr ->
+            val map = curr.prayerNotifications.toMutableMap()
+            val existing = map[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
+            map[prayer] = transform(existing)
+            curr.copy(prayerNotifications = map)
+        }
+    }
+
+    fun toggleGlobalSilentMode(silent: Boolean) {
+        updateSettingsAndReschedule { curr ->
+            val map = curr.prayerNotifications.toMutableMap()
+            PrayerType.obligatoryPrayers.forEach { p ->
+                val existing = map[p] ?: PerPrayerNotificationConfig.defaultFor(p)
+                map[p] = existing.copy(athanSoundEnabled = !silent)
+            }
+            curr.copy(prayerNotifications = map)
+        }
+    }
+
+    fun saveAlarmRule(rule: PrayerAlarmRule) {
+        viewModelScope.launch {
+            alarmRepo.upsert(rule)
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_rule_saved")
+        }
+    }
+
+    fun toggleAlarmRule(rule: PrayerAlarmRule, enabled: Boolean) {
+        if (!enabled) ScheduleCoordinator.cancelSnoozeForRule(appCtx, rule.id)
+        saveAlarmRule(rule.copy(enabled = enabled))
+    }
+
+    fun deleteAlarmRule(ruleId: Long) {
+        viewModelScope.launch {
+            ScheduleCoordinator.cancelSnoozeForRule(appCtx, ruleId)
+            alarmRepo.delete(ruleId)
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_rule_deleted")
+        }
+    }
+
+    fun setAlarmsMasterEnabled(enabled: Boolean) {
+        updateSettingsAndReschedule { it.copy(alarmsMasterEnabled = enabled) }
+    }
+
+    fun setIshaWindowEndMode(mode: IshaWindowEndMode) {
+        updateSettingsAndReschedule { it.copy(ishaWindowEndMode = mode) }
+    }
+
+    fun scheduleTestAlarm5s() {
+        val scheduled = ScheduleCoordinator.scheduleTestAlarmIn5Seconds(appCtx, settings.value)
+        if (scheduled) {
+            showToast("Native alarm scheduled in 5 seconds — lock your screen to test!")
+        } else {
+            showToast("Enable Exact Alarms in Reliability Health Check first.")
+        }
+    }
+
+    fun scheduleTestAthan5s() {
+        ScheduleCoordinator.scheduleTestAthanIn5Seconds(appCtx, settings.value)
+        showToast("Test Athan notification scheduled in 5 seconds.")
+    }
+
+    fun stopPlayingAthan() {
+        AthanPlaybackService.stop(appCtx)
+        stopPreviewAudio()
+    }
+
+    fun previewSound(sound: MeeqatSound) {
+        stopPreviewAudio()
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        previewPlayer = runCatching {
+            MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                val customPath = settings.value.customAudioFilePath
+                when {
+                    sound == MeeqatSound.CUSTOM_IMPORTED && !customPath.isNullOrBlank() && File(customPath).exists() -> {
+                        setDataSource(customPath)
+                    }
+                    sound == MeeqatSound.SYSTEM_DEFAULT -> {
+                        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+                        setDataSource(appCtx, uri)
+                    }
+                    sound.rawResId != null -> {
+                        val afd = appCtx.resources.openRawResourceFd(sound.rawResId)
+                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                        afd.close()
+                    }
+                    else -> return
+                }
+                setOnCompletionListener { stopPreviewAudio() }
+                prepare()
+                start()
+            }
+        }.getOrNull()
+    }
+
+    fun stopPreviewAudio() {
+        runCatching {
+            previewPlayer?.stop()
+            previewPlayer?.release()
+        }
+        previewPlayer = null
+    }
+
+    /**
+     * Imports user-selected device audio into Device-Protected Storage so Direct Boot alarms & Athan
+     * can read it even before PIN unlock after an overnight reboot.
+     */
+    fun importCustomAudio(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val displayName = appCtx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    } ?: "Custom Audio"
+
+                    val dpCtx = appCtx.createDeviceProtectedStorageContext()
+                    val audioDir = File(dpCtx.filesDir, "custom_audio").apply { mkdirs() }
+                    audioDir.listFiles()?.forEach { it.delete() }
+                    val ext = displayName.substringAfterLast('.', "ogg").take(8).replace(Regex("[^A-Za-z0-9]"), "")
+                    val destFile = File(audioDir, "user_athan.${ext.ifBlank { "ogg" }}")
+                    appCtx.contentResolver.openInputStream(uri)?.use { input ->
+                        destFile.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("Could not read selected audio file.")
+                    displayName to destFile.absolutePath
+                }
+            }
+            result.onSuccess { (name, path) ->
+                updateSettingsAndReschedule {
+                    it.copy(
+                        selectedSound = MeeqatSound.CUSTOM_IMPORTED,
+                        customAudioDisplayName = name,
+                        customAudioFilePath = path,
+                    )
+                }
+                showToast("Imported \"$name\" (Direct Boot ready)")
+            }.onFailure { err ->
+                showToast(err.message ?: "Failed to import audio")
+            }
+        }
+    }
+
+    fun setAppLanguage(languageTag: String?) {
+        val locales = if (languageTag.isNullOrBlank()) {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(languageTag)
+        }
+        AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    fun saveGithubToken(rawToken: String) {
+        if (rawToken.isBlank()) {
+            tokenStore.clearToken()
+            _hasSavedToken.value = false
+            showToast("GitHub token cleared.")
+        } else {
+            tokenStore.saveToken(rawToken)
+            _hasSavedToken.value = tokenStore.hasToken()
+            showToast("GitHub token encrypted with Android Keystore.")
+        }
+    }
+
+    /**
+     * Accepts [repoOverride] directly from the input field so first-tap "Check Releases"
+     * persists and checks atomically with zero DataStore race condition.
+     */
+    fun checkForUpdatesNow(repoOverride: String? = null) {
+        viewModelScope.launch {
+            val repo = (repoOverride ?: settings.value.githubRepo).trim()
+            if (repo.isBlank()) {
+                _updaterState.value = UpdaterUiState.Error("Enter your GitHub repository (owner/repo) first.")
+                return@launch
+            }
+            val updated = settingsRepo.update { it.copy(githubRepo = repo) }
+            UpdateCheckWorker.syncSchedule(
+                appCtx,
+                updated.githubRepo,
+                updated.updateCheckInterval,
+                updated.updateWifiOnly,
+            )
+
+            _updaterState.value = UpdaterUiState.Checking
+            val token = tokenStore.readToken()
+            val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug")
+            when (val outcome = GitHubReleaseClient.checkLatestRelease(repo, currentVersion, token)) {
+                is UpdateCheckOutcome.UpdateAvailable -> {
+                    _updaterState.value = UpdaterUiState.Available(outcome.release)
+                    settingsRepo.update { it.copy(availableUpdateTag = outcome.release.tagName) }
+                }
+                is UpdateCheckOutcome.UpToDate -> {
+                    _updaterState.value = UpdaterUiState.UpToDate(outcome.latestTag)
+                    settingsRepo.update { it.copy(availableUpdateTag = null) }
+                }
+                is UpdateCheckOutcome.Error -> {
+                    _updaterState.value = UpdaterUiState.Error(outcome.message)
+                }
+            }
+        }
+    }
+
+    fun downloadUpdate(release: GitHubReleaseInfo) {
+        viewModelScope.launch {
+            _updaterState.value = UpdaterUiState.Downloading(release, 0L, release.apkAsset?.sizeBytes ?: -1L)
+            val token = tokenStore.readToken()
+            val res = GitHubReleaseClient.downloadAndVerifyApk(
+                context = appCtx,
+                release = release,
+                token = token,
+                onProgress = { dl, total ->
+                    _updaterState.value = UpdaterUiState.Downloading(release, dl, total)
+                },
+            )
+            res.onSuccess { dl ->
+                _updaterState.value = UpdaterUiState.ReadyToInstall(release, dl.apkFile, dl.sha256Verified)
+            }.onFailure { err ->
+                _updaterState.value = UpdaterUiState.Error(err.message ?: "Download or verification failed")
+            }
+        }
+    }
+
+    fun exportCsv(prayerNameResolver: (PrayerType) -> String, onFileReady: (File) -> Unit) {
+        viewModelScope.launch {
+            val f = CalendarExporter.writeCsvFile(appCtx, settings.value, prayerNameResolver)
+            onFileReady(f)
+        }
+    }
+
+    fun exportPdf(prayerNameResolver: (PrayerType) -> String, onFileReady: (File) -> Unit) {
+        viewModelScope.launch {
+            val f = CalendarExporter.writePdfFile(appCtx, settings.value, prayerNameResolver)
+            onFileReady(f)
+        }
+    }
+
+    fun syncCalendar(
+        prayers: Set<PrayerType>,
+        monthsAhead: Int,
+        alertMinutes: Int?,
+        prayerNameResolver: (PrayerType) -> String,
+    ) {
+        viewModelScope.launch {
+            val res = CalendarExporter.syncToDeviceCalendar(
+                appCtx,
+                settings.value,
+                prayers,
+                monthsAhead,
+                alertMinutes,
+                prayerNameResolver,
+            )
+            res.onSuccess { count -> showToast("Synced $count prayer events to Meeqat calendar.") }
+                .onFailure { err -> showToast(err.message ?: "Calendar sync failed") }
+        }
+    }
+
+    fun removeSyncedCalendar() {
+        viewModelScope.launch {
+            CalendarExporter.removeDeviceCalendar(appCtx)
+                .onSuccess { showToast("Removed Meeqat calendar events.") }
+                .onFailure { showToast(it.message ?: "Unable to remove calendar") }
+        }
+    }
+
+    override fun onCleared() {
+        stopPreviewAudio()
+        compassManager.stop()
+        super.onCleared()
+    }
+}
