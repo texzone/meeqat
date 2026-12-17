@@ -48,8 +48,9 @@ jobs:
       - name: Check Android SDK packages
         run: |
           if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || \
-             [ ! -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"
+             [ ! -x "$ANDROID_HOME/build-tools/34.0.0/aapt2" ] || \
+             [ ! -x "$ANDROID_HOME/build-tools/35.0.0/zipalign" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
           fi
 
       - name: Run unit tests and lint
@@ -81,7 +82,7 @@ jobs:
             -PmeeqatVersionName="$VERSION" \
             -PmeeqatVersionCode="$GITHUB_RUN_NUMBER"
 
-      - name: Verify APK signature and create checksum
+      - name: Verify APK alignment and signature and create checksum
         env:
           VERSION: ${{ steps.version.outputs.name }}
         run: |
@@ -91,7 +92,8 @@ jobs:
             echo "::error::Expected signed release APK at $APK_SRC was not produced."
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK_SRC"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$APK_SRC"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_SRC"
           APK_NAME="meeqat-$VERSION.apk"
           cp "$APK_SRC" "dist/$APK_NAME"
           (cd dist && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")

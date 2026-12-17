@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     val defaultGithubRepo = (project.findProperty("meeqatGithubRepo") as String?) ?: ""
-    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.0"
+    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.1"
     val releaseVersionCode = (project.findProperty("meeqatVersionCode") as String?)?.toIntOrNull() ?: 1
 
     defaultConfig {
@@ -147,6 +147,9 @@ dependencies {
     testImplementation("androidx.work:work-testing:2.10.1")
     testImplementation("androidx.room:room-testing:$roomVersion")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
