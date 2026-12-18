@@ -227,7 +227,7 @@
     <string name="test_alarm">اختبار المنبه</string>
     <string name="test_athan">اختبار الأذان</string>
     <string name="ready">جاهز</string>
-    <string name="privacy_text">يحسب ميقات المواقيت ويبحث عن المدن ويشغّل المنبهات على جهازك. يستخدم GitHub للتحديثات ولا يجمع بيانات التحليلات.</string>
+    <string name="privacy_text">يحسب ميقات المواقيت ويبحث عن المدن ويشغّل المنبهات على جهازك. يستخدم GitHub للتحديثات والخلفيات الاختيارية ولا يجمع بيانات التحليلات.</string>
     <string name="battery_hint">إذا تأخرت المنبهات، اسمح لميقات بالعمل في الخلفية.</string>
     <string name="today_method">تغيّرت طريقة الحساب</string>
     <string name="toggle_alert">تبديل الإشعار</string>
@@ -323,7 +323,7 @@
     <string name="wall_title">خلفية حية</string>
     <string name="wall_service">ميقات • الصلاة التالية</string>
     <string name="wall_summary">اعرض الصلاة التالية والوقت المتبقي على خلفيتك.</string>
-    <string name="wall_night">سماء الليل</string>
+    <string name="wall_night">الهلال</string>
     <string name="wall_photo">اختر صورة</string>
     <string name="wall_drag">انقر لتحديد الموضع أو اسحب للتحريك. اضغط مطولًا على السهم للتكرار. الساعة والتنبيهات تقريبية.</string>
     <string name="wall_fit">إظهار الصورة كاملة</string>
@@ -348,4 +348,29 @@
     <string name="wall_apply">حفظ ومعاينة</string>
     <string name="wall_image_error">تعذرت قراءة الصورة. اختر صورة أخرى.</string>
     <string name="wall_error">تعذر فتح المعاينة. تحقق من إعدادات الخلفية.</string>
+    <string name="wall_skies">سماوات الليل</string>
+    <string name="sky_use">استخدام الصورة</string>
+    <string name="sky_retry">إعادة المحاولة</string>
+    <string name="sky_missing">افتح سماوات الليل لتنزيل الصورة مجددًا.</string>
+    <string name="sky_all">الكل</string>
+    <string name="sky_local">تم التنزيل</string>
+    <string name="sky_select_all">تحديد الكل</string>
+    <string name="sky_clear">مسح</string>
+    <string name="sky_empty">لا توجد صور منزّلة.</string>
+    <string name="sky_choose_one">اختر صورة واحدة. تُنزّل الصور الناقصة من GitHub عند التأكيد.</string>
+    <string name="sky_choose_many">اختر صورتين على الأقل. تتبدل الصور بترتيب اختيارك.</string>
+    <string name="sky_use_selected">استخدام المحدد (%1$d)</string>
+    <string name="sky_browse">تصفّح 10 خلفيات فضائية من GitHub</string>
+    <string name="sky_selected">%1$d بالتناوب</string>
+    <string name="sky_rotation">تغيير عند كل صلاة</string>
+    <string name="sky_aurora">وادي الشفق القطبي</string>
+    <string name="sky_eclipse">كسوف كلي</string>
+    <string name="sky_dunes">كثبان قمرية</string>
+    <string name="sky_sanctuary">مسجد النجوم</string>
+    <string name="sky_andromeda">المرأة المسلسلة</string>
+    <string name="sky_earthrise">شروق الأرض</string>
+    <string name="sky_nebula">سديم الجمر</string>
+    <string name="sky_comet">ممر المذنب</string>
+    <string name="sky_rings">زحل</string>
+    <string name="sky_tide">مدّ منتصف الليل</string>
 </resources>

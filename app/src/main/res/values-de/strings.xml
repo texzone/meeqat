@@ -196,7 +196,7 @@
     <string name="test_alarm">Wecker testen</string>
     <string name="test_athan">Adhan testen</string>
     <string name="ready">Bereit</string>
-    <string name="privacy_text">Meeqat berechnet Zeiten, sucht Städte und steuert Wecker auf diesem Gerät. Updates kommen von GitHub. Es werden keine Nutzungsdaten erfasst.</string>
+    <string name="privacy_text">Meeqat berechnet Zeiten, sucht Städte und steuert Wecker auf diesem Gerät. Updates und optionale Hintergrundbilder kommen von GitHub. Es werden keine Nutzungsdaten erfasst.</string>
     <string name="battery_hint">Bei verspäteten Alarmen erlaube Meeqat die Hintergrundaktivität.</string>
     <string name="today_method">Berechnungsmethode aktualisiert</string>
     <string name="toggle_alert">Hinweis umschalten</string>
@@ -323,7 +323,7 @@
     <string name="wall_title">Live-Hintergrund</string>
     <string name="wall_service">Meeqat • Nächstes Gebet</string>
     <string name="wall_summary">Nächstes Gebet und Countdown im Hintergrund anzeigen.</string>
-    <string name="wall_night">Nachthimmel</string>
+    <string name="wall_night">Mondsichel</string>
     <string name="wall_photo">Foto wählen</string>
     <string name="wall_drag">Tippen oder ziehen. Halte einen Pfeil für mehrere Schritte gedrückt. Uhr und Hinweise sind Näherungen.</string>
     <string name="wall_fit">Ganzes Foto anzeigen</string>
@@ -348,4 +348,29 @@
     <string name="wall_apply">Speichern und Vorschau</string>
     <string name="wall_image_error">Bild nicht lesbar. Wähle ein anderes Foto.</string>
     <string name="wall_error">Vorschau nicht verfügbar. Prüfe die Hintergrundeinstellungen.</string>
+    <string name="wall_skies">Nachthimmel erleben</string>
+    <string name="sky_use">Bild verwenden</string>
+    <string name="sky_retry">Erneut versuchen</string>
+    <string name="sky_missing">Öffne die Nachthimmel und lade das Bild erneut.</string>
+    <string name="sky_all">Alle</string>
+    <string name="sky_local">Geladen</string>
+    <string name="sky_select_all">Alle wählen</string>
+    <string name="sky_clear">Leeren</string>
+    <string name="sky_empty">Keine Bilder geladen.</string>
+    <string name="sky_choose_one">Wähle ein Bild. Fehlende Bilder werden beim Bestätigen von GitHub geladen.</string>
+    <string name="sky_choose_many">Wähle mindestens zwei Bilder. Sie wechseln in der Reihenfolge deiner Auswahl.</string>
+    <string name="sky_use_selected">Auswahl nutzen (%1$d)</string>
+    <string name="sky_browse">10 Weltraumbilder auf GitHub ansehen</string>
+    <string name="sky_selected">%1$d im Wechsel</string>
+    <string name="sky_rotation">Bei jedem Gebet wechseln</string>
+    <string name="sky_aurora">Polarlichttal</string>
+    <string name="sky_eclipse">Totale Finsternis</string>
+    <string name="sky_dunes">Monddünen</string>
+    <string name="sky_sanctuary">Sternenmoschee</string>
+    <string name="sky_andromeda">Andromeda</string>
+    <string name="sky_earthrise">Erdaufgang</string>
+    <string name="sky_nebula">Glutnebel</string>
+    <string name="sky_comet">Kometenpass</string>
+    <string name="sky_rings">Saturn</string>
+    <string name="sky_tide">Mitternachtsflut</string>
 </resources>

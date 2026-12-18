@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -99,18 +101,32 @@ internal fun WallpaperEditor(settings: AppSettings) {
     val label = remember(snapshot, context) { WallpaperCountdown(snapshot).label(context) }
     val artwork = style.background.artwork(snapshot.scenePeriod)
     val photo = style.background == Background.PHOTO
+    val sky = style.skyAt(snapshot.prayerSlot)
+    var galleryRevision by remember { mutableStateOf(0) }
+    var browsing by rememberSaveable { mutableStateOf(false) }
+    if (browsing) {
+        NightSkyGallery(style.skies, onClose = { browsing = false }) { skies ->
+            galleryRevision++
+            draft = style.copy(
+                background = Background.SKIES, skies = skies, crop = 50,
+                firstSlot = if (style.skies == skies) style.firstSlot else snapshot.prayerSlot,
+            )
+            browsing = false
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selected ->
         if (selected != null) {
             uri = selected
-            draft = style.copy(background = Background.PHOTO, crop = 50, fitPhoto = true)
+            draft = style.copy(background = Background.PHOTO, crop = 50, fitPhoto = true, skies = emptyList())
         }
     }
-    var image by remember(style.background, artwork, uri) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(style.background, artwork, uri) {
+    var image by remember(style.background, artwork, uri, sky) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(style.background, artwork, uri, sky, galleryRevision) {
         error = null
         try {
-            image = context.loadWallpaperImage(style.background, artwork, uri)
+            image = context.loadWallpaperImage(style.background, artwork, uri, sky)
             if (photo && image == null) error = R.string.wall_image_error
+            if (sky != null && image == null) error = R.string.sky_missing
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -127,9 +143,9 @@ internal fun WallpaperEditor(settings: AppSettings) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        WallpaperPreview(style, image, label, Modifier.weight(1f).widthIn(max = 200.dp)) { placing = true }
+        WallpaperPreview(style, image, label, Modifier.weight(.8f, fill = false).widthIn(max = 136.dp)) { placing = true }
         Column(Modifier.weight(1f).selectableGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Background.entries.forEach { option ->
+            Background.entries.filterNot { it == Background.SKIES }.forEach { option ->
                 val checked = option == style.background
                 val shape = RoundedCornerShape(14.dp)
                 Row(
@@ -139,20 +155,29 @@ internal fun WallpaperEditor(settings: AppSettings) {
                             if (option == Background.PHOTO) {
                                 runCatching { picker.launch("image/*") }.onFailure { error = R.string.wall_image_error }
                             } else {
-                                draft = style.copy(background = option, crop = 50)
+                                draft = style.copy(background = option, crop = 50, skies = emptyList())
                             }
                         }.padding(horizontal = 10.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     RadioButton(checked, onClick = null)
-                    Text(stringResource(option.label), color = if (checked) ChampagneGold else IvoryText,
+                    Text(stringResource(option.label), Modifier.weight(1f), color = if (checked) ChampagneGold else IvoryText,
                         style = MeeqatTypography.bodyMedium)
                 }
             }
         }
     }
-    OutlinedButton({ placing = true }, Modifier.fillMaxWidth(), enabled = !saving) {
+    val gallerySummary = when {
+        sky == null -> stringResource(R.string.sky_browse)
+        style.skies.size == 1 -> stringResource(sky.label)
+        else -> stringResource(sky.label) + " · " + stringResource(R.string.sky_selected, style.skies.size)
+    }
+    SettingLink(stringResource(R.string.wall_skies), gallerySummary, Icons.Rounded.AutoAwesome) {
+        if (!saving) browsing = true
+    }
+    val ready = !saving && (!(photo || sky != null) || image != null)
+    OutlinedButton({ placing = true }, Modifier.fillMaxWidth(), enabled = ready) {
         Text(stringResource(R.string.wall_position))
     }
     if (photo) {
@@ -168,10 +193,9 @@ internal fun WallpaperEditor(settings: AppSettings) {
             ToggleSetting(stringResource(R.string.wall_gold), style.gold) { draft = style.copy(gold = it) }
         }
     }
-    Text(stringResource(R.string.wall_help), style = MeeqatTypography.bodyMedium, color = MutedIvory)
     error?.let { Text(stringResource(it), style = MeeqatTypography.bodyMedium, color = ChampagneGold) }
     Button(
-        modifier = Modifier.fillMaxWidth(), enabled = !saving && (!photo || image != null),
+        modifier = Modifier.fillMaxWidth(), enabled = ready,
         onClick = {
             saving = true
             scope.launch {
@@ -190,6 +214,7 @@ internal fun WallpaperEditor(settings: AppSettings) {
             }
         },
     ) { Text(stringResource(R.string.wall_apply)) }
+    Text(stringResource(R.string.wall_help), style = MeeqatTypography.bodyMedium, color = MutedIvory)
 }
 
 @Composable

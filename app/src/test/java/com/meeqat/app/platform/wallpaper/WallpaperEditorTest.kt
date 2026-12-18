@@ -111,8 +111,8 @@ class WallpaperEditorTest {
         compose.setContent {
             MeeqatTheme { Column { WallpaperEditor(AppSettings()) } }
         }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Night sky").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Night sky").assertIsSelected()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Crescent").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Crescent").assertIsSelected()
         compose.onNodeWithText("Architecture").performClick().assertIsSelected()
         compose.onNodeWithText("Serif").performClick().assertIsOn()
         compose.onNodeWithText("Gold").performClick().assertIsOn()

@@ -261,7 +261,7 @@
     <string name="test_alarm">Test alarm</string>
     <string name="test_athan">Test Athan</string>
     <string name="ready">Ready</string>
-    <string name="privacy_text">Meeqat calculates prayer times, finds cities and runs alarms on this device. It uses GitHub to check for and download updates. It does not collect analytics.</string>
+    <string name="privacy_text">Meeqat calculates prayer times, finds cities and runs alarms on this device. It uses GitHub for app updates, wallpaper previews and optional wallpaper downloads. It does not collect analytics.</string>
     <string name="battery_hint">If alarms run late, check that Android allows Meeqat to run in the background.</string>
     <string name="today_method">Calculation method updated</string>
     <string name="toggle_alert">Toggle alert</string>
@@ -323,7 +323,7 @@
     <string name="wall_title">Live wallpaper</string>
     <string name="wall_service">Meeqat • Next prayer</string>
     <string name="wall_summary">Show the next prayer and countdown on your wallpaper.</string>
-    <string name="wall_night">Night sky</string>
+    <string name="wall_night">Crescent</string>
     <string name="wall_photo">Choose photo</string>
     <string name="wall_drag">Tap to place or drag to move. Hold an arrow to repeat. Clock and alerts are estimates.</string>
     <string name="wall_fit">Show entire photo</string>
@@ -348,4 +348,29 @@
     <string name="wall_apply">Save and preview</string>
     <string name="wall_image_error">Cannot read this image. Choose another photo.</string>
     <string name="wall_error">Cannot open the wallpaper preview. Check your wallpaper settings.</string>
+    <string name="wall_skies">Night Skies</string>
+    <string name="sky_use">Use this sky</string>
+    <string name="sky_retry">Retry</string>
+    <string name="sky_missing">Open Night Skies to download this image again.</string>
+    <string name="sky_all">All</string>
+    <string name="sky_local">Downloaded</string>
+    <string name="sky_select_all">Select all</string>
+    <string name="sky_clear">Clear</string>
+    <string name="sky_empty">No skies downloaded.</string>
+    <string name="sky_choose_one">Choose one sky. Missing images download from GitHub when you confirm.</string>
+    <string name="sky_choose_many">Check at least two skies. They rotate in the order you select them.</string>
+    <string name="sky_use_selected">Use selection (%1$d)</string>
+    <string name="sky_browse">Browse 10 space wallpapers from GitHub</string>
+    <string name="sky_selected">%1$d in rotation</string>
+    <string name="sky_rotation">Change at each prayer</string>
+    <string name="sky_aurora">Aurora Vale</string>
+    <string name="sky_eclipse">Total Eclipse</string>
+    <string name="sky_dunes">Moonlit Dunes</string>
+    <string name="sky_sanctuary">Starlight Mosque</string>
+    <string name="sky_andromeda">Andromeda</string>
+    <string name="sky_earthrise">Earthrise</string>
+    <string name="sky_nebula">Ember Nebula</string>
+    <string name="sky_comet">Comet Pass</string>
+    <string name="sky_rings">Saturn</string>
+    <string name="sky_tide">Midnight Tide</string>
 </resources>

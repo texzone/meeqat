@@ -196,7 +196,7 @@
     <string name="test_alarm">Uji penggera</string>
     <string name="test_athan">Uji azan</string>
     <string name="ready">Sedia</string>
-    <string name="privacy_text">Meeqat mengira waktu solat, mencari bandar dan menjalankan penggera pada peranti ini. GitHub digunakan untuk kemas kini. Tiada data analitik dikumpul.</string>
+    <string name="privacy_text">Meeqat mengira waktu solat, mencari bandar dan menjalankan penggera pada peranti ini. GitHub digunakan untuk kemas kini dan kertas dinding pilihan. Tiada data analitik dikumpul.</string>
     <string name="battery_hint">Jika penggera lewat, benarkan Meeqat berjalan di latar belakang.</string>
     <string name="today_method">Kaedah dikemas kini</string>
     <string name="toggle_alert">Tukar pemberitahuan</string>
@@ -323,7 +323,7 @@
     <string name="wall_title">Kertas dinding langsung</string>
     <string name="wall_service">Meeqat • Solat seterusnya</string>
     <string name="wall_summary">Paparkan solat seterusnya dan kira detik pada kertas dinding.</string>
-    <string name="wall_night">Langit malam</string>
+    <string name="wall_night">Bulan sabit</string>
     <string name="wall_photo">Pilih foto</string>
     <string name="wall_drag">Ketik atau seret untuk meletakkan teks. Tahan anak panah untuk mengulang. Jam dan amaran ialah anggaran.</string>
     <string name="wall_fit">Tunjukkan seluruh foto</string>
@@ -348,4 +348,29 @@
     <string name="wall_apply">Simpan dan pratonton</string>
     <string name="wall_image_error">Imej tidak dapat dibaca. Pilih foto lain.</string>
     <string name="wall_error">Pratonton tidak dapat dibuka. Semak tetapan kertas dinding.</string>
+    <string name="wall_skies">Koleksi langit malam</string>
+    <string name="sky_use">Gunakan gambar</string>
+    <string name="sky_retry">Cuba lagi</string>
+    <string name="sky_missing">Buka koleksi langit malam untuk memuat turun semula gambar ini.</string>
+    <string name="sky_all">Semua</string>
+    <string name="sky_local">Dimuat turun</string>
+    <string name="sky_select_all">Pilih semua</string>
+    <string name="sky_clear">Kosongkan</string>
+    <string name="sky_empty">Tiada gambar dimuat turun.</string>
+    <string name="sky_choose_one">Pilih satu gambar. Gambar yang tiada dimuat turun daripada GitHub semasa pengesahan.</string>
+    <string name="sky_choose_many">Tandakan sekurang-kurangnya dua gambar. Gambar bertukar mengikut urutan pilihan.</string>
+    <string name="sky_use_selected">Guna pilihan (%1$d)</string>
+    <string name="sky_browse">Lihat 10 kertas dinding angkasa dari GitHub</string>
+    <string name="sky_selected">%1$d bergilir</string>
+    <string name="sky_rotation">Tukar setiap waktu solat</string>
+    <string name="sky_aurora">Lembah aurora</string>
+    <string name="sky_eclipse">Gerhana penuh</string>
+    <string name="sky_dunes">Gurun cahaya bulan</string>
+    <string name="sky_sanctuary">Masjid berbintang</string>
+    <string name="sky_andromeda">Andromeda</string>
+    <string name="sky_earthrise">Bumi terbit</string>
+    <string name="sky_nebula">Nebula bara</string>
+    <string name="sky_comet">Laluan komet</string>
+    <string name="sky_rings">Zuhal</string>
+    <string name="sky_tide">Ombak tengah malam</string>
 </resources>

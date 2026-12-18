@@ -1,0 +1,104 @@
+package com.meeqat.app.platform.wallpaper
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.meeqat.app.data.updater.GitHubReleaseClient
+import com.meeqat.app.data.updater.NightSky
+import com.meeqat.app.data.updater.NightSkyStore
+import com.meeqat.app.data.updater.SkyAsset
+import com.meeqat.app.data.updater.skyPreviews
+import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.LocationConfig
+import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.platform.PrayerSchedule
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "en")
+class NightSkiesTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val settings = AppSettings(location = LocationConfig("New York", 40.71, -74.01, "America/New_York"))
+    private val date = LocalDate.of(2026, 3, 7)
+    private val today = PrayerCalculationEngine.calculateDay(date, settings)
+    private fun slot(at: Instant) = PrayerSchedule(settings, at).prayerSlot
+
+    @Test
+    fun tenUniqueWallpapersAndOneSmallSheetAreHostedOutsideAndroidResources() {
+        val assets = NightSky.entries.map { it.asset } + skyPreviews
+        assertEquals(11, assets.map { it.name }.distinct().size)
+        assertEquals(11, assets.map { it.sha256 }.distinct().size)
+        for (asset in assets) {
+            val url = GitHubReleaseClient.validateAllowedHttpsUrl(asset.url)
+            assertEquals("github.com", url.host)
+            assertEquals("/texzone/meeqat/releases/download/night-skies-v1/" + asset.name, url.path)
+            assertTrue(asset.sha256.matches(Regex("[0-9a-f]{64}")))
+            assertTrue(asset.bytes in 1..5_000_000L)
+        }
+        assertTrue(skyPreviews.bytes < 600_000)
+        val paths = File("src/main").walkTopDown().filter { it.isFile }.map { it.name }.toSet()
+        assertTrue(assets.none { it.name in paths })
+    }
+
+    @Test
+    fun incompleteAndCorruptDownloadsAreDiscardedAndVerifiedFilesWorkOffline() {
+        val folder = context.cacheDir.resolve("test-night-skies")
+        val data = "sky".toByteArray()
+        val source = context.cacheDir.resolve("fixture").apply { writeBytes(data) }
+        val asset = SkyAsset("test.webp", 3L, GitHubReleaseClient.computeSha256(source))
+        assertThrows(IllegalStateException::class.java) { asset.installIn(folder) { it.writeText("s") } }
+        assertThrows(IllegalStateException::class.java) { asset.installIn(folder) { it.writeText("bad") } }
+        assertThrows(IllegalStateException::class.java) { asset.installIn(folder) { error("interrupted") } }
+        assertTrue(folder.listFiles()!!.isEmpty())
+        val output = asset.installIn(folder) { it.writeBytes(data) }
+        assertArrayEquals(data, output.readBytes())
+        assertEquals(output, asset.installIn(folder) { error("offline cache must not call the network") })
+        output.writeText("bad")
+        assertTrue(asset.matches(asset.installIn(folder) { it.writeBytes(data) }))
+    }
+
+    @Test
+    fun rotationUsesOnlyTheFivePrayersAcrossMidnightAndDaylightSaving() {
+        val start = slot(today.fajr.minusSeconds(1))
+        val style = WallpaperStyle(background = Background.SKIES, skies = NightSky.entries.toList(), firstSlot = start)
+        val observed = mutableListOf<NightSky?>()
+        repeat(2) { offset ->
+            val day = PrayerCalculationEngine.calculateDay(date.plusDays(offset.toLong()), settings)
+            for (p in PrayerType.obligatoryPrayers) {
+                val time = day.timeFor(p)
+                val before = slot(time.minusSeconds(1))
+                observed += style.skyAt(before)
+                assertEquals(before + 1, slot(time))
+            }
+            assertEquals(slot(day.fajr), slot(day.sunrise))
+            assertEquals(slot(day.isha), slot(day.lastThirdOfTheNight))
+        }
+        assertEquals(NightSky.entries.toList(), observed)
+        assertEquals(NightSky.AURORA, style.skyAt(start + 10))
+        assertEquals(NightSky.TIDE, style.skyAt(start - 1))
+    }
+
+    @Test
+    fun selectionSurvivesReopeningAndMissingSkiesNeverDownloadFromTheRenderer() = runBlocking {
+        val style = WallpaperStyle(background = Background.SKIES,
+            skies = listOf(NightSky.SANCTUARY, NightSky.ECLIPSE), firstSlot = slot(today.dhuhr))
+        context.saveWallpaper(style, null)
+        assertEquals(style, context.wallpaperStyles().first())
+        val fixed = style.copy(skies = listOf(NightSky.TIDE))
+        context.saveWallpaper(fixed, null)
+        assertEquals(NightSky.TIDE, context.wallpaperStyles().first().skyAt(slot(today.isha)))
+        assertNull(context.loadWallpaperImage(Background.SKIES, null, sky = NightSky.TIDE))
+        assertTrue(NightSkyStore(context).installed().isEmpty())
+        context.saveWallpaper(WallpaperStyle(), null)
+        assertTrue(context.wallpaperStyles().first().skies.isEmpty())
+    }
+}

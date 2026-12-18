@@ -202,7 +202,7 @@
     <string name="test_alarm">Alarmı dene</string>
     <string name="test_athan">Ezanı dene</string>
     <string name="ready">Hazır</string>
-    <string name="privacy_text">Meeqat vakitleri hesaplar, şehirleri bulur ve alarmları cihazda çalıştırır. Güncellemeler için GitHub kullanır. Analiz verisi toplamaz.</string>
+    <string name="privacy_text">Meeqat vakitleri hesaplar, şehirleri bulur ve alarmları cihazda çalıştırır. Güncellemeler ve isteğe bağlı duvar kâğıtları için GitHub kullanır. Analiz verisi toplamaz.</string>
     <string name="battery_hint">Alarmlar gecikirse Meeqat’ın arka planda çalışmasına izin verin.</string>
     <string name="today_method">Hesaplama yöntemi güncellendi</string>
     <string name="toggle_alert">Bildirimi aç veya kapat</string>
@@ -323,7 +323,7 @@
     <string name="wall_title">Canlı duvar kâğıdı</string>
     <string name="wall_service">Meeqat • Sonraki namaz</string>
     <string name="wall_summary">Duvar kâğıdında sonraki namazı ve kalan süreyi gösterin.</string>
-    <string name="wall_night">Gece göğü</string>
+    <string name="wall_night">Hilal</string>
     <string name="wall_photo">Fotoğraf seç</string>
     <string name="wall_drag">Dokunun veya sürükleyin. Tekrarlamak için oka basılı tutun. Saat ve uyarı konumları yaklaşık gösterilir.</string>
     <string name="wall_fit">Fotoğrafın tamamını göster</string>
@@ -348,4 +348,29 @@
     <string name="wall_apply">Kaydet ve önizle</string>
     <string name="wall_image_error">Resim okunamadı. Başka bir fotoğraf seçin.</string>
     <string name="wall_error">Önizleme açılamadı. Duvar kâğıdı ayarlarını kontrol edin.</string>
+    <string name="wall_skies">Gece gökleri</string>
+    <string name="sky_use">Görseli kullan</string>
+    <string name="sky_retry">Yeniden dene</string>
+    <string name="sky_missing">Görseli tekrar indirmek için Gece göklerini açın.</string>
+    <string name="sky_all">Tümü</string>
+    <string name="sky_local">İndirilenler</string>
+    <string name="sky_select_all">Tümünü seç</string>
+    <string name="sky_clear">Temizle</string>
+    <string name="sky_empty">İndirilen görsel yok.</string>
+    <string name="sky_choose_one">Bir görsel seçin. Onayladığınızda eksik görseller GitHub üzerinden indirilir.</string>
+    <string name="sky_choose_many">En az iki görsel işaretleyin. Görseller seçtiğiniz sırayla değişir.</string>
+    <string name="sky_use_selected">Seçimi kullan (%1$d)</string>
+    <string name="sky_browse">GitHub üzerinden 10 uzay duvar kâğıdına göz atın</string>
+    <string name="sky_selected">%1$d görsel dönüşümlü</string>
+    <string name="sky_rotation">Her namazda değiştir</string>
+    <string name="sky_aurora">Kutup ışıkları vadisi</string>
+    <string name="sky_eclipse">Tam tutulma</string>
+    <string name="sky_dunes">Ay ışığında kumullar</string>
+    <string name="sky_sanctuary">Yıldızlı cami</string>
+    <string name="sky_andromeda">Andromeda</string>
+    <string name="sky_earthrise">Dünyanın doğuşu</string>
+    <string name="sky_nebula">Kor bulutsusu</string>
+    <string name="sky_comet">Kuyruklu yıldız geçidi</string>
+    <string name="sky_rings">Satürn</string>
+    <string name="sky_tide">Gece yarısı dalgası</string>
 </resources>

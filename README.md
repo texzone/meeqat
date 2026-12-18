@@ -34,7 +34,7 @@ Both themes work offline. Today and the live wallpaper share 14 individually red
 - Set alarms before a prayer ends, at a percentage of the prayer window, or relative to the prayer start. Choose the next Fajr or Islamic midnight as the end of the Isha window.
 - Choose a built-in Athan or chime, or import audio from your device.
 - Use the Qibla compass and view 13 months of prayer times. Export the timetable as CSV or PDF, or sync it with the Android calendar.
-- Choose a 2 × 2 next prayer widget, a 4 × 1 countdown widget, or a 4 × 2 daily schedule. Meeqat uses HTTPS for optional GitHub update checks and includes no analytics.
+- Choose a 2 × 2 next prayer widget, a 4 × 1 countdown widget, or a 4 × 2 daily schedule. Meeqat uses HTTPS for app updates and optional wallpaper downloads from GitHub. It includes no analytics.
 
 ![Meeqat Qibla compass, timetable, and lock screen alarm](docs/screenshots/meeqat-gallery-features.png)
 
@@ -65,7 +65,7 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 
 ## Live wallpaper
 
-1. Open **Settings → Live wallpaper**. Select **Night sky**, **Lakeside**, **Architecture**, or **Choose photo**. Lakeside and Architecture change with the prayer period.
+1. Open **Settings → Live wallpaper**. Select **Crescent**, **Lakeside**, **Architecture**, **Choose photo** or **Night Skies**. Lakeside and Architecture change with the prayer period.
 2. **Show entire photo** is on for new photos. Meeqat keeps the original proportions and fills any unused space with colors from the photo. To fill the screen, turn this option off and adjust **Photo crop**. Existing photos keep their saved framing until you change it. Meeqat stores a private copy on your device. Saving a built-in scene removes the copy.
 3. Adjust the text size, font and color. Tap **Position text** to open the full-screen editor.
 4. Tap or drag on the wallpaper to position the countdown. The two rows of arrows move it by 1 or 5 pixels per tap. Hold an arrow to move continuously. Tap the coordinates to enter the left and top position in pixels. The center button keeps the line centered as the countdown changes.
@@ -77,6 +77,19 @@ The editor estimates the system layout and uses the next alarm time when availab
 If Meeqat is already your live wallpaper, saving updates it immediately. Android draws its clock and notifications over the wallpaper. If they cover the countdown, move the text and save again.
 
 The countdown follows the five daily prayers and uses your prayer time adjustments. At Fajr it switches to Dhuhr. At Isha it switches to the next Fajr. The wallpaper needs no notification or widget.
+
+### Night Skies
+
+Open **Settings → Live wallpaper → Night Skies**. Meeqat downloads a small preview sheet from [GitHub](https://github.com/texzone/meeqat/releases/tag/night-skies-v1) the first time you open the gallery. The APK contains no images from this collection.
+
+- For a single wallpaper, choose a sky and tap **Use this sky**. Use **Position text** to check the layout, then **Save and preview** to apply it.
+- For rotation, check **Change at each prayer** and select at least two skies. The numbers show the order. Tap **Use selection**, then **Save and preview**. Meeqat changes the wallpaper at Fajr, Dhuhr, Asr, Maghrib and Isha. It skips all unchecked skies.
+- **Downloaded** shows only skies on the device. **Select all** and **Clear** apply to the visible list. To go back to a single scene, uncheck **Change at each prayer** and choose a sky.
+- Tap the trash icon to remove an unused download. To remove a sky in the active rotation, save a different selection first.
+
+The ten wallpapers use lossless WebP files from 1,440 × 3,200 exports. The source images were individually generated and upscaled for these exports. The complete collection is about 26 MB. The button shows the size of the files still needed before you confirm.
+
+Meeqat checks the size and SHA-256 checksum of each file before saving it on the device. The wallpaper uses these local files, even in airplane mode. If a file is missing, Meeqat shows its built-in night sky until you download the missing scene again.
 
 ## Home screen widgets
 

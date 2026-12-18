@@ -280,7 +280,7 @@ object GitHubReleaseClient {
         }
     }
 
-    private fun downloadToFile(
+    internal fun downloadToFile(
         initialUrl: String,
         accept: String,
         token: String?,

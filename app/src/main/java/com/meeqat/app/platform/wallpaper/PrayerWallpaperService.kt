@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
 import com.meeqat.app.data.prefs.SettingsRepository
+import com.meeqat.app.data.updater.NightSky
 import com.meeqat.app.localized
 import com.meeqat.app.platform.PrayerSchedule
 import java.time.Instant
@@ -73,7 +74,7 @@ class PrayerWallpaperService : WallpaperService() {
         private var updates: Job? = null
         private var ready = false
         private var image: Bitmap? = null
-        private var scene: Pair<Background, Int?>? = null
+        private var scene: Triple<Background, Int?, NightSky?>? = null
         private var style = WallpaperStyle()
         private var label: WallpaperLabel? = null
         private val changes = object : BroadcastReceiver() {
@@ -129,17 +130,18 @@ class PrayerWallpaperService : WallpaperService() {
                             val timer = WallpaperCountdown(schedule)
                             val background = selected.background
                             val artwork = background.artwork(schedule.scenePeriod)
-                            val key = background to artwork
+                            val sky = selected.skyAt(schedule.prayerSlot)
+                            val key = Triple(background, artwork, sky)
                             if (scene != key || style.photoRevision != selected.photoRevision) {
                                 image = try {
-                                    loadWallpaperImage(background, artwork)
+                                    loadWallpaperImage(background, artwork, sky = sky)
                                 } catch (cancel: CancellationException) {
                                     throw cancel
                                 } catch (error: Exception) {
                                     Log.w("MeeqatWallpaper", "Image unavailable", error)
                                     null
                                 }
-                                scene = key
+                                scene = key.takeUnless { sky != null && image == null }
                             }
                             style = if (trial != null && !isPreview && showingLockScreen()) {
                                 trial.applyTo(selected, SystemClock.elapsedRealtime())

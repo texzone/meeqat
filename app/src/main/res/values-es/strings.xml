@@ -196,7 +196,7 @@
     <string name="test_alarm">Probar alarma</string>
     <string name="test_athan">Probar adhan</string>
     <string name="ready">Listo</string>
-    <string name="privacy_text">Meeqat calcula horarios, busca ciudades y gestiona alarmas en el dispositivo. Usa GitHub para las actualizaciones. No recoge datos de uso.</string>
+    <string name="privacy_text">Meeqat calcula horarios, busca ciudades y gestiona alarmas en el dispositivo. Usa GitHub para las actualizaciones y los fondos opcionales. No recoge datos de uso.</string>
     <string name="battery_hint">Si las alarmas se retrasan, permite que Meeqat funcione en segundo plano.</string>
     <string name="today_method">Método actualizado</string>
     <string name="toggle_alert">Alternar aviso</string>
@@ -323,7 +323,7 @@
     <string name="wall_title">Fondo animado</string>
     <string name="wall_service">Meeqat • Próxima oración</string>
     <string name="wall_summary">Muestra la próxima oración y la cuenta atrás en el fondo.</string>
-    <string name="wall_night">Cielo nocturno</string>
+    <string name="wall_night">Luna creciente</string>
     <string name="wall_photo">Elegir foto</string>
     <string name="wall_drag">Toca o arrastra. Mantén pulsada una flecha para repetir. El reloj y los avisos son aproximados.</string>
     <string name="wall_fit">Mostrar foto completa</string>
@@ -348,4 +348,29 @@
     <string name="wall_apply">Guardar y previsualizar</string>
     <string name="wall_image_error">No se puede leer la imagen. Elige otra foto.</string>
     <string name="wall_error">No se puede abrir la vista previa. Revisa los ajustes del fondo.</string>
+    <string name="wall_skies">Cielos nocturnos</string>
+    <string name="sky_use">Usar este cielo</string>
+    <string name="sky_retry">Reintentar</string>
+    <string name="sky_missing">Abre Cielos nocturnos para descargar la imagen de nuevo.</string>
+    <string name="sky_all">Todo</string>
+    <string name="sky_local">Descargas</string>
+    <string name="sky_select_all">Elegir todo</string>
+    <string name="sky_clear">Limpiar</string>
+    <string name="sky_empty">No hay imágenes descargadas.</string>
+    <string name="sky_choose_one">Elige una imagen. Al confirmar se descargan las que falten de GitHub.</string>
+    <string name="sky_choose_many">Elige al menos dos imágenes. Se alternan en el orden de selección.</string>
+    <string name="sky_use_selected">Usar selección (%1$d)</string>
+    <string name="sky_browse">Explora 10 fondos espaciales en GitHub</string>
+    <string name="sky_selected">%1$d en rotación</string>
+    <string name="sky_rotation">Cambiar en cada oración</string>
+    <string name="sky_aurora">Valle de auroras</string>
+    <string name="sky_eclipse">Eclipse total</string>
+    <string name="sky_dunes">Dunas a la luz de la luna</string>
+    <string name="sky_sanctuary">Mezquita estelar</string>
+    <string name="sky_andromeda">Andrómeda</string>
+    <string name="sky_earthrise">Salida de la Tierra</string>
+    <string name="sky_nebula">Nebulosa de brasas</string>
+    <string name="sky_comet">Paso del cometa</string>
+    <string name="sky_rings">Saturno</string>
+    <string name="sky_tide">Marea nocturna</string>
 </resources>

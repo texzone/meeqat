@@ -32,6 +32,15 @@ internal class PrayerSchedule(val settings: AppSettings, val now: Instant) {
             ?: dayAfter.timeFor(prayer)
     }
     val upcoming = starts.minBy { it.value }.key
+    // The upcoming Fajr keeps its slot through midnight and the last third of the night.
+    // Use the prayer schedule's day. A late Isha can start after local midnight.
+    val prayerSlot: Long by lazy {
+        val upcomingDay = listOf(yesterday, today, tomorrow).firstOrNull {
+            it.timeFor(upcoming) == starts.getValue(upcoming)
+        } ?: dayAfter
+        upcomingDay.localDate.toEpochDay() * PrayerType.obligatoryPrayers.size +
+            PrayerType.obligatoryPrayers.indexOf(upcoming)
+    }
     val refreshAt = (starts.values + active.nextPrayerStart + tomorrow.localDate.atStartOfDay(zone).toInstant())
         .filter { it > now }.min()
 }

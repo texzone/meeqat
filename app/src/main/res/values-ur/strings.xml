@@ -199,7 +199,7 @@
     <string name="test_alarm">الارم آزمائیں</string>
     <string name="test_athan">اذان آزمائیں</string>
     <string name="ready">تیار</string>
-    <string name="privacy_text">میقات اوقات، شہر اور الارم اسی آلے پر سنبھالتا ہے۔ اپ ڈیٹ کے لیے GitHub استعمال کرتا ہے۔ استعمال کے اعداد جمع نہیں کرتا۔</string>
+    <string name="privacy_text">میقات اوقات، شہر اور الارم اسی آلے پر سنبھالتا ہے۔ اپ ڈیٹ اور اختیاری وال پیپر کے لیے GitHub استعمال کرتا ہے۔ استعمال کے اعداد جمع نہیں کرتا۔</string>
     <string name="battery_hint">اگر الارم دیر سے بجے تو میقات کو پس منظر میں چلنے دیں۔</string>
     <string name="today_method">حساب کا طریقہ تبدیل ہوا</string>
     <string name="toggle_alert">اطلاع بدلیں</string>
@@ -323,7 +323,7 @@
     <string name="wall_title">لائیو وال پیپر</string>
     <string name="wall_service">میقات • اگلی نماز</string>
     <string name="wall_summary">وال پیپر پر اگلی نماز اور باقی وقت دیکھیں۔</string>
-    <string name="wall_night">رات کا آسمان</string>
+    <string name="wall_night">ہلال</string>
     <string name="wall_photo">تصویر منتخب کریں</string>
     <string name="wall_drag">ٹیپ کریں یا گھسیٹیں۔ بار بار حرکت کے لیے تیر دبائے رکھیں۔ گھڑی اور اطلاعات کی جگہ تخمینی ہے۔</string>
     <string name="wall_fit">مکمل تصویر دکھائیں</string>
@@ -348,4 +348,29 @@
     <string name="wall_apply">محفوظ کریں اور دیکھیں</string>
     <string name="wall_image_error">تصویر پڑھی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔</string>
     <string name="wall_error">پیش منظر نہیں کھل سکا۔ وال پیپر کی ترتیبات چیک کریں۔</string>
+    <string name="wall_skies">رات کے آسمان</string>
+    <string name="sky_use">یہ تصویر لگائیں</string>
+    <string name="sky_retry">دوبارہ کوشش کریں</string>
+    <string name="sky_missing">تصویر دوبارہ ڈاؤن لوڈ کرنے کے لیے رات کے آسمان کھولیں۔</string>
+    <string name="sky_all">سب</string>
+    <string name="sky_local">ڈاؤن لوڈ شدہ</string>
+    <string name="sky_select_all">سب منتخب کریں</string>
+    <string name="sky_clear">صاف کریں</string>
+    <string name="sky_empty">کوئی تصویر ڈاؤن لوڈ نہیں ہوئی۔</string>
+    <string name="sky_choose_one">ایک تصویر منتخب کریں۔ تصدیق پر باقی تصاویر GitHub سے ڈاؤن لوڈ ہوں گی۔</string>
+    <string name="sky_choose_many">کم از کم دو تصاویر منتخب کریں۔ یہ آپ کی منتخب کردہ ترتیب سے بدلیں گی۔</string>
+    <string name="sky_use_selected">انتخاب استعمال کریں (%1$d)</string>
+    <string name="sky_browse">GitHub سے 10 خلائی وال پیپر دیکھیں</string>
+    <string name="sky_selected">%1$d باری باری</string>
+    <string name="sky_rotation">ہر نماز پر بدلیں</string>
+    <string name="sky_aurora">قطبی روشنی کی وادی</string>
+    <string name="sky_eclipse">مکمل گرہن</string>
+    <string name="sky_dunes">چاندنی میں ٹیلے</string>
+    <string name="sky_sanctuary">ستاروں کی مسجد</string>
+    <string name="sky_andromeda">اینڈرومیڈا</string>
+    <string name="sky_earthrise">طلوع زمین</string>
+    <string name="sky_nebula">انگاروں کا سحابی بادل</string>
+    <string name="sky_comet">دمدار ستارے کا راستہ</string>
+    <string name="sky_rings">زحل</string>
+    <string name="sky_tide">آدھی رات کی لہریں</string>
 </resources>

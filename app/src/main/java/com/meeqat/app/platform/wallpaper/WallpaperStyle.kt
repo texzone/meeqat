@@ -12,10 +12,13 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.exifinterface.media.ExifInterface
 import com.meeqat.app.R
+import com.meeqat.app.data.updater.NightSky
+import com.meeqat.app.data.updater.NightSkyStore
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.ui.screens.TodayScene
@@ -28,12 +31,13 @@ import kotlinx.coroutines.withContext
 
 internal enum class Background(val label: Int) {
     NIGHT(R.string.wall_night), LAKE(R.string.theme_lakeside),
-    ARCHES(R.string.theme_architecture), PHOTO(R.string.wall_photo);
+    ARCHES(R.string.theme_architecture), PHOTO(R.string.wall_photo),
+    SKIES(R.string.wall_skies);
 
     fun artwork(period: PrayerType): Int? = when (this) {
         LAKE -> TodayScene(TodayTheme.LAKESIDE, period).artwork
         ARCHES -> TodayScene(TodayTheme.ARCHITECTURE, period).artwork
-        NIGHT, PHOTO -> null
+        NIGHT, PHOTO, SKIES -> null
     }
 }
 
@@ -48,10 +52,19 @@ internal data class WallpaperStyle(
     val photoRevision: Int = 0,
     val inset: Float = .05f,
     val fitPhoto: Boolean = true,
-) : Serializable
+    val skies: List<NightSky> = emptyList(),
+    val firstSlot: Long = 0,
+) : Serializable {
+    fun skyAt(slot: Long): NightSky? {
+        if (background != Background.SKIES || skies.isEmpty()) return null
+        return skies[Math.floorMod(slot - firstSlot, skies.size.toLong()).toInt()]
+    }
+}
 
 private val Context.wallpaperStore by preferencesDataStore("wallpaper")
 private val sceneKey = stringPreferencesKey("scene")
+private val skiesKey = stringPreferencesKey("night_skies")
+private val firstSlotKey = longPreferencesKey("night_sky_start")
 private val xKey = floatPreferencesKey("horizontal_bias")
 private val yKey = floatPreferencesKey("vertical_center")
 private val insetKey = floatPreferencesKey("horizontal_inset")
@@ -65,8 +78,12 @@ private val Context.photoFile get() = AtomicFile(File(filesDir, "wallpaper.jpg")
 
 internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
     val defaults = WallpaperStyle()
+    val skies = prefs[skiesKey].orEmpty().split(',').mapNotNull { name ->
+        NightSky.entries.find { it.asset.name == name || it.asset.name.replace("-hd.webp", ".webp") == name }
+    }.distinct()
     WallpaperStyle(
-        Background.entries.find { it.name == prefs[sceneKey] } ?: defaults.background,
+        Background.entries.find { it.name == prefs[sceneKey] }
+            ?.takeUnless { it == Background.SKIES && skies.isEmpty() } ?: defaults.background,
         // Version 1.0.10 stored integer percentages inside a five percent margin.
         (prefs[xKey] ?: prefs[intPreferencesKey("x")]?.div(100f) ?: defaults.x).coerceIn(0f, 1f),
         (prefs[yKey] ?: prefs[intPreferencesKey("y")]?.div(100f) ?: defaults.y).coerceIn(0f, 1f),
@@ -75,6 +92,8 @@ internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
         serif = prefs[serifKey] ?: false, gold = prefs[goldKey] ?: false,
         photoRevision = prefs[revisionKey] ?: 0,
         inset = prefs[insetKey] ?: defaults.inset,
+        skies = skies,
+        firstSlot = prefs[firstSlotKey] ?: 0,
         // Keep the framing of a previously saved wallpaper until the user changes it.
         fitPhoto = prefs[fitKey] ?: (prefs[sceneKey] != Background.PHOTO.name),
     )
@@ -82,6 +101,7 @@ internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
 
 // Keep a bounded private copy. The system picker only grants temporary access.
 internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?) = withContext(Dispatchers.IO) {
+    require(style.background != Background.SKIES || style.skies.isNotEmpty())
     val file = photoFile
     if (style.background == Background.PHOTO && photo != null) {
         val stream = file.startWrite()
@@ -95,6 +115,13 @@ internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?
     }
     wallpaperStore.edit {
         it[sceneKey] = style.background.name
+        if (style.background == Background.SKIES) {
+            it[skiesKey] = style.skies.joinToString(",") { sky -> sky.asset.name }
+            it[firstSlotKey] = style.firstSlot
+        } else {
+            it.remove(skiesKey)
+            it.remove(firstSlotKey)
+        }
         it[xKey] = style.x
         it[yKey] = style.y
         it[insetKey] = style.inset
@@ -109,15 +136,17 @@ internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?
     if (style.background != Background.PHOTO) file.delete()
 }
 
-internal suspend fun Context.loadWallpaperImage(background: Background, artwork: Int?, uri: Uri? = null): Bitmap? =
-    withContext(Dispatchers.IO) {
-        when {
-            artwork != null -> resources.decodeScene(artwork)
-            background != Background.PHOTO -> null
-            uri == null -> photoFile.openRead().use { BitmapFactory.decodeStream(it) }
-            else -> decodePhoto(uri)
-        }
+internal suspend fun Context.loadWallpaperImage(
+    background: Background, artwork: Int?, uri: Uri? = null, sky: NightSky? = null,
+): Bitmap? = withContext(Dispatchers.IO) {
+    when {
+        background == Background.SKIES -> sky?.let { NightSkyStore(this@loadWallpaperImage).load(it) }
+        artwork != null -> resources.decodeScene(artwork)
+        background != Background.PHOTO -> null
+        uri == null -> photoFile.openRead().use { BitmapFactory.decodeStream(it) }
+        else -> decodePhoto(uri)
     }
+}
 
 private const val MAX_EDGE = 3840
 private const val MAX_PIXELS = 6_000_000L

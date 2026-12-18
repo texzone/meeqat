@@ -254,7 +254,7 @@ class WallpaperTest {
         val bitmap = Bitmap.createBitmap(360, 800, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val colors = mutableSetOf<Int>()
-        for (scene in Background.entries.filter { it != Background.PHOTO }) {
+        for (scene in listOf(Background.NIGHT, Background.LAKE, Background.ARCHES)) {
             val image = context.loadWallpaperImage(scene, scene.artwork(PrayerType.MAGHRIB))
             canvas.drawWallpaper(WallpaperStyle(background = scene), image, at(times.fajr.minusSeconds(33 * 60)).label(context))
             colors.add(bitmap.getPixel(180, 200))
