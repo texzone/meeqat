@@ -51,7 +51,8 @@
     <string name="select_day">Elige al menos un día.</string>
     <string name="seven_times">Siete horarios</string>
     <string name="swipe_up">Deslizar arriba</string>
-    <string name="try_preview">Elige la escena y el diseño. Desliza hacia arriba en la segunda vista previa para ver los horarios.</string>
+    <string name="try_preview">Desliza hacia arriba para ver los horarios y de nuevo para ver más opciones. Pruébalo en la segunda vista previa.</string>
+    <string name="swipe_advanced">Desliza hacia arriba para ver más opciones</string>
     <string name="profile_effect">%1$s configura y activa la primera alarma de cada una de las cinco oraciones. Las demás conservan sus ajustes.</string>
     <string name="replace_profile">¿Sustituir el perfil personalizado?</string>
     <string name="resume_alarms">¿Reanudar las alarmas?</string>

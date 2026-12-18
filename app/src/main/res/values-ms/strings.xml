@@ -51,7 +51,8 @@
     <string name="select_day">Pilih sekurang-kurangnya satu hari.</string>
     <string name="seven_times">Tujuh waktu</string>
     <string name="swipe_up">Leret ke atas</string>
-    <string name="try_preview">Pilih pemandangan dan susun atur. Leret ke atas pada pratonton kedua untuk melihat jadual.</string>
+    <string name="try_preview">Leret ke atas sekali untuk jadual dan sekali lagi untuk pilihan lanjutan. Cuba pada pratonton kedua.</string>
+    <string name="swipe_advanced">Leret ke atas untuk pilihan lanjutan</string>
     <string name="profile_effect">%1$s menetapkan dan menghidupkan penggera pertama bagi setiap solat fardu. Tetapan lain kekal.</string>
     <string name="replace_profile">Gantikan profil tersuai?</string>
     <string name="resume_alarms">Sambung penggera?</string>

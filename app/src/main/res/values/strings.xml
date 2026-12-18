@@ -116,7 +116,8 @@
     <string name="select_day">Select at least one day.</string>
     <string name="seven_times">Seven times</string>
     <string name="swipe_up">Swipe up</string>
-    <string name="try_preview">Choose a scene and a layout. Swipe up on the second preview to try the schedule.</string>
+    <string name="try_preview">Swipe up once for prayer times and again for advanced options. Try it on the second preview.</string>
+    <string name="swipe_advanced">Swipe up for advanced options</string>
     <string name="profile_effect">%1$s will set and turn on the first alarm for each of the five prayers. Other alarms keep their settings.</string>
     <string name="replace_profile">Replace custom profile?</string>
     <string name="resume_alarms">Resume alarms?</string>

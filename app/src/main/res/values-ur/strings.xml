@@ -54,7 +54,8 @@
     <string name="select_day">کم از کم ایک دن منتخب کریں۔</string>
     <string name="seven_times">ساتوں اوقات</string>
     <string name="swipe_up">اوپر سوائپ</string>
-    <string name="try_preview">منظر اور انداز چنیں۔ اوقات دیکھنے کے لیے دوسرے نمونے پر اوپر سوائپ کریں۔</string>
+    <string name="try_preview">اوقات کے لیے ایک بار اور مزید اختیارات کے لیے دوبارہ اوپر سوائپ کریں۔ دوسرے نمونے پر آزمائیں۔</string>
+    <string name="swipe_advanced">مزید اختیارات کے لیے اوپر سوائپ کریں</string>
     <string name="profile_effect">%1$s پانچوں نمازوں کا پہلا الارم مقرر کر کے چلائے گا۔ باقی الارم کی ترتیبات برقرار رہیں گی۔</string>
     <string name="replace_profile">اپنا پروفائل بدلیں؟</string>
     <string name="resume_alarms">الارم بحال کریں؟</string>

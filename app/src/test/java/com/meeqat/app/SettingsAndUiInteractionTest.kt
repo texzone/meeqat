@@ -241,6 +241,10 @@ class SettingsAndUiInteractionTest {
         preview.performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }
         preview.assertIsSelected()
         composeRule.onNode(hasStateDescription("Schedule preview")).assertExists()
+        preview.performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }
+        composeRule.onNode(hasStateDescription("Advanced settings")).assertExists()
+        preview.performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.7f) }
+        composeRule.onNode(hasStateDescription("Schedule preview")).assertExists()
         preview.performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.7f) }
         composeRule.onNode(hasStateDescription("Schedule preview")).assertDoesNotExist()
         composeRule.onNodeWithText("Seven times").performClick()

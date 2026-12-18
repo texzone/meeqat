@@ -53,7 +53,8 @@
     <string name="select_day">Pilih setidaknya satu hari.</string>
     <string name="seven_times">Tujuh waktu</string>
     <string name="swipe_up">Geser ke atas</string>
-    <string name="try_preview">Pilih pemandangan dan tata letak. Geser pratinjau kedua ke atas untuk mencoba jadwal.</string>
+    <string name="try_preview">Geser ke atas untuk melihat jadwal, lalu geser lagi untuk opsi lanjutan. Coba di pratinjau kedua.</string>
+    <string name="swipe_advanced">Geser ke atas untuk opsi lanjutan</string>
     <string name="profile_effect">%1$s menyetel dan mengaktifkan alarm pertama setiap salat wajib. Alarm lain tetap sama.</string>
     <string name="replace_profile">Ganti profil khusus?</string>
     <string name="resume_alarms">Aktifkan kembali alarm?</string>

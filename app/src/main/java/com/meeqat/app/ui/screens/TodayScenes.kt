@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -156,6 +158,13 @@ internal fun SceneBackground(scene: TodayScene, modifier: Modifier = Modifier) {
     }
 }
 
+private enum class PreviewSheet {
+    CLOSED, SUMMARY, ADVANCED;
+
+    fun up() = if (this == CLOSED) SUMMARY else ADVANCED
+    fun down() = if (this == ADVANCED) SUMMARY else CLOSED
+}
+
 @Composable
 internal fun ThemePicker(
     settings: AppSettings,
@@ -216,16 +225,22 @@ internal fun ThemePicker(
                 for (seven in listOf(true, false)) {
                     val active = settings.showSevenTimes == seven
                     val shape = RoundedCornerShape(18.dp)
-                    var expanded by remember(preview, settings.todayTheme) { mutableStateOf(false) }
-                    LaunchedEffect(active) { if (!active) expanded = false }
-                    val previewLabel = stringResource(R.string.preview_schedule)
+                    var sheet by remember(preview, settings.todayTheme) { mutableStateOf(PreviewSheet.CLOSED) }
+                    LaunchedEffect(active) { if (!active) sheet = PreviewSheet.CLOSED }
+                    val previewLabel = when (sheet) {
+                        PreviewSheet.CLOSED -> null
+                        PreviewSheet.SUMMARY -> stringResource(R.string.preview_schedule)
+                        PreviewSheet.ADVANCED -> stringResource(R.string.advanced)
+                    }
                     val select: () -> Unit = {
                         if (!active) onLayout(seven)
-                        else if (!seven) expanded = !expanded
+                        else if (!seven) {
+                            sheet = if (sheet == PreviewSheet.ADVANCED) PreviewSheet.CLOSED else sheet.up()
+                        }
                     }
                     Column(
                         Modifier.weight(1f).selectable(active, role = Role.RadioButton, onClick = select)
-                            .semantics { if (expanded) stateDescription = previewLabel },
+                            .semantics { if (previewLabel != null) stateDescription = previewLabel },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -249,13 +264,29 @@ internal fun ThemePicker(
                                         onOpenTimetable = {}, onOpenHijri = {}, onOpenSchedule = {}, bottomPadding = 24.dp,
                                     ) {}
                                     androidx.compose.animation.AnimatedVisibility(
-                                        visible = expanded, modifier = Modifier.align(Alignment.BottomCenter),
+                                        visible = sheet != PreviewSheet.CLOSED,
+                                        modifier = Modifier.align(Alignment.BottomCenter),
                                         enter = slideInVertically { it }, exit = slideOutVertically { it },
                                     ) {
-                                        Column(Modifier.background(ObsidianDeep.copy(alpha = 0.99f), RoundedCornerShape(28.dp))
-                                            .padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = ChampagneGold)
-                                            SevenTimes(settings, preview, day, day, timeFormat, 47.dp) {}
+                                        val full = sheet == PreviewSheet.ADVANCED
+                                        Column(
+                                            Modifier.fillMaxWidth().animateContentSize().fillMaxHeight(if (full) 1f else 0.5f)
+                                                .background(ObsidianDeep, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.height(40.dp), tint = ChampagneGold)
+                                            if (full) {
+                                                PrayerScheduleDetails(
+                                                    settings, day, day, day, preview, 0f, 0,
+                                                    date.format(shortDateFormat(locale)),
+                                                    HijriCalendarEngine.formatHijri(date, settings.hijri, locale),
+                                                    timeFormat, emptyList(),
+                                                    onDaySelected = {}, onOpenHijri = {}, onOpenAlarms = {},
+                                                    onTogglePrayerSound = { _, _ -> }, onTogglePrayerAlert = { _, _ -> },
+                                                )
+                                            } else {
+                                                PrayerSummary(settings, preview, day, day, timeFormat, onExpand = {})
+                                            }
                                         }
                                     }
                                 }
@@ -271,8 +302,8 @@ internal fun ThemePicker(
                                     onDragEnd = {
                                         if (drag < -24.dp.toPx()) {
                                             if (!active) onLayout(false)
-                                            expanded = true
-                                        } else if (drag > 24.dp.toPx()) expanded = false
+                                            sheet = sheet.up()
+                                        } else if (drag > 24.dp.toPx()) sheet = sheet.down()
                                     },
                                 )
                             }))

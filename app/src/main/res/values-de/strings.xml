@@ -51,7 +51,8 @@
     <string name="select_day">Wähle mindestens einen Tag.</string>
     <string name="seven_times">Sieben Zeiten</string>
     <string name="swipe_up">Hochwischen</string>
-    <string name="try_preview">Wähle Motiv und Ansicht. Wische in der zweiten Vorschau nach oben, um die Zeiten zu sehen.</string>
+    <string name="try_preview">Wische einmal nach oben für die Gebetszeiten und erneut für weitere Optionen. Probiere es in der zweiten Vorschau aus.</string>
+    <string name="swipe_advanced">Für weitere Optionen hochwischen</string>
     <string name="profile_effect">%1$s stellt den ersten Wecker für jedes der fünf Gebete ein und aktiviert ihn. Andere Wecker bleiben unverändert.</string>
     <string name="replace_profile">Eigenes Profil ersetzen?</string>
     <string name="resume_alarms">Wecker fortsetzen?</string>

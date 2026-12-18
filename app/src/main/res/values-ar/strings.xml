@@ -82,7 +82,8 @@
     <string name="select_day">حدّد يومًا واحدًا على الأقل.</string>
     <string name="seven_times">المواقيت السبعة</string>
     <string name="swipe_up">اسحب لأعلى</string>
-    <string name="try_preview">اختر المشهد والتخطيط. اسحب لأعلى على المعاينة الثانية لتجربة الجدول.</string>
+    <string name="try_preview">اسحب لأعلى مرة لعرض المواقيت ومرة أخرى للخيارات المتقدمة. جرّب ذلك في المعاينة الثانية.</string>
+    <string name="swipe_advanced">اسحب لأعلى للخيارات المتقدمة</string>
     <string name="profile_effect">سيضبط نمط %1$s المنبه الأول لكل صلاة من الصلوات الخمس ويشغله. لن تتغير إعدادات بقية المنبهات.</string>
     <string name="replace_profile">استبدال النمط المخصص؟</string>
     <string name="resume_alarms">استئناف المنبهات؟</string>

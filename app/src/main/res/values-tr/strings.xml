@@ -57,7 +57,8 @@
     <string name="select_day">En az bir gün seçin.</string>
     <string name="seven_times">Yedi vakit</string>
     <string name="swipe_up">Yukarı kaydır</string>
-    <string name="try_preview">Manzarayı ve düzeni seçin. Vakitleri görmek için ikinci önizlemeyi yukarı kaydırın.</string>
+    <string name="try_preview">Vakitler için bir kez, diğer seçenekler için tekrar yukarı kaydırın. İkinci önizlemede deneyin.</string>
+    <string name="swipe_advanced">Diğer seçenekler için yukarı kaydırın</string>
     <string name="profile_effect">%1$s beş namazın ilk alarmını ayarlayıp açar. Diğer alarm ayarları korunur.</string>
     <string name="replace_profile">Özel profil değiştirilsin mi?</string>
     <string name="resume_alarms">Alarmlar devam etsin mi?</string>

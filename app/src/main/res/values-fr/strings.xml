@@ -51,7 +51,8 @@
     <string name="select_day">Choisissez au moins un jour.</string>
     <string name="seven_times">Sept horaires</string>
     <string name="swipe_up">Balayer vers le haut</string>
-    <string name="try_preview">Choisissez le décor et la disposition. Balayez le second aperçu vers le haut pour voir les horaires.</string>
+    <string name="try_preview">Balayez vers le haut pour voir les horaires, puis à nouveau pour plus d’options. Essayez dans le second aperçu.</string>
+    <string name="swipe_advanced">Balayez vers le haut pour plus d’options</string>
     <string name="profile_effect">%1$s règle et active la première alarme des cinq prières. Les autres réglages sont conservés.</string>
     <string name="replace_profile">Remplacer le profil personnalisé ?</string>
     <string name="resume_alarms">Réactiver les alarmes ?</string>

@@ -2,6 +2,8 @@ package com.meeqat.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +67,7 @@ import com.meeqat.app.ui.theme.MeeqatTypography
 import com.meeqat.app.ui.theme.ObsidianDeep
 import java.time.Instant
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
 // Qiyam is a visual period within Isha. Alarms and widgets still use the original prayer windows.
 internal fun displayWindow(
@@ -126,18 +130,10 @@ internal fun TodayFace(
         ) {
             val compact = maxHeight < 600.dp * LocalDensity.current.fontScale
             val height = maxHeight
-            // On short screens let users scroll to the schedule button. Otherwise a swipe opens it.
             val needsScroll = scroll.maxValue > 0
-            val swipe = if (needsScroll) Modifier else Modifier.pointerInput(Unit) {
-                var distance = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { distance = 0f },
-                    onVerticalDrag = { _, amount -> distance -= amount },
-                    onDragEnd = { if (distance > 48.dp.toPx()) onOpenSchedule() },
-                )
-            }
             Column(
-                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().then(swipe)
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                    .scheduleSwipe(needsScroll, seven, onOpenSchedule)
                     .verticalScroll(scroll, enabled = needsScroll).heightIn(min = height)
                     .padding(horizontal = 22.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -204,6 +200,35 @@ internal fun TodayFace(
     }
 }
 
+private fun Modifier.scheduleSwipe(needsScroll: Boolean, seven: Boolean, open: () -> Unit): Modifier {
+    if (needsScroll && seven) return this
+    return pointerInput(needsScroll, seven) {
+        val threshold = 48.dp.toPx()
+        if (needsScroll) {
+            // Let large text and short screens scroll, but still open on the first upward gesture.
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.singleOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        val delta = change.position - down.position
+                        if (-delta.y > threshold && -delta.y > abs(delta.x)) open()
+                        break
+                    }
+                }
+            }
+        } else {
+            var distance = 0f
+            detectVerticalDragGestures(
+                onDragStart = { distance = 0f },
+                onVerticalDrag = { _, amount -> distance -= amount },
+                onDragEnd = { if (distance > threshold) open() },
+            )
+        }
+    }
+}
+
 @Composable
 private fun TodayHeader(
     settings: AppSettings,
@@ -256,11 +281,12 @@ internal fun SevenTimes(
     night: DailyPrayerTimes,
     timeFormat: DateTimeFormatter,
     rowHeight: Dp,
-    onOpen: () -> Unit,
+    onOpen: (() -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth().clickable(
+    val action = if (onOpen == null) Modifier else Modifier.clickable(
         role = Role.Button, onClickLabel = stringResource(R.string.all_prayer_times), onClick = onOpen,
-    )) {
+    )
+    Column(Modifier.fillMaxWidth().then(action)) {
         todayOrder.forEach { prayer ->
             val current = period == prayer && (prayer == PrayerType.QIYAM || night.localDate == day.localDate)
             val color = if (current) Color(0xFFFFD67F) else IvoryText

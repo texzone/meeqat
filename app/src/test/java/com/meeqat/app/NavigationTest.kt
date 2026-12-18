@@ -9,10 +9,12 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -80,6 +82,17 @@ class NavigationTest {
         compose.onNodeWithText("All prayer times").assertDoesNotExist()
         selectTheme("Architecture", "Swipe up")
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.67f, endY = height * 0.3f) }
-        compose.onNode(hasText("Fajr") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        for (name in listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha", "Qiyam")) {
+            compose.onNode(hasText(name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        }
+        val hint = compose.onNodeWithText("Swipe up for advanced options")
+        hint.assertIsDisplayed()
+        compose.onNodeWithContentDescription("Toggle alert").assertDoesNotExist()
+        compose.onNode(isDialog()).performTouchInput { swipeUp(startY = height * 0.86f, endY = height * 0.25f) }
+        hint.assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("Toggle alert")[0].assertIsDisplayed()
+        compose.onNode(isDialog()).performTouchInput { swipeDown(startY = height * 0.23f, endY = height * 0.66f) }
+        hint.assertIsDisplayed()
+        compose.onNodeWithContentDescription("Toggle alert").assertDoesNotExist()
     }
 }

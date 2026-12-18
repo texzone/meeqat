@@ -22,7 +22,7 @@ Open **Settings → App updates → Check for updates** to check the GitHub rele
 Open **Settings → Themes**. Choose **Lakeside** or **Architecture**, then tap a miniature screen to select a layout. The arrows preview the seven scenes with your local prayer times. Meeqat saves the artwork and layout separately.
 
 - **Seven times** shows the daily schedule. Tap the list to open the details.
-- **Swipe up** shows the current prayer and a countdown. Tap **All prayer times** or swipe up to open the schedule. Try swiping up and down on the preview in **Themes**.
+- **Swipe up** shows the current prayer and a countdown. Swipe up once or tap **All prayer times** to see all seven times on the bottom half of the screen. Swipe up again or tap **Swipe up for advanced options** to open the full schedule. You can try both steps in **Themes**.
 
 In the schedule, choose a day, adjust alerts or tap a prayer to open **Alarms**. Tap the date for the Hijri calendar. The Qiyam scene starts at the last third of the night. It does not turn on an alarm.
 
