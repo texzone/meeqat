@@ -22,12 +22,13 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.meeqat.app.R
 import com.meeqat.app.domain.model.MeeqatSound
+import com.meeqat.app.localized
 import com.meeqat.app.platform.notification.AthanPlaybackService
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.File
 
 data class ActiveAlarmPayload(
     val ruleId: Long,
@@ -110,7 +111,7 @@ class AlarmRingingService : Service() {
         val payload = ActiveAlarmPayload(
             ruleId = intent.getLongExtra(EXTRA_RULE_ID, 0L),
             prayerKey = intent.getStringExtra(EXTRA_PRAYER_KEY) ?: "fajr",
-            prayerName = intent.getStringExtra(EXTRA_PRAYER_NAME) ?: "Prayer Alarm",
+            prayerName = intent.getStringExtra(EXTRA_PRAYER_NAME) ?: localized().getString(R.string.alarm_title),
             ruleDesc = intent.getStringExtra(EXTRA_RULE_DESC).orEmpty(),
             windowEndText = intent.getStringExtra(EXTRA_WINDOW_END_TEXT).orEmpty(),
             soundKey = intent.getStringExtra(EXTRA_SOUND_KEY) ?: MeeqatSound.FAJR_HORIZON.storageKey,
@@ -173,7 +174,7 @@ class AlarmRingingService : Service() {
         val notif = NotificationCompat.Builder(this, NotificationChannelRegistry.CHANNEL_PRAYER_ALARM)
             .setSmallIcon(R.drawable.ic_notification_meeqat)
             .setContentTitle(payload.prayerName)
-            .setContentText(payload.ruleDesc.ifBlank { "Native Prayer Alarm" })
+            .setContentText(payload.ruleDesc.ifBlank { localized().getString(R.string.alarm_title) })
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -182,9 +183,9 @@ class AlarmRingingService : Service() {
             .setContentIntent(fullScreenPi)
             .apply {
                 if (payload.repeat != null) RepeatScheduler.addAction(this@AlarmRingingService, this, payload.repeat)
-                else addAction(0, getString(R.string.dismiss), dismissPi)
+                else addAction(0, localized().getString(R.string.dismiss), dismissPi)
                 if (payload.repeat == null || System.currentTimeMillis() + payload.snoozeMinutes * 60_000L < payload.repeat.endMillis) {
-                    addAction(0, "${getString(R.string.snooze)} (${payload.snoozeMinutes}m)", snoozePi)
+                    addAction(0, localized().getString(R.string.snooze) + " · " + localized().getString(R.string.minute_count, payload.snoozeMinutes), snoozePi)
                 }
             }
             .build()

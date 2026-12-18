@@ -17,6 +17,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.meeqat.app.BuildConfig
+import com.meeqat.app.R
 import com.meeqat.app.data.db.AlarmRepository
 import com.meeqat.app.data.db.AlarmTimeChange
 import com.meeqat.app.data.db.MeeqatDatabase
@@ -30,6 +31,7 @@ import com.meeqat.app.data.updater.GitHubReleaseInfo
 import com.meeqat.app.data.updater.SecureTokenStore
 import com.meeqat.app.data.updater.UpdateCheckOutcome
 import com.meeqat.app.data.updater.UpdateCheckWorker
+import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
@@ -43,6 +45,8 @@ import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
+import com.meeqat.app.localized
+import com.meeqat.app.locationLabel
 import com.meeqat.app.platform.alarm.RepeatScheduler
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import com.meeqat.app.platform.notification.AthanPlaybackService
@@ -78,7 +82,7 @@ sealed class UpdaterUiState {
     data class Available(val release: GitHubReleaseInfo) : UpdaterUiState()
     data class Downloading(val release: GitHubReleaseInfo, val downloadedBytes: Long, val totalBytes: Long) : UpdaterUiState()
     data class ReadyToInstall(val release: GitHubReleaseInfo, val apkFile: File, val sha256Verified: Boolean) : UpdaterUiState()
-    data class Error(val message: String) : UpdaterUiState()
+    data class Error(@androidx.annotation.StringRes val message: Int) : UpdaterUiState()
 }
 
 class MeeqatViewModel(application: Application) : AndroidViewModel(application) {
@@ -97,7 +101,10 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     val alarmRules: StateFlow<List<PrayerAlarmRule>> = alarmRepo.observeRules()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val profileChanges = ArrayDeque<List<AlarmTimeChange>>()
+    val alarmDefaults = alarmRepo.observeDefaults()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AlarmDefaults())
+    private data class ProfileChange(val alarms: List<AlarmTimeChange>, val resumed: Boolean)
+    private val profileChanges = ArrayDeque<ProfileChange>()
     private val profileLock = Mutex()
     private val _canUndoProfile = MutableStateFlow(false)
     val canUndoProfile = _canUndoProfile.asStateFlow()
@@ -159,6 +166,9 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     fun consumeToast() {
         _statusToast.value = null
     }
+
+    private fun showToast(resId: Int, vararg args: Any) =
+        showToast(appCtx.localized().getString(resId, *args))
 
     fun showToast(msg: String) {
         _statusToast.value = msg
@@ -245,11 +255,11 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val fix = locationProvider.getSingleFix()
                 if (fix == null) {
-                    showToast("Location unavailable. Choose a city or check device location settings.")
+                    showToast(R.string.location_error)
                 } else {
                     val loc = cityDb.resolveCoordinateToLocation(fix.latitude, fix.longitude, useCurrentLocation = true)
                     applyNewLocation(loc)
-                    showToast("Location set to ${loc.name}")
+                    showToast(R.string.location_saved, appCtx.localized().locationLabel(loc))
                 }
             } finally {
                 _isLocating.value = false
@@ -305,6 +315,10 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { settingsRepo.update { it.copy(todayTheme = theme) } }
     }
 
+    fun selectTodayLayout(showSeven: Boolean) {
+        viewModelScope.launch { settingsRepo.update { it.copy(showSevenTimes = showSeven) } }
+    }
+
     fun updateSettingsAndReschedule(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
             val updated = settingsRepo.update(transform)
@@ -348,13 +362,23 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun applyAlarmDefaults(defaults: AlarmDefaults) {
+        viewModelScope.launch {
+            profileLock.withLock { alarmRepo.applyDefaults(defaults) }
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_defaults_changed")
+            showToast(R.string.saved_defaults)
+        }
+    }
+
     fun applyAlarmProfile(profile: AlarmProfile) {
         viewModelScope.launch {
             profileLock.withLock {
                 val changes = alarmRepo.applyProfile(profile)
-                if (changes.isEmpty()) return@launch
+                val resumed = !settingsRepo.getCurrent().alarmsMasterEnabled
+                if (resumed) settingsRepo.update { it.copy(alarmsMasterEnabled = true) }
+                if (changes.isEmpty() && !resumed) return@launch
                 if (profileChanges.size == 5) profileChanges.removeFirst()
-                profileChanges.addLast(changes)
+                profileChanges.addLast(ProfileChange(changes, resumed))
                 _canUndoProfile.value = true
             }
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_profile_changed")
@@ -365,10 +389,14 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             profileLock.withLock {
                 val changes = profileChanges.lastOrNull() ?: return@launch
-                if (!alarmRepo.undoProfile(changes)) {
+                if (!alarmRepo.undoProfile(changes.alarms)) {
                     clearProfileHistory()
-                    showToast("Alarm times changed. Kept your latest edits.")
+                    showToast(R.string.undo_conflict)
                     return@launch
+                }
+                if (changes.resumed) settingsRepo.update { it.copy(alarmsMasterEnabled = false) }
+                for (change in changes.alarms) {
+                    if (change.before?.enabled != true) ScheduleCoordinator.cancelSnoozeForRule(appCtx, change.after.id)
                 }
                 profileChanges.removeLast()
                 _canUndoProfile.value = profileChanges.isNotEmpty()
@@ -399,7 +427,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleAlarmRule(rule: PrayerAlarmRule, enabled: Boolean) {
         if (!enabled) ScheduleCoordinator.cancelSnoozeForRule(appCtx, rule.id)
         viewModelScope.launch {
-            alarmRepo.setEnabled(rule, enabled)
+            profileLock.withLock { alarmRepo.setEnabled(rule, enabled) }
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_toggled")
         }
     }
@@ -420,7 +448,13 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setAlarmsMasterEnabled(enabled: Boolean) {
-        updateSettingsAndReschedule { it.copy(alarmsMasterEnabled = enabled) }
+        viewModelScope.launch {
+            profileLock.withLock {
+                settingsRepo.update { it.copy(alarmsMasterEnabled = enabled) }
+                for (i in profileChanges.indices) profileChanges[i] = profileChanges[i].copy(resumed = false)
+            }
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_master_changed")
+        }
     }
 
     fun setIshaWindowEndMode(mode: IshaWindowEndMode) {
@@ -428,17 +462,17 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun scheduleTestAlarm5s() {
-        val scheduled = ScheduleCoordinator.scheduleTestAlarmIn5Seconds(appCtx, settings.value)
+        val scheduled = ScheduleCoordinator.scheduleTestAlarmIn5Seconds(appCtx.localized(), settings.value)
         if (scheduled) {
-            showToast("Native alarm scheduled in 5 seconds — lock your screen to test!")
+            showToast(R.string.test_in_5)
         } else {
-            showToast("Enable exact alarms in Settings → Alarm permissions.")
+            showToast(R.string.check_alarms)
         }
     }
 
     fun scheduleTestAthan5s() {
-        ScheduleCoordinator.scheduleTestAthanIn5Seconds(appCtx, settings.value)
-        showToast("Test Athan notification scheduled in 5 seconds.")
+        ScheduleCoordinator.scheduleTestAthanIn5Seconds(appCtx.localized(), settings.value)
+        showToast(R.string.test_in_5)
     }
 
     fun stopPlayingAthan() {
@@ -522,10 +556,20 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                         customAudioFilePath = path,
                     )
                 }
-                showToast("Imported \"$name\" (Direct Boot ready)")
-            }.onFailure { err ->
-                showToast(err.message ?: "Failed to import audio")
+                showToast(R.string.imported_audio, name)
+            }.onFailure {
+                showToast(R.string.audio_error)
             }
+        }
+    }
+
+    private var activeLanguage: String? = null
+
+    fun refreshLanguage(language: String) {
+        val previous = activeLanguage
+        activeLanguage = language
+        if (previous != null && previous != language) {
+            viewModelScope.launch { ScheduleCoordinator.rescheduleAll(appCtx, reason = "language_changed") }
         }
     }
 
@@ -542,11 +586,11 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         if (rawToken.isBlank()) {
             tokenStore.clearToken()
             _hasSavedToken.value = false
-            showToast("GitHub token cleared.")
+            showToast(R.string.token_deleted)
         } else {
             tokenStore.saveToken(rawToken)
             _hasSavedToken.value = tokenStore.hasToken()
-            showToast("GitHub token encrypted with Android Keystore.")
+            showToast(R.string.token_saved)
         }
     }
 
@@ -566,7 +610,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                     settingsRepo.update { it.copy(availableUpdateTag = null) }
                 }
                 is UpdateCheckOutcome.Error -> {
-                    _updaterState.value = UpdaterUiState.Error(outcome.message)
+                    _updaterState.value = UpdaterUiState.Error(R.string.update_error)
                 }
             }
         }
@@ -586,22 +630,22 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
             )
             res.onSuccess { dl ->
                 _updaterState.value = UpdaterUiState.ReadyToInstall(release, dl.apkFile, dl.sha256Verified)
-            }.onFailure { err ->
-                _updaterState.value = UpdaterUiState.Error(err.message ?: "Download or verification failed")
+            }.onFailure {
+                _updaterState.value = UpdaterUiState.Error(R.string.download_error)
             }
         }
     }
 
     fun exportCsv(prayerNameResolver: (PrayerType) -> String, onFileReady: (File) -> Unit) {
         viewModelScope.launch {
-            val f = CalendarExporter.writeCsvFile(appCtx, settings.value, prayerNameResolver)
+            val f = CalendarExporter.writeCsvFile(appCtx.localized(), settings.value, prayerNameResolver)
             onFileReady(f)
         }
     }
 
     fun exportPdf(prayerNameResolver: (PrayerType) -> String, onFileReady: (File) -> Unit) {
         viewModelScope.launch {
-            val f = CalendarExporter.writePdfFile(appCtx, settings.value, prayerNameResolver)
+            val f = CalendarExporter.writePdfFile(appCtx.localized(), settings.value, prayerNameResolver)
             onFileReady(f)
         }
     }
@@ -614,23 +658,23 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         viewModelScope.launch {
             val res = CalendarExporter.syncToDeviceCalendar(
-                appCtx,
+                appCtx.localized(),
                 settings.value,
                 prayers,
                 monthsAhead,
                 alertMinutes,
                 prayerNameResolver,
             )
-            res.onSuccess { count -> showToast("Synced $count prayer events to Meeqat calendar.") }
-                .onFailure { err -> showToast(err.message ?: "Calendar sync failed") }
+            res.onSuccess { count -> showToast(R.string.sync_count, count) }
+                .onFailure { showToast(R.string.sync_error) }
         }
     }
 
     fun removeSyncedCalendar() {
         viewModelScope.launch {
             CalendarExporter.removeDeviceCalendar(appCtx)
-                .onSuccess { showToast("Removed Meeqat calendar events.") }
-                .onFailure { showToast(it.message ?: "Unable to remove calendar") }
+                .onSuccess { showToast(R.string.calendar_removed) }
+                .onFailure { showToast(R.string.remove_error) }
         }
     }
 

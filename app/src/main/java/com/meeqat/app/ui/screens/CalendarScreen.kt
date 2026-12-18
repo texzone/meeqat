@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -80,6 +81,7 @@ import com.meeqat.app.domain.model.DailyPrayerTimes
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.prayer.HijriCalendarEngine
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.locationLabel
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.IvoryText
 import com.meeqat.app.ui.theme.MeeqatTypography
@@ -92,7 +94,6 @@ import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -118,9 +119,10 @@ fun CalendarScreen(
     val zone = settings.location.zoneId
     val today = remember(zone) { LocalDate.now(zone) }
     val startMonth = remember(today) { YearMonth.from(today) }
-    val is24h = remember(context) { DateFormat.is24HourFormat(context) }
-    val shortFmt = remember(zone, is24h) {
-        DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm", Locale.getDefault()).withZone(zone)
+    val locale = LocalConfiguration.current.locales[0]
+    val is24h = DateFormat.is24HourFormat(context)
+    val shortFmt = remember(zone, is24h, locale) {
+        DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm", locale).withZone(zone)
     }
 
     val prayerNameResolver: (PrayerType) -> String = { p ->
@@ -128,10 +130,10 @@ fun CalendarScreen(
     }
 
     // Compute 13 months off the main thread on Dispatchers.Default for zero frame drops
-    var monthBlocks by remember(startMonth, settings) { mutableStateOf<List<MonthScheduleBlock>?>(null) }
-    LaunchedEffect(startMonth, settings) {
+    var monthBlocks by remember(startMonth, settings, locale) { mutableStateOf<List<MonthScheduleBlock>?>(null) }
+    LaunchedEffect(startMonth, settings, locale) {
         monthBlocks = withContext(Dispatchers.Default) {
-            val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())
+            val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
             (0L until 13L).map { mOffset ->
                 val ym = startMonth.plusMonths(mOffset)
                 val rows = (1..ym.lengthOfMonth()).map { day ->
@@ -141,7 +143,7 @@ fun CalendarScreen(
                 MonthScheduleBlock(
                     ym = ym,
                     title = ym.atDay(1).format(monthFmt),
-                    hijriTitle = HijriCalendarEngine.formatHijriMonthHeader(ym.atDay(15), settings.hijri),
+                    hijriTitle = HijriCalendarEngine.formatHijriMonthHeader(ym.atDay(15), settings.hijri, locale),
                     hasRamadan = rows.any { it.third },
                     rows = rows,
                 )
@@ -158,7 +160,7 @@ fun CalendarScreen(
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Share Prayer Timetable"))
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_times)))
     }
 
     LazyColumn(
@@ -175,7 +177,7 @@ fun CalendarScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ChampagneGold)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = ChampagneGold)
                 }
                 Text(stringResource(R.string.timetable_title), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
             }
@@ -183,7 +185,7 @@ fun CalendarScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "13-month schedule for ${settings.location.name}",
+                    text = stringResource(R.string.months_13) + " · ${LocalContext.current.locationLabel(settings.location)}",
                     style = MeeqatTypography.labelSmall,
                     color = ChampagneGold,
                 )
@@ -219,7 +221,7 @@ fun CalendarScreen(
                     ) {
                         Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Sync", style = MeeqatTypography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.sync), style = MeeqatTypography.labelSmall, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -261,7 +263,7 @@ fun CalendarScreen(
                                     .background(ChampagneGold.copy(alpha = 0.16f))
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             ) {
-                                Text("Ramadan", style = MeeqatTypography.labelSmall, color = ChampagneGold)
+                                Text(stringResource(R.string.ramadan), style = MeeqatTypography.labelSmall, color = ChampagneGold)
                             }
                         }
                     }
@@ -279,7 +281,7 @@ fun CalendarScreen(
                                     .background(ObsidianElevated)
                                     .padding(vertical = 6.dp, horizontal = 4.dp),
                             ) {
-                                Text("Day", style = MeeqatTypography.labelSmall, color = ChampagneGold, modifier = Modifier.width(28.dp * scale), textAlign = TextAlign.Center)
+                                Text(stringResource(R.string.day), style = MeeqatTypography.labelSmall, color = ChampagneGold, modifier = Modifier.width(28.dp * scale), textAlign = TextAlign.Center)
                                 PrayerType.dailyPrayers.forEach { p ->
                                     Text(
                                         text = prayerNameResolver(p).take(4),
@@ -384,9 +386,9 @@ private fun CalendarSyncSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Sync to Device Calendar", style = MeeqatTypography.headlineSerif, color = IvoryText)
+            Text(stringResource(R.string.calendar_sync), style = MeeqatTypography.headlineSerif, color = IvoryText)
             Text(
-                text = "Events are written into a dedicated local \"Meeqat — Prayer Times\" calendar so they can be updated or removed in one tap.",
+                text = stringResource(R.string.calendar_info),
                 style = MeeqatTypography.labelSmall,
                 color = MutedIvory,
             )
@@ -414,19 +416,19 @@ private fun CalendarSyncSheet(
             }
 
             HorizontalDivider(color = SubtleBorder)
-            Text("Duration", style = MeeqatTypography.labelMedium, color = IvoryText)
+            Text(stringResource(R.string.duration), style = MeeqatTypography.labelMedium, color = IvoryText)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1 to "1 mo", 3 to "3 mo", 6 to "6 mo", 12 to "1 yr").forEach { (m, lbl) ->
+                listOf(1, 3, 6, 12).forEach { m ->
                     FilterChip(
                         selected = monthsAhead == m,
                         onClick = { monthsAhead = m },
-                        label = { Text(lbl) },
+                        label = { Text(stringResource(R.string.months, m)) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
                     )
                 }
             }
 
-            ToggleSetting("Calendar reminder", addAlert, "$alertMin min before") { addAlert = it }
+            ToggleSetting(stringResource(R.string.calendar_reminder), addAlert, stringResource(R.string.reminder_early, alertMin)) { addAlert = it }
 
             Button(
                 onClick = {
@@ -441,7 +443,7 @@ private fun CalendarSyncSheet(
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = ObsidianDeep),
             ) {
-                Text("Add to calendar", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.add_calendar), fontWeight = FontWeight.Bold)
             }
 
             if (hasCalPerms() && CalendarExporter.hasDedicatedCalendar(context)) {
@@ -451,7 +453,7 @@ private fun CalendarSyncSheet(
                     shape = CircleShape,
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE07A5F)),
                 ) {
-                    Text("Remove Meeqat Calendar", color = Color(0xFFE07A5F))
+                    Text(stringResource(R.string.remove_calendar), color = Color(0xFFE07A5F))
                 }
             }
             Spacer(Modifier.height(16.dp))

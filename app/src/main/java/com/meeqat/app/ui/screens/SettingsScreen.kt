@@ -70,13 +70,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.meeqat.app.BuildConfig
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.GitHubReleaseClient
@@ -91,6 +91,7 @@ import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
+import com.meeqat.app.locationLabel
 import com.meeqat.app.ui.ReliabilityStatus
 import com.meeqat.app.ui.UpdaterUiState
 import com.meeqat.app.ui.theme.ChampagneGold
@@ -123,6 +124,7 @@ fun SettingsScreen(
     onRefreshReliability: () -> Unit,
     onOpenLocation: () -> Unit,
     onSelectTheme: (TodayTheme) -> Unit,
+    onSelectLayout: (Boolean) -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onUpdatePrayerNotification: (PrayerType, (PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit,
     onToggleSilentMode: (Boolean) -> Unit,
@@ -152,7 +154,7 @@ fun SettingsScreen(
     }
 
     var patDraft by remember { mutableStateOf("") }
-    val lang = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore(',').substringBefore('-')
+    val lang = AppCompatDelegate.getApplicationLocales()[0]?.toLanguageTag()?.substringBefore('-')
     val selectedPrayer = prayer
     val title = when {
         selectedPrayer != null -> settings.customNameOrNull(selectedPrayer) ?: stringResource(selectedPrayer.labelRes)
@@ -165,7 +167,7 @@ fun SettingsScreen(
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (section != null) {
                 IconButton(onClick = back) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ChampagneGold)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = ChampagneGold)
                 }
             }
             Text(
@@ -181,63 +183,63 @@ fun SettingsScreen(
             ) {
                 when (section) {
                     null -> {
-                        SettingLink(stringResource(R.string.location), settings.location.name, Icons.Rounded.MyLocation, onOpenLocation)
+                        SettingLink(stringResource(R.string.location), LocalContext.current.locationLabel(settings.location), Icons.Rounded.MyLocation, onOpenLocation)
                         Section.entries.forEach { page ->
                             val summary = when (page) {
                                 Section.CALCULATION -> stringResource(settings.calculationMethod.labelRes)
-                                Section.ALERTS -> if (settings.isSilentMode) "Silent · Reminders and offsets" else "Athan, reminders and time offsets"
+                                Section.ALERTS -> if (settings.isSilentMode) stringResource(R.string.summary_silent) else stringResource(R.string.summary_alerts)
                                 Section.PERMISSIONS -> {
                                     val count = listOf(reliability.notificationsGranted, reliability.exactAlarmsGranted,
                                         reliability.fullScreenIntentGranted, reliability.ignoringBatteryOptimizations).count { !it }
                                     when (count) {
-                                        0 -> "Ready · Test alarm and Athan"
-                                        1 -> "1 permission to review"
-                                        else -> "$count permissions to review"
+                                        0 -> stringResource(R.string.summary_ready)
+                                        else -> stringResource(R.string.permissions_count, count)
                                     }
                                 }
-                                Section.THEMES -> stringResource(settings.todayTheme.labelRes)
-                                Section.APPEARANCE -> "Language and prayer names"
-                                Section.UPDATES -> settings.availableUpdateTag?.let { "Update available · $it" } ?: "Meeqat ${BuildConfig.VERSION_NAME}"
-                                Section.ABOUT -> "Data use and credits"
+                                Section.THEMES -> stringResource(settings.todayTheme.labelRes) + " · " +
+                                    stringResource(if (settings.showSevenTimes) R.string.seven_times else R.string.swipe_up)
+                                Section.APPEARANCE -> stringResource(R.string.language_names)
+                                Section.UPDATES -> settings.availableUpdateTag?.let { stringResource(R.string.available) + " · $it" } ?: "Meeqat ${BuildConfig.VERSION_NAME}"
+                                Section.ABOUT -> stringResource(R.string.credits)
                             }
                             SettingLink(stringResource(page.title), summary, page.icon) { section = page }
                         }
                     }
                     Section.CALCULATION -> {
-                        ChoiceSetting("Calculation method", settings.calculationMethod, CalculationMethodOption.entries,
+                        ChoiceSetting(stringResource(R.string.calculation_method), settings.calculationMethod, CalculationMethodOption.entries,
                             { stringResource(it.labelRes) }) { method -> onUpdateSettings { it.copy(calculationMethod = method) } }
-                        ChoiceSetting("Asr method", settings.madhab, MadhabOption.entries,
+                        ChoiceSetting(stringResource(R.string.asr_method), settings.madhab, MadhabOption.entries,
                             { stringResource(it.labelRes) }) { method -> onUpdateSettings { it.copy(madhab = method) } }
-                        ChoiceSetting("High latitude rule", settings.highLatitudeRule, HighLatitudeOption.entries,
+                        ChoiceSetting(stringResource(R.string.high_lat_rule), settings.highLatitudeRule, HighLatitudeOption.entries,
                             { stringResource(it.labelRes) }) { rule -> onUpdateSettings { it.copy(highLatitudeRule = rule) } }
                         val recommended = HighLatitudeOption.recommendedFor(settings.location.latitude)
-                        Text("Recommended for ${settings.location.name} · ${stringResource(recommended.labelRes)}",
+                        Text(stringResource(R.string.recommended_for, LocalContext.current.locationLabel(settings.location)) + " · " + stringResource(recommended.labelRes),
                             style = MeeqatTypography.bodyMedium, color = MutedIvory)
                     }
                     Section.ALERTS -> if (selectedPrayer != null) {
                         val cfg = settings.prayerNotifications[selectedPrayer] ?: PerPrayerNotificationConfig.defaultFor(selectedPrayer)
                         PrayerControls(settings, cfg, onPreviewSound) { change -> onUpdatePrayerNotification(selectedPrayer, change) }
                     } else {
-                        Text("Default sounds", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                        Text(stringResource(R.string.default_sounds), style = MeeqatTypography.titleMedium, color = ChampagneGold)
                         DefaultSounds(settings, onUpdateSettings, onPreviewSound)
                         SettingsPanel {
-                            ToggleSetting("Mute notification audio", settings.isSilentMode, "Alarm sounds stay on", onToggleSilentMode)
-                            ToggleSetting("Use exact alarm timing", settings.highReliabilityAthan, "For late notifications. This does not play an alarm.") { enabled ->
+                            ToggleSetting(stringResource(R.string.mute_notifications), settings.isSilentMode, stringResource(R.string.alarms_stay_on), onToggleSilentMode)
+                            ToggleSetting(stringResource(R.string.exact_timing), settings.highReliabilityAthan, stringResource(R.string.late_hint)) { enabled ->
                                 onUpdateSettings { it.copy(highReliabilityAthan = enabled) }
                             }
                         }
-                        ChoiceSetting("Playback duration", settings.playbackDuration, AudioPlaybackDuration.entries,
+                        ChoiceSetting(stringResource(R.string.playback_duration), settings.playbackDuration, AudioPlaybackDuration.entries,
                             { stringResource(it.labelRes) }) { duration -> onUpdateSettings { it.copy(playbackDuration = duration) } }
                         OutlinedButton(onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Rounded.AudioFile, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Import audio")
+                            Text(stringResource(R.string.import_audio))
                         }
-                        Text("Prayer notifications", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                        Text(stringResource(R.string.prayer_notifications), style = MeeqatTypography.titleMedium, color = ChampagneGold)
                         PrayerType.dailyPrayers.forEach { p ->
                             val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
                             val alert = cfg.notificationSummary(settings)
-                            val reminder = if (cfg.reminderEnabled) "Reminder ${cfg.reminderMinutesBefore} min early" else "No reminder"
+                            val reminder = if (cfg.reminderEnabled) stringResource(R.string.reminder_early, cfg.reminderMinutesBefore) else stringResource(R.string.no_reminder)
                             val offset = if (cfg.timeAdjustmentMinutes != 0) " · ${offsetText(cfg)}" else ""
                             SettingLink(settings.customNameOrNull(p) ?: stringResource(p.labelRes), "$alert · $reminder$offset") { prayer = p }
                         }
@@ -245,7 +247,7 @@ fun SettingsScreen(
                     Section.PERMISSIONS -> AlarmPermissions(reliability, { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onTestAlarm5s, onTestAthan5s)
                     Section.THEMES -> {
-                        ThemePicker(settings.todayTheme, onSelectTheme)
+                        ThemePicker(settings, onSelectTheme, onSelectLayout)
                         SettingsPanel {
                             ToggleSetting(stringResource(R.string.living_sky), settings.dynamicSkyTheme,
                                 stringResource(R.string.living_sky_description)) { enabled ->
@@ -259,21 +261,21 @@ fun SettingsScreen(
                             "en" to "English",
                             "ar" to "العربية",
                             "tr" to "Türkçe",
-                            "id" to "Indonesia",
-                            "ms" to "Melayu",
+                            "id" to "Bahasa Indonesia",
+                            "ms" to "Bahasa Melayu",
                             "ur" to "اردو",
                             "fr" to "Français",
                             "de" to "Deutsch",
                             "es" to "Español",
                         )
                         val selected = langs.firstOrNull { it.first == lang } ?: langs.first()
-                        ChoiceSetting("App language", selected, langs, { it.second }) { onSetLanguage(it.first) }
-                        Text("Prayer names", style = MeeqatTypography.titleMedium, color = ChampagneGold)
-                        Text("Leave a name blank to use the default.", style = MeeqatTypography.bodyMedium, color = MutedIvory)
+                        ChoiceSetting(stringResource(R.string.app_language), selected, langs, { it.second }) { onSetLanguage(it.first) }
+                        Text(stringResource(R.string.prayer_names), style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                        Text(stringResource(R.string.blank_default), style = MeeqatTypography.bodyMedium, color = MutedIvory)
                         PrayerType.dailyPrayers.forEach { p ->
                             val default = stringResource(p.labelRes)
                             var editing by rememberSaveable { mutableStateOf(false) }
-                            SettingLink(default, settings.customNameOrNull(p) ?: "Default") { editing = true }
+                            SettingLink(default, settings.customNameOrNull(p) ?: stringResource(R.string.default_label)) { editing = true }
                             if (editing) {
                                 var name by rememberSaveable { mutableStateOf(settings.customNames[p].orEmpty()) }
                                 AlertDialog(
@@ -312,24 +314,24 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Check for updates")
+                            Text(stringResource(R.string.check_updates))
                         }
                         UpdateStatus(updaterState, reliability, onDownloadUpdate)
-                        ChoiceSetting("Automatic checks", settings.updateCheckInterval, UpdateCheckInterval.entries, { it.label }) { interval ->
+                        ChoiceSetting(stringResource(R.string.automatic_checks), settings.updateCheckInterval, UpdateCheckInterval.entries, { stringResource(it.labelRes) }) { interval ->
                             onUpdateSettings { it.copy(updateCheckInterval = interval) }
                         }
                         if (settings.updateCheckInterval != UpdateCheckInterval.OFF) {
-                            ToggleSetting("Unmetered networks only", settings.updateWifiOnly) { enabled ->
+                            ToggleSetting(stringResource(R.string.unmetered), settings.updateWifiOnly) { enabled ->
                                 onUpdateSettings { it.copy(updateWifiOnly = enabled) }
                             }
                         }
                         var advanced by rememberSaveable { mutableStateOf(false) }
-                        TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide advanced settings" else "Advanced settings") }
+                        TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) stringResource(R.string.hide_advanced) else stringResource(R.string.advanced)) }
                         if (advanced) {
                             OutlinedTextField(
                                 value = patDraft,
                                 onValueChange = { patDraft = it },
-                                label = { Text("Optional GitHub token") },
+                                label = { Text(stringResource(R.string.github_token)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = ChampagneGold) },
                                 singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -338,18 +340,18 @@ fun SettingsScreen(
                                 TextButton(enabled = patDraft.isNotBlank(), onClick = {
                                     onSaveGithubToken(patDraft)
                                     patDraft = ""
-                                }) { Text("Save token") }
+                                }) { Text(stringResource(R.string.save_token)) }
                                 if (hasSavedToken) {
-                                    TextButton(onClick = { onSaveGithubToken("") }) { Text("Clear token") }
+                                    TextButton(onClick = { onSaveGithubToken("") }) { Text(stringResource(R.string.clear_token)) }
                                 }
                             }
                         }
                     }
                     Section.ABOUT -> SettingsPanel {
-                        Text("Meeqat calculates prayer times, finds cities and runs alarms on this device. It uses GitHub to check for and download updates. It does not collect analytics.",
+                        Text(stringResource(R.string.privacy_text),
                             style = MeeqatTypography.bodyMedium, color = IvoryText)
                         HorizontalDivider(color = SubtleBorder)
-                        Text("Meeqat and Adhan Kotlin (MIT) · GeoNames (CC BY 4.0) · Athan by Aaqib Azeez and Adam-synagda (CC0) · Cormorant Garamond, Amiri and Plus Jakarta Sans (SIL OFL 1.1).",
+                        Text("Meeqat, Adhan Kotlin (MIT) · GeoNames (CC BY 4.0) · Aaqib Azeez, Adam-synagda (CC0) · Cormorant Garamond, Amiri, Plus Jakarta Sans (SIL OFL 1.1)",
                             style = MeeqatTypography.bodyMedium, color = MutedIvory)
                     }
                 }
@@ -366,8 +368,9 @@ private fun SettingsPanel(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+@Composable
 private fun offsetText(cfg: PerPrayerNotificationConfig): String =
-    (if (cfg.timeAdjustmentMinutes > 0) "+" else "") + "${cfg.timeAdjustmentMinutes} min"
+    (if (cfg.timeAdjustmentMinutes > 0) "+" else "") + stringResource(R.string.minute_count, cfg.timeAdjustmentMinutes)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -378,7 +381,7 @@ internal fun PrayerNotificationControls(
     change: ((PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit,
 ) {
     SettingsPanel {
-        ToggleSetting("Prayer notification", cfg.athanAlertEnabled, "Independent of your alarms") { on ->
+        ToggleSetting(stringResource(R.string.prayer_notification), cfg.athanAlertEnabled, stringResource(R.string.independent_alarm)) { on ->
             change { it.copy(athanAlertEnabled = on) }
         }
         if (cfg.athanAlertEnabled) {
@@ -388,19 +391,19 @@ internal fun PrayerNotificationControls(
             ) { sound, muted ->
                 change { it.copy(athanSoundEnabled = !muted, soundOverride = if (muted) it.soundOverride else sound) }
             }
-            RepeatControls("Repeat notification", cfg.repeatMinutes) { minutes ->
+            RepeatControls(stringResource(R.string.repeat_notification), cfg.repeatMinutes) { minutes ->
                 change { it.copy(repeatMinutes = minutes) }
             }
         }
         HorizontalDivider(color = SubtleBorder)
-        ToggleSetting("Early reminder", cfg.reminderEnabled, "One notification before prayer") { on -> change { it.copy(reminderEnabled = on) } }
+        ToggleSetting(stringResource(R.string.early_reminder), cfg.reminderEnabled, stringResource(R.string.one_before)) { on -> change { it.copy(reminderEnabled = on) } }
         if (cfg.reminderEnabled) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 10, 15, 30).forEach { minutes ->
                     FilterChip(
                         selected = minutes == cfg.reminderMinutesBefore,
                         onClick = { change { it.copy(reminderMinutesBefore = minutes) } },
-                        label = { Text("$minutes min", style = MeeqatTypography.labelMedium, maxLines = 1) },
+                        label = { Text(stringResource(R.string.minute_count, minutes), style = MeeqatTypography.labelMedium, maxLines = 1) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep),
                     )
                 }
@@ -418,13 +421,13 @@ private fun PrayerControls(
 ) {
     PrayerNotificationControls(settings, cfg, preview, change)
     SettingsPanel {
-        Text("Time offset", style = MeeqatTypography.titleMedium, color = IvoryText)
-        Text("Each tap changes the time by 1 minute.", style = MeeqatTypography.bodyMedium, color = MutedIvory)
+        Text(stringResource(R.string.time_offset), style = MeeqatTypography.titleMedium, color = IvoryText)
+        Text(stringResource(R.string.one_tap), style = MeeqatTypography.bodyMedium, color = MutedIvory)
         NumberStepper(offsetText(cfg), cfg.timeAdjustmentMinutes, -190..190) { step ->
             change { it.copy(timeAdjustmentMinutes = (it.timeAdjustmentMinutes + step).coerceIn(-190, 190)) }
         }
         TextButton(onClick = { change { it.copy(timeAdjustmentMinutes = 0) } }, enabled = cfg.timeAdjustmentMinutes != 0) {
-            Text("Reset offset")
+            Text(stringResource(R.string.reset_offset))
         }
     }
 }
@@ -436,15 +439,15 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
         UpdaterUiState.Idle -> Unit
         UpdaterUiState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = ChampagneGold, strokeWidth = 2.dp)
-            Text("Checking GitHub Releases…", style = MeeqatTypography.bodyMedium, color = MutedIvory)
+            Text(stringResource(R.string.checking), style = MeeqatTypography.bodyMedium, color = MutedIvory)
         }
         is UpdaterUiState.UpToDate -> Text(
-            text = "Up to date (latest release: ${updaterState.latestTag})",
+            text = stringResource(R.string.up_to_date) + " · ${updaterState.latestTag}",
             style = MeeqatTypography.bodyMedium,
             color = Color(0xFF7FD1AE),
         )
         is UpdaterUiState.Error -> Text(
-            text = updaterState.message,
+            text = stringResource(updaterState.message),
             style = MeeqatTypography.labelSmall,
             color = Color(0xFFE07A5F),
         )
@@ -458,7 +461,7 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Update Available: ${rel.tagName}", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                Text(stringResource(R.string.available) + " · ${rel.tagName}", style = MeeqatTypography.titleMedium, color = ChampagneGold)
                 if (rel.body.isNotBlank()) {
                     Text(rel.body.take(360), style = MeeqatTypography.labelSmall, color = MutedIvory)
                 }
@@ -470,7 +473,7 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
                 ) {
                     Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Download update", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.download_update), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -481,7 +484,7 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
                 0f
             }
             Text(
-                text = "Downloading ${updaterState.release.tagName}… ${(pct * 100).toInt()}%",
+                text = stringResource(R.string.downloading) + " ${updaterState.release.tagName}… ${(pct * 100).toInt()}%",
                 style = MeeqatTypography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 color = ChampagneGold,
             )
@@ -495,9 +498,9 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
             val canInstall = reliability.canInstallUnknownApps
             Text(
                 text = if (updaterState.sha256Verified) {
-                    "SHA-256 checksum & APK package verified."
+                    stringResource(R.string.checksum_ok)
                 } else {
-                    "APK package verified (no .sha256 asset was attached to this release)."
+                    stringResource(R.string.checksum_missing)
                 },
                 style = MeeqatTypography.labelSmall,
                 color = if (updaterState.sha256Verified) Color(0xFF7FD1AE) else Color(0xFFF0B45B),
@@ -524,7 +527,7 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
                 Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (canInstall) "Install ${updaterState.release.tagName}" else "Allow installation",
+                    text = if (canInstall) stringResource(R.string.install) + " ${updaterState.release.tagName}" else stringResource(R.string.allow_install),
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -536,7 +539,7 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
 private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotifications: () -> Unit, onTestAlarm5s: () -> Unit, onTestAthan5s: () -> Unit) {
     val context = LocalContext.current
     val oemManufacturer = remember { Build.MANUFACTURER.orEmpty() }
-    val oemHint = remember(oemManufacturer) {
+    val oemHint = if (LocalConfiguration.current.locales[0].language != "en") stringResource(R.string.battery_hint) else remember(oemManufacturer) {
         when {
             oemManufacturer.contains("samsung", true) ->
                 "Samsung: Settings → Battery → Background usage limits → Never sleeping apps → add Meeqat."
@@ -549,14 +552,14 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             oemManufacturer.contains("vivo", true) ->
                 "Vivo: Battery → High background power consumption → enable Meeqat."
             else ->
-                "If alarms run late, check that Android allows Meeqat to run in the background."
+                context.getString(R.string.battery_hint)
         }
     }
     SettingsPanel {
         HealthRow(
-            label = "Notifications",
+            label = stringResource(R.string.notifications),
             ok = reliability.notificationsGranted,
-            actionLabel = "Grant",
+            actionLabel = stringResource(R.string.grant),
             onFix = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     requestNotifications()
@@ -564,9 +567,9 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             },
         )
         HealthRow(
-            label = "Exact alarms",
+            label = stringResource(R.string.exact_alarms),
             ok = reliability.exactAlarmsGranted,
-            actionLabel = "Enable",
+            actionLabel = stringResource(R.string.enable),
             onFix = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     runCatching {
@@ -580,9 +583,9 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             },
         )
         HealthRow(
-            label = "Lock screen alarms",
+            label = stringResource(R.string.lock_alarms),
             ok = reliability.fullScreenIntentGranted,
-            actionLabel = "Allow",
+            actionLabel = stringResource(R.string.allow),
             onFix = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     runCatching {
@@ -596,9 +599,9 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             },
         )
         HealthRow(
-            label = "Battery use",
+            label = stringResource(R.string.battery),
             ok = reliability.ignoringBatteryOptimizations,
-            actionLabel = "Allow",
+            actionLabel = stringResource(R.string.allow),
             onFix = {
                 runCatching {
                     context.startActivity(
@@ -610,9 +613,9 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             },
         )
         Text(oemHint, style = MeeqatTypography.bodyMedium, color = MutedIvory)
-        Text("Tests start after 5 seconds.", style = MeeqatTypography.bodyMedium, color = IvoryText)
-        OutlinedButton(onClick = onTestAlarm5s, modifier = Modifier.fillMaxWidth()) { Text("Test alarm") }
-        OutlinedButton(onClick = onTestAthan5s, modifier = Modifier.fillMaxWidth()) { Text("Test Athan") }
+        Text(stringResource(R.string.test_delay), style = MeeqatTypography.bodyMedium, color = IvoryText)
+        OutlinedButton(onClick = onTestAlarm5s, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.test_alarm)) }
+        OutlinedButton(onClick = onTestAthan5s, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.test_athan)) }
     }
 }
 
@@ -646,7 +649,7 @@ private fun HealthRow(
                 Text(actionLabel, color = ChampagneGold, fontWeight = FontWeight.Bold)
             }
         } else {
-            Text("Ready", style = MeeqatTypography.labelSmall, color = Color(0xFF7FD1AE))
+            Text(stringResource(R.string.ready), style = MeeqatTypography.labelSmall, color = Color(0xFF7FD1AE))
         }
     }
 }

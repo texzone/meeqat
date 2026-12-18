@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.UserManager
+import android.text.format.DateFormat
 import com.meeqat.app.MainActivity
 import com.meeqat.app.R
+import com.meeqat.app.clockFormat
 import com.meeqat.app.data.db.AlarmRepository
 import com.meeqat.app.data.db.MeeqatDatabase
 import com.meeqat.app.data.prefs.DirectBootSnapshotStore
@@ -21,17 +23,17 @@ import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.ResolvedAlarmOccurrence
 import com.meeqat.app.domain.model.WeekdayMask
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.localized
+import com.meeqat.app.locationLabel
 import com.meeqat.app.platform.notification.AthanTriggerReceiver
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
 import com.meeqat.app.widget.PrayerWidgets
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 /**
  * Mutex-serialized, idempotent coordinator for all native Android Alarm Clock alarms,
@@ -67,7 +69,8 @@ object ScheduleCoordinator {
     ): ScheduleSummary = withContext(Dispatchers.IO) {
         rescheduleMutex.withLock {
             val appCtx = context.applicationContext
-            NotificationChannelRegistry.ensureAll(appCtx)
+            val localized = appCtx.localized()
+            NotificationChannelRegistry.ensureAll(localized)
 
             val um = appCtx.getSystemService(Context.USER_SERVICE) as? UserManager
             val isUnlocked = um?.isUserUnlocked ?: true
@@ -85,11 +88,11 @@ object ScheduleCoordinator {
                 snap.settings to snap.alarmRules
             }
 
-            val summary = rescheduleWithState(appCtx, settings, rules, now)
+            val summary = rescheduleWithState(localized, settings, rules, now)
 
             if (isUnlocked) {
                 runCatching { RescheduleWorker.ensureScheduled(appCtx) }
-                PrayerWidgets.refresh(appCtx)
+                PrayerWidgets.refresh(localized)
             }
             summary
         }
@@ -178,9 +181,7 @@ object ScheduleCoordinator {
 
         val occurrences = PrayerAlarmCalculator.findNextOccurrences(rules, settings, now)
         val newCodes = mutableSetOf<String>()
-        val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-            .withLocale(Locale.getDefault())
-            .withZone(settings.location.zoneId)
+        val timeFmt = clockFormat(settings.location.zoneId, context.resources.configuration.locales[0], DateFormat.is24HourFormat(context))
         val canExact = canScheduleExactAlarms(context)
 
         for (occ in occurrences) {
@@ -218,7 +219,7 @@ object ScheduleCoordinator {
     ): Intent {
         val prayerLabel = settings.customNameOrNull(occ.rule.prayer)
             ?: context.getString(occ.rule.prayer.labelRes)
-        val ruleDesc = occ.rule.label.ifBlank { PrayerAlarmCalculator.describeRuleShort(occ.rule) }
+        val ruleDesc = occ.rule.label.ifBlank { context.ruleDescription(occ.rule) }
         val windowEndText = timeFmt.format(occ.windowEnd)
 
         return Intent(context, AlarmTriggerReceiver::class.java).apply {
@@ -253,9 +254,7 @@ object ScheduleCoordinator {
 
         val zone = settings.location.zoneId
         val today = now.atZone(zone).toLocalDate()
-        val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-            .withLocale(Locale.getDefault())
-            .withZone(zone)
+        val timeFmt = clockFormat(zone, context.resources.configuration.locales[0], DateFormat.is24HourFormat(context))
         val newCodes = mutableSetOf<String>()
         val canExact = canScheduleExactAlarms(context)
 
@@ -289,7 +288,7 @@ object ScheduleCoordinator {
                         putExtra(AthanTriggerReceiver.EXTRA_TITLE, context.getString(R.string.notif_athan_title, prayerLabel))
                         putExtra(
                             AthanTriggerReceiver.EXTRA_BODY,
-                            context.getString(R.string.notif_athan_body, prayerLabel, settings.location.name, timeStr),
+                            context.getString(R.string.notif_athan_body, prayerLabel, context.locationLabel(settings.location), timeStr),
                         )
                         putExtra(AthanTriggerReceiver.EXTRA_NOTIF_ID, reqCode)
                         putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, sound.storageKey)
@@ -333,7 +332,7 @@ object ScheduleCoordinator {
                                     R.string.notif_reminder_body,
                                     offsetMin,
                                     prayerLabel,
-                                    settings.location.name,
+                                    context.locationLabel(settings.location),
                                     timeStr,
                                 ),
                             )
@@ -443,7 +442,8 @@ object ScheduleCoordinator {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
         val triggerMs = System.currentTimeMillis() + snoozeMinutes.coerceIn(1, 30) * 60_000L
         val reqCode = REQ_SNOOZE_BASE + ((ruleId.coerceAtLeast(0L) % 3_999L).toInt())
-        val dedupedDesc = if (ruleDesc.endsWith("· Snoozed")) ruleDesc else "$ruleDesc · Snoozed"
+        val suffix = "· " + context.getString(R.string.snoozed)
+        val dedupedDesc = if (ruleDesc.endsWith(suffix)) ruleDesc else "$ruleDesc $suffix"
 
         val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
             putExtra(AlarmRingingService.EXTRA_RULE_ID, ruleId)
@@ -491,9 +491,9 @@ object ScheduleCoordinator {
         val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
             putExtra(AlarmRingingService.EXTRA_RULE_ID, -1L)
             putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, PrayerType.FAJR.storageKey)
-            putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, "Fajr (Test Alarm)")
-            putExtra(AlarmRingingService.EXTRA_RULE_DESC, "70% Elapsed · Native Alarm Test")
-            putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, "End-to-end verified")
+            putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, context.getString(R.string.test_alarm))
+            putExtra(AlarmRingingService.EXTRA_RULE_DESC, context.getString(R.string.alarm_title))
+            putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, "")
             putExtra(AlarmRingingService.EXTRA_SOUND_KEY, settings.alarmSound.storageKey)
             putExtra(AlarmRingingService.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
             putExtra(AlarmRingingService.EXTRA_VIBRATE, true)
@@ -524,8 +524,8 @@ object ScheduleCoordinator {
             putExtra(AthanTriggerReceiver.EXTRA_IS_REMINDER, false)
             putExtra(AthanTriggerReceiver.EXTRA_PLAY_AUDIO, settings.notificationSound != MeeqatSound.SYSTEM_DEFAULT)
             putExtra(AthanTriggerReceiver.EXTRA_SYSTEM_SOUND, settings.notificationSound == MeeqatSound.SYSTEM_DEFAULT)
-            putExtra(AthanTriggerReceiver.EXTRA_TITLE, "Meeqat Test Athan")
-            putExtra(AthanTriggerReceiver.EXTRA_BODY, "Testing background notification & audio delivery.")
+            putExtra(AthanTriggerReceiver.EXTRA_TITLE, context.getString(R.string.test_athan))
+            putExtra(AthanTriggerReceiver.EXTRA_BODY, context.getString(R.string.prayer_notification))
             putExtra(AthanTriggerReceiver.EXTRA_NOTIF_ID, REQ_TEST_ATHAN)
             putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, settings.notificationSound.storageKey)
             putExtra(AthanTriggerReceiver.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)

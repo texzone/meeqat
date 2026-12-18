@@ -1,34 +1,52 @@
 package com.meeqat.app.ui.screens
 
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,19 +54,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.meeqat.app.R
+import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
+import com.meeqat.app.domain.prayer.HijriCalendarEngine
+import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.rememberClockFormat
+import com.meeqat.app.shortDateFormat
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.IvoryText
 import com.meeqat.app.ui.theme.MeeqatTypography
 import com.meeqat.app.ui.theme.MutedIvory
 import com.meeqat.app.ui.theme.ObsidianDeep
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal val todayOrder = PrayerType.dailyPrayers + PrayerType.QIYAM
 
@@ -76,8 +112,40 @@ internal data class TodayScene(val theme: TodayTheme, val prayer: PrayerType) {
     }
 }
 
+// Only the Themes page supplies these images. Its swatches and miniature screens
+// share each decode and release the preview cache when the page leaves composition.
+private val LocalPreviewArt = compositionLocalOf<Map<TodayTheme, ImageBitmap>?> { null }
+
+@Composable
+private fun rememberPreviewArt(period: PrayerType): Map<TodayTheme, ImageBitmap> {
+    val resources = LocalContext.current.resources
+    val cache = remember(resources) { LruCache<Int, ImageBitmap>(6) }
+    var images by remember(resources) { mutableStateOf(emptyMap<TodayTheme, ImageBitmap>()) }
+    LaunchedEffect(period, resources) {
+        images = withContext(Dispatchers.Default) {
+            TodayTheme.entries.associateWith { theme ->
+                val key = TodayScene(theme, period).artwork
+                cache.get(key) ?: BitmapFactory.decodeResource(resources, key).asImageBitmap().also {
+                    it.prepareToDraw()
+                    cache.put(key, it)
+                }
+            }
+        }
+    }
+    return images
+}
+
 @Composable
 internal fun SceneBackground(scene: TodayScene, modifier: Modifier = Modifier) {
+    val previews = LocalPreviewArt.current
+    if (previews != null) {
+        Crossfade(previews[scene.theme], modifier, tween(250), label = "Preview scene") { bitmap ->
+            if (bitmap != null) {
+                Image(bitmap, null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        return
+    }
     Crossfade(targetState = scene, modifier = modifier, animationSpec = tween(650), label = "Prayer scene") { target ->
         Image(
             painter = painterResource(target.artwork),
@@ -89,58 +157,135 @@ internal fun SceneBackground(scene: TodayScene, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ThemePicker(selected: TodayTheme, onSelect: (TodayTheme) -> Unit) {
+internal fun ThemePicker(
+    settings: AppSettings,
+    onTheme: (TodayTheme) -> Unit,
+    onLayout: (Boolean) -> Unit,
+) {
     var preview by rememberSaveable { mutableStateOf(PrayerType.MAGHRIB) }
     fun move(delta: Int) {
         preview = todayOrder[(todayOrder.indexOf(preview) + delta + todayOrder.size) % todayOrder.size]
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.preview_scene), Modifier.weight(1f), style = MeeqatTypography.labelLarge, color = MutedIvory)
-        IconButton(onClick = { move(-1) }) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous_scene), tint = ChampagneGold)
-        }
-        Text(stringResource(preview.labelRes), style = MeeqatTypography.titleMedium, color = IvoryText)
-        IconButton(onClick = { move(1) }) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_scene), tint = ChampagneGold)
-        }
+    val locale = LocalConfiguration.current.locales[0]
+    val zone = settings.location.zoneId
+    val date = LocalDate.now(zone)
+    val day = remember(date, settings.location, settings.calculationMethod, settings.madhab,
+        settings.highLatitudeRule, settings.prayerNotifications) {
+        PrayerCalculationEngine.calculateDay(date, settings)
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Row(
-            Modifier.widthIn(max = 540.dp).fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+    val timeFormat = rememberClockFormat(zone)
+    val next = preview.next()
+    val nextTime = if (next == PrayerType.FAJR) remember(day, settings) {
+        PrayerCalculationEngine.calculateDay(date.plusDays(1), settings).fajr
+    } else day.timeFor(next)
+    val nextName = settings.customNameOrNull(next) ?: stringResource(next.labelRes)
+    val caption = "$nextName  ·  ${timeFormat.format(nextTime)}"
+
+    CompositionLocalProvider(LocalPreviewArt provides rememberPreviewArt(preview)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TodayTheme.entries.forEach { theme ->
-                val active = theme == selected
-                val shape = RoundedCornerShape(18.dp)
-                Column(
-                    Modifier.weight(1f).clip(shape)
-                        .selectable(active, role = Role.RadioButton) { if (!active) onSelect(theme) }
-                        .padding(bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth().aspectRatio(0.57f).clip(shape)
-                            .then(if (active) Modifier.border(2.dp, ChampagneGold, shape) else Modifier),
-                    ) {
-                        SceneBackground(TodayScene(theme, preview), Modifier.matchParentSize())
-                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                            0.65f to Color.Transparent, 1f to ObsidianDeep.copy(alpha = 0.4f),
-                        )))
+                val active = theme == settings.todayTheme
+                val shape = RoundedCornerShape(16.dp)
+                Box(Modifier.weight(1f).height(88.dp).clip(shape)
+                    .selectable(active, role = Role.RadioButton) { if (!active) onTheme(theme) }
+                    .then(if (active) Modifier.border(2.dp, ChampagneGold, shape) else Modifier)) {
+                    SceneBackground(TodayScene(theme, preview), Modifier.matchParentSize())
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                        0f to Color.Transparent, 1f to ObsidianDeep.copy(alpha = 0.94f),
+                    )))
+                    Text(stringResource(theme.labelRes), Modifier.align(Alignment.BottomStart).padding(12.dp),
+                        style = MeeqatTypography.titleMedium, color = IvoryText)
+                    if (active) Icon(Icons.Rounded.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(7.dp)
+                        .size(20.dp).background(ObsidianDeep, CircleShape), tint = ChampagneGold)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.preview_scene), Modifier.weight(1f), style = MeeqatTypography.labelLarge, color = MutedIvory)
+            IconButton(onClick = { move(-1) }) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous_scene), tint = ChampagneGold)
+            }
+            Text(stringResource(preview.labelRes), style = MeeqatTypography.titleMedium, color = IvoryText)
+            IconButton(onClick = { move(1) }) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_scene), tint = ChampagneGold)
+            }
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (seven in listOf(true, false)) {
+                    val active = settings.showSevenTimes == seven
+                    val shape = RoundedCornerShape(18.dp)
+                    var expanded by remember(preview, settings.todayTheme) { mutableStateOf(false) }
+                    LaunchedEffect(active) { if (!active) expanded = false }
+                    val previewLabel = stringResource(R.string.preview_schedule)
+                    val select: () -> Unit = {
+                        if (!active) onLayout(seven)
+                        else if (!seven) expanded = !expanded
                     }
-                    Row(
-                        Modifier.padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Column(
+                        Modifier.weight(1f).selectable(active, role = Role.RadioButton, onClick = select)
+                            .semantics { if (expanded) stateDescription = previewLabel },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        RadioButton(selected = active, onClick = null, modifier = Modifier.size(22.dp))
-                        Text(stringResource(theme.labelRes), style = MeeqatTypography.titleMedium, color = if (active) ChampagneGold else IvoryText)
+                        BoxWithConstraints(
+                            Modifier.fillMaxWidth().aspectRatio(0.5f).clip(shape)
+                                .consumeWindowInsets(WindowInsets.statusBars)
+                                .then(if (active) Modifier.border(2.dp, ChampagneGold, shape) else Modifier),
+                        ) {
+                            // Use the actual Today layout and local prayer times. Keep preview taps isolated.
+                            val scale = maxWidth / 390.dp
+                            val density = Density(LocalDensity.current.density * scale, 1f)
+                            CompositionLocalProvider(LocalDensity provides density) {
+                                Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                                    TodayFace(
+                                        settings = settings.copy(showSevenTimes = seven, dynamicSkyTheme = true),
+                                        period = preview, startTime = timeFormat.format(day.timeFor(preview)),
+                                        countdown = caption, day = day, night = day, timeFormat = timeFormat,
+                                        gregorian = date.format(shortDateFormat(locale)),
+                                        hijri = HijriCalendarEngine.formatHijri(date, settings.hijri, locale),
+                                        isAthanPlaying = false, onStopAthan = {}, onOpenLocation = {},
+                                        onOpenTimetable = {}, onOpenHijri = {}, onOpenSchedule = {}, bottomPadding = 24.dp,
+                                    ) {}
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = expanded, modifier = Modifier.align(Alignment.BottomCenter),
+                                        enter = slideInVertically { it }, exit = slideOutVertically { it },
+                                    ) {
+                                        Column(Modifier.background(ObsidianDeep.copy(alpha = 0.99f), RoundedCornerShape(28.dp))
+                                            .padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = ChampagneGold)
+                                            SevenTimes(settings, preview, day, day, timeFormat, 47.dp) {}
+                                        }
+                                    }
+                                }
+                            }
+                            // Handle preview gestures without invoking the underlying Today controls.
+                            Box(Modifier.matchParentSize().pointerInput(active, seven, preview, settings.todayTheme) {
+                                detectTapGestures { select() }
+                            }.then(if (seven) Modifier else Modifier.pointerInput(active, preview, settings.todayTheme) {
+                                var drag = 0f
+                                detectVerticalDragGestures(
+                                    onDragStart = { drag = 0f },
+                                    onVerticalDrag = { _, dy -> drag += dy },
+                                    onDragEnd = {
+                                        if (drag < -24.dp.toPx()) {
+                                            if (!active) onLayout(false)
+                                            expanded = true
+                                        } else if (drag > 24.dp.toPx()) expanded = false
+                                    },
+                                )
+                            }))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            RadioButton(selected = active, onClick = null, modifier = Modifier.size(20.dp))
+                            Text(stringResource(if (seven) R.string.seven_times else R.string.swipe_up),
+                                style = MeeqatTypography.labelLarge, color = if (active) ChampagneGold else IvoryText)
+                        }
                     }
-                    Text(
-                        stringResource(if (theme == TodayTheme.LAKESIDE) R.string.theme_lakeside_summary else R.string.theme_architecture_summary),
-                        style = MeeqatTypography.bodyMedium, color = MutedIvory,
-                    )
                 }
             }
         }
     }
+    Text(stringResource(R.string.try_preview), style = MeeqatTypography.bodyMedium, color = MutedIvory)
 }

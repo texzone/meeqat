@@ -25,14 +25,15 @@ import com.meeqat.app.MainActivity
 import com.meeqat.app.R
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.MeeqatSound
+import com.meeqat.app.localized
 import com.meeqat.app.platform.alarm.AlarmActionReceiver
 import com.meeqat.app.platform.alarm.AlarmRingingService
 import com.meeqat.app.platform.alarm.RepeatScheduler
 import com.meeqat.app.platform.alarm.RepeatSpec
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.File
 
 /**
  * Foreground Service for reliable Athan / chime playback with AudioFocus, bounded WakeLock,
@@ -55,7 +56,7 @@ class AthanPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationChannelRegistry.ensureAll(this)
 
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: getString(R.string.app_name)
+        val title = intent?.getStringExtra(EXTRA_TITLE) ?: localized().getString(R.string.app_name)
         val body = intent?.getStringExtra(EXTRA_BODY).orEmpty()
         repeat = intent?.let(RepeatSpec::from)
         activeRepeatKey = repeat?.key
@@ -127,7 +128,7 @@ class AthanPlaybackService : Service() {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            builder.addAction(0, getString(R.string.stop_audio), stopPi)
+            builder.addAction(0, localized().getString(R.string.stop_audio), stopPi)
         }
         if (!includeStopAction) builder.setSilent(true)
         return builder.build()

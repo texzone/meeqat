@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.meeqat.app.R
 import com.meeqat.app.data.location.OfflineCity
 import com.meeqat.app.domain.model.LocationConfig
+import com.meeqat.app.locationLabel
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.IvoryText
 import com.meeqat.app.ui.theme.MeeqatTypography
@@ -107,20 +109,20 @@ fun LocationScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.location), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
                     Text(
-                        text = if (isSetup) "Close to keep ${currentLocation.name}." else "Current: ${currentLocation.name} (${"%.2f".format(currentLocation.latitude)}, ${"%.2f".format(currentLocation.longitude)})",
+                        text = if (isSetup) stringResource(R.string.location_keep, LocalContext.current.locationLabel(currentLocation)) else "${LocalContext.current.locationLabel(currentLocation)} (${"%.2f".format(currentLocation.latitude)}, ${"%.2f".format(currentLocation.longitude)})",
                         style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = ChampagneGold,
                     )
                 }
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = IvoryText)
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close), tint = IvoryText)
                 }
             }
         }
         item {
             Text(
-                text = if (denied) "Location access is off. Search for a city or enter coordinates." else
-                    "Use your location to calculate prayer times on this device, or choose a city offline.",
+                text = if (denied) stringResource(R.string.location_denied) else
+                    stringResource(R.string.location_help),
                 style = MeeqatTypography.bodyMedium,
                 color = MutedIvory,
             )
@@ -136,11 +138,11 @@ fun LocationScreen(
                 if (isLocating) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ObsidianDeep, strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Finding location…", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.finding), fontWeight = FontWeight.Bold)
                 } else {
                     Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Use current location", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.use_location), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -153,7 +155,7 @@ fun LocationScreen(
                     onSearchQuery(text)
                 },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = ChampagneGold) },
-                placeholder = { Text("City or latitude, longitude") },
+                placeholder = { Text(stringResource(R.string.city_search)) },
                 singleLine = true,
                 isError = coordError,
                 modifier = Modifier.fillMaxWidth(),
@@ -170,7 +172,7 @@ fun LocationScreen(
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = ObsidianElevated, contentColor = ChampagneGold),
                 ) {
-                    Text("Use coordinates")
+                    Text(stringResource(R.string.use_coords))
                 }
             }
         }

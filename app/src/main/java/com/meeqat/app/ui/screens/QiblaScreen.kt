@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
@@ -28,13 +27,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meeqat.app.R
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.locationLabel
 import com.meeqat.app.platform.sensors.CompassReading
 import com.meeqat.app.ui.components.AstrolabeCompassCanvas
 import com.meeqat.app.ui.theme.ChampagneGold
@@ -79,12 +83,12 @@ fun QiblaScreen(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("القبلة", style = MeeqatTypography.arabicCalligraphy, color = ChampagneGold, fontSize = 24.sp)
-            Text("Qibla Astrolabe", style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
+            Text(stringResource(R.string.qibla_astrolabe_title), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = ChampagneGold, modifier = Modifier.size(14.dp))
                 Text(
-                    text = "${settings.location.name}  ·  ${"%,d".format(distanceKm)} km to Makkah",
+                    text = LocalContext.current.locationLabel(settings.location) + "  · " + stringResource(R.string.qibla_distance, distanceKm),
                     style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = MutedIvory,
                 )
@@ -118,10 +122,10 @@ fun QiblaScreen(
                     .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
                 val statusMsg = when {
-                    !compassReading.sensorAvailable -> "Compass sensor unavailable · Bearing ${qiblaBearing.roundToInt()}°"
-                    isAligned -> "Aligned with Qibla (${qiblaBearing.roundToInt()}°)"
-                    signedDelta > 0 -> "Turn right ${abs(signedDelta).roundToInt()}°"
-                    else -> "Turn left ${abs(signedDelta).roundToInt()}°"
+                    !compassReading.sensorAvailable -> stringResource(R.string.no_compass) + " · ${qiblaBearing.roundToInt()}°"
+                    isAligned -> stringResource(R.string.qibla_aligned) + " (${qiblaBearing.roundToInt()}°)"
+                    signedDelta > 0 -> stringResource(R.string.qibla_turn_right) + " ${abs(signedDelta).roundToInt()}°"
+                    else -> stringResource(R.string.qibla_turn_left) + " ${abs(signedDelta).roundToInt()}°"
                 }
                 Text(
                     text = statusMsg,
@@ -141,12 +145,12 @@ fun QiblaScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column {
-                    Text("QIBLA BEARING", style = MeeqatTypography.labelSmall, color = MutedIvory)
+                    Text(stringResource(R.string.bearing), style = MeeqatTypography.labelSmall, color = MutedIvory)
                     Text("${qiblaBearing.roundToInt()}° ${cardinalFor(qiblaBearing)}", style = MeeqatTypography.tabularTime, color = ChampagneGold)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("DEVICE HEADING", style = MeeqatTypography.labelSmall, color = MutedIvory)
-                    Text("${compassReading.trueHeadingDegrees.roundToInt()}° True N", style = MeeqatTypography.tabularTime, color = IvoryText)
+                    Text(stringResource(R.string.heading), style = MeeqatTypography.labelSmall, color = MutedIvory)
+                    Text("${compassReading.trueHeadingDegrees.roundToInt()}°", style = MeeqatTypography.tabularTime, color = IvoryText)
                 }
             }
 
@@ -163,7 +167,7 @@ fun QiblaScreen(
                     Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Color(0xFFF0B45B), modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Move your phone in a figure-8 to calibrate the magnetometer.",
+                        text = stringResource(R.string.calibrate),
                         style = MeeqatTypography.labelSmall,
                         color = IvoryText.copy(alpha = 0.85f),
                         textAlign = TextAlign.Center,
@@ -174,8 +178,9 @@ fun QiblaScreen(
     }
 }
 
+@Composable
 private fun cardinalFor(deg: Float): String {
-    val dirs = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    val dirs = stringArrayResource(R.array.compass_points)
     val idx = (((deg % 360f + 360f) % 360f + 22.5f) / 45f).toInt() % 8
     return dirs[idx]
 }

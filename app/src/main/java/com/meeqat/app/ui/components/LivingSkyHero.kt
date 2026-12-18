@@ -46,16 +46,20 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.meeqat.app.domain.alarm.PrayerAlarmCalculator
+import com.meeqat.app.R
 import com.meeqat.app.domain.model.ActivePrayerSnapshot
 import com.meeqat.app.domain.model.ResolvedAlarmOccurrence
 import com.meeqat.app.domain.prayer.SunCalc
+import com.meeqat.app.platform.alarm.ruleDescription
+import com.meeqat.app.rememberClockFormat
 import com.meeqat.app.ui.theme.CelestialPalettes
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.IvoryText
@@ -63,9 +67,6 @@ import com.meeqat.app.ui.theme.MeeqatTypography
 import com.meeqat.app.ui.theme.ObsidianDeep
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -121,9 +122,7 @@ fun LivingSkyHeroCard(
         label = "twinklePhase",
     )
 
-    val timeFmt = remember(zoneId) {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()).withZone(zoneId)
-    }
+    val timeFmt = rememberClockFormat(zoneId)
 
     val activeSpanMs = (active.nextPrayerStart.toEpochMilli() - active.currentPrayerStart.toEpochMilli()).coerceAtLeast(1L)
 
@@ -196,7 +195,7 @@ fun LivingSkyHeroCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CalendarMonth,
-                    contentDescription = "Hijri Calendar",
+                    contentDescription = stringResource(R.string.hijri_calendar),
                     tint = accent,
                     modifier = Modifier.size(14.dp),
                 )
@@ -236,7 +235,7 @@ fun LivingSkyHeroCard(
                     color = IvoryText,
                 )
                 Text(
-                    text = "until $nextPrayerLabel · ${timeFmt.format(active.nextPrayerStart)}",
+                    text = "→ $nextPrayerLabel · ${timeFmt.format(active.nextPrayerStart)}",
                     style = MeeqatTypography.bodyMedium,
                     color = IvoryText.copy(alpha = 0.78f),
                     maxLines = 1,
@@ -269,7 +268,7 @@ fun LivingSkyHeroCard(
                             color = IvoryText.copy(alpha = 0.75f),
                         )
                         Text(
-                            text = "${(active.progress * 100).toInt()}%" + if (compact) "" else " elapsed",
+                            text = if (compact) "${(active.progress * 100).toInt()}%" else stringResource(R.string.elapsed, (active.progress * 100).toInt()),
                             style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = accent,
                         )
@@ -340,8 +339,9 @@ fun LivingSkyHeroCard(
                             tint = ChampagneGold,
                             modifier = Modifier.size(13.dp),
                         )
+                        val context = LocalContext.current
                         val markerText = activeWindowAlarms.joinToString("  ·  ") { occ ->
-                            "${PrayerAlarmCalculator.describeRuleShort(occ.rule)} (${timeFmt.format(occ.triggerAt)})"
+                            "${context.ruleDescription(occ.rule)} (${timeFmt.format(occ.triggerAt)})"
                         }
                         Text(
                             text = markerText,

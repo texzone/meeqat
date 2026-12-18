@@ -55,20 +55,25 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import com.meeqat.app.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meeqat.app.R
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.localized
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.MeeqatTheme
 import com.meeqat.app.ui.theme.MeeqatTypography
 import com.meeqat.app.ui.theme.ObsidianDeep
-import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 class AlarmRingingActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase.localized())
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,7 +84,7 @@ class AlarmRingingActivity : ComponentActivity() {
         configureLockScreenWindow()
 
         val initialPrayerKey = intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_KEY) ?: "fajr"
-        val initialPrayerName = intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_NAME) ?: "Prayer Alarm"
+        val initialPrayerName = intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_NAME) ?: getString(R.string.alarm_title)
         val initialRuleDesc = intent.getStringExtra(AlarmRingingService.EXTRA_RULE_DESC).orEmpty()
         val initialWindowEnd = intent.getStringExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT).orEmpty()
         val initialSnooze = intent.getIntExtra(AlarmRingingService.EXTRA_SNOOZE_MIN, 5)
@@ -240,7 +245,7 @@ private fun AlarmRingingScreen(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "MEEQAT ALARM",
+                    text = stringResource(R.string.alarm_title),
                     style = MeeqatTypography.labelMedium,
                     letterSpacing = 3.sp,
                     color = ChampagneGold.copy(alpha = 0.85f),
@@ -297,7 +302,7 @@ private fun AlarmRingingScreen(
                 }
                 if (windowEndText.isNotBlank()) {
                     Text(
-                        text = "Window ends $windowEndText",
+                        text = stringResource(R.string.window_ends, windowEndText),
                         style = MeeqatTypography.bodyMedium,
                         color = Color.White.copy(alpha = 0.65f),
                     )
@@ -321,7 +326,7 @@ private fun AlarmRingingScreen(
                     ),
                 ) {
                     Text(
-                        text = if (repeat != null) stringResource(R.string.acknowledge) else "Dismiss alarm",
+                        text = if (repeat != null) stringResource(R.string.acknowledge) else stringResource(R.string.dismiss_alarm),
                         style = MeeqatTypography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
@@ -338,7 +343,7 @@ private fun AlarmRingingScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.45f)),
                 ) {
                     Text(
-                        text = if (canSnooze) "Snooze · $snoozeMinutes min" else "Snooze exceeds window",
+                        text = if (canSnooze) stringResource(R.string.snooze) + " · " + stringResource(R.string.minute_count, snoozeMinutes) else stringResource(R.string.snooze_exceeds),
                         style = MeeqatTypography.labelLarge,
                         color = Color.White,
                     )

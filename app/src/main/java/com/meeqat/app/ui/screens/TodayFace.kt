@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
@@ -41,12 +43,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meeqat.app.R
@@ -54,7 +58,7 @@ import com.meeqat.app.domain.model.ActivePrayerSnapshot
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.DailyPrayerTimes
 import com.meeqat.app.domain.model.PrayerType
-import com.meeqat.app.domain.model.TodayTheme
+import com.meeqat.app.locationLabel
 import com.meeqat.app.ui.theme.IvoryText
 import com.meeqat.app.ui.theme.MeeqatTypography
 import com.meeqat.app.ui.theme.ObsidianDeep
@@ -99,7 +103,7 @@ internal fun TodayFace(
     bottomPadding: Dp,
     banner: @Composable () -> Unit,
 ) {
-    val lake = settings.todayTheme == TodayTheme.LAKESIDE
+    val seven = settings.showSevenTimes
     val scene = TodayScene(settings.todayTheme, if (settings.dynamicSkyTheme) period else PrayerType.ISHA)
     val title = settings.customNameOrNull(period) ?: stringResource(period.labelRes)
     val scroll = rememberScrollState()
@@ -112,8 +116,8 @@ internal fun TodayFace(
             0.065f to sky.copy(alpha = 0.28f),
             0.24f to sky.copy(alpha = 0.26f),
             0.39f to Color.Transparent,
-            (if (lake) 0.44f else 0.58f) to Color.Transparent,
-            (if (lake) 0.54f else 0.76f) to ObsidianDeep.copy(alpha = 0.51f),
+            (if (seven) 0.43f else 0.58f) to Color.Transparent,
+            (if (seven) 0.54f else 0.76f) to ObsidianDeep.copy(alpha = if (seven) 0.68f else 0.51f),
             1f to ObsidianDeep.copy(alpha = 0.84f),
         )))
         BoxWithConstraints(
@@ -148,24 +152,30 @@ internal fun TodayFace(
                     Column(
                         Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.all_prayer_times),
                             onClick = onOpenSchedule),
-                        horizontalAlignment = if (lake) Alignment.CenterHorizontally else Alignment.Start,
+                        horizontalAlignment = if (seven) Alignment.CenterHorizontally else Alignment.Start,
                     ) {
-                        if (!lake && title != period.arabicName) {
+                        if (!seven && title != period.arabicName) {
                             Text(period.arabicName, style = MeeqatTypography.arabicCalligraphy, color = scene.ink)
                         }
                         val size = when {
                             compact -> 42
                             title.length > 9 -> 46
-                            lake -> 68
+                            seven -> 68
                             else -> 60
                         }
-                        Text(title, color = scene.ink, style = MeeqatTypography.displaySerif.copy(
-                            fontSize = size.sp, lineHeight = (size + 4).sp, letterSpacing = (-1).sp,
-                        ), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val arabicScript = title.any { it in '\u0600'..'\u06ff' }
+                        val typography = if (arabicScript) MeeqatTypography.arabicCalligraphy else MeeqatTypography.displaySerif
+                        BasicText(
+                            text = title,
+                            style = typography.copy(color = scene.ink, lineHeight = TextUnit.Unspecified,
+                                letterSpacing = if (arabicScript) 0.sp else (-1).sp),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = size.sp, stepSize = 2.sp),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                         Text(startTime, color = scene.ink,
-                            style = if (lake) MeeqatTypography.headlineSerif else MeeqatTypography.tabularTime,
-                            fontSize = if (lake) 29.sp else 22.sp)
-                        if (lake) {
+                            style = if (seven) MeeqatTypography.headlineSerif else MeeqatTypography.tabularTime,
+                            fontSize = if (seven) 29.sp else 22.sp)
+                        if (seven) {
                             Text(countdown, Modifier.padding(top = 5.dp),
                                 style = MeeqatTypography.titleMedium, color = scene.ink)
                         }
@@ -173,8 +183,8 @@ internal fun TodayFace(
                 }
                 // Allow extra room when larger accessibility fonts require scrolling.
                 Spacer(Modifier.height(if (compact) 80.dp else 18.dp))
-                if (lake) {
-                    LakesideTimes(settings, period, day, night, timeFormat, (height * 0.048f).coerceIn(32.dp, 46.dp), onOpenSchedule)
+                if (seven) {
+                    SevenTimes(settings, period, day, night, timeFormat, (height * 0.048f).coerceIn(32.dp, 46.dp), onOpenSchedule)
                 } else {
                     Column(
                         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenSchedule).padding(vertical = 12.dp),
@@ -206,10 +216,10 @@ private fun TodayHeader(
     timetable: () -> Unit,
     calendar: () -> Unit,
 ) {
-    val lake = settings.todayTheme == TodayTheme.LAKESIDE
+    val seven = settings.showSevenTimes
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            if (lake) {
+            if (seven) {
                 Text(stringResource(R.string.app_name), Modifier.clickable(onClick = calendar),
                     color = scene.ink, style = MeeqatTypography.displaySerif, fontSize = 32.sp, lineHeight = 35.sp)
             }
@@ -219,10 +229,10 @@ private fun TodayHeader(
             ) {
                 Icon(Icons.Rounded.LocationOn, stringResource(R.string.location), Modifier.size(17.dp), tint = scene.ink)
                 Spacer(Modifier.width(3.dp))
-                Text(settings.location.name, style = MeeqatTypography.titleMedium, color = scene.ink,
+                Text(LocalContext.current.locationLabel(settings.location), style = MeeqatTypography.titleMedium, color = scene.ink,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (!lake) {
+            if (!seven) {
                 Text("$gregorian  ·  $hijri", Modifier.clickable(onClick = calendar).padding(vertical = 4.dp),
                     style = MeeqatTypography.labelMedium, color = scene.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -239,7 +249,7 @@ private fun TodayHeader(
 }
 
 @Composable
-private fun LakesideTimes(
+internal fun SevenTimes(
     settings: AppSettings,
     period: PrayerType,
     day: DailyPrayerTimes,

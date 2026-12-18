@@ -6,14 +6,15 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @Database(
-    entities = [AlarmRuleEntity::class],
-    version = 3,
+    entities = [AlarmRuleEntity::class, AlarmDefaultsEntity::class],
+    version = 4,
     exportSchema = false,
 )
 abstract class MeeqatDatabase : RoomDatabase() {
@@ -33,6 +34,12 @@ abstract class MeeqatDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE alarm_defaults (id INTEGER NOT NULL PRIMARY KEY, weekdayMask INTEGER NOT NULL, repeatMinutes INTEGER NOT NULL)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: MeeqatDatabase? = null
 
@@ -42,12 +49,15 @@ abstract class MeeqatDatabase : RoomDatabase() {
                     context.applicationContext,
                     MeeqatDatabase::class.java,
                     "meeqat.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
 
 class AlarmRepository(private val dao: AlarmRuleDao) {
+    fun observeDefaults() = dao.observeDefaults().map { it ?: AlarmDefaults() }
+
+    suspend fun applyDefaults(defaults: AlarmDefaults) = dao.applyDefaults(defaults)
 
     fun observeRules(): Flow<List<PrayerAlarmRule>> =
         dao.observeAll().map { list -> list.map { it.toDomain() } }

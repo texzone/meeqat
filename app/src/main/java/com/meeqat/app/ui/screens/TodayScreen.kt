@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +65,10 @@ import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.WeekdayMask
 import com.meeqat.app.domain.prayer.HijriCalendarEngine
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.platform.alarm.ruleDescription
 import com.meeqat.app.platform.sensors.CompassReading
+import com.meeqat.app.rememberClockFormat
+import com.meeqat.app.shortDateFormat
 import com.meeqat.app.ui.components.HijriCalendarBottomSheet
 import com.meeqat.app.ui.components.LivingSkyHeroCard
 import com.meeqat.app.ui.theme.ChampagneGold
@@ -77,8 +82,6 @@ import com.meeqat.app.ui.theme.SubtleBorder
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 data class PrayerRowHighlight(
     val isActive: Boolean,
@@ -129,6 +132,8 @@ fun TodayScreen(
     onAcknowledgeAutoMethod: () -> Unit,
     bottomPadding: Dp,
 ) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val zone = settings.location.zoneId
     val today = remember(now, zone) { now.atZone(zone).toLocalDate() }
     var selectedDayOffset by rememberSaveable { mutableIntStateOf(0) }
@@ -181,25 +186,23 @@ fun TodayScreen(
         }
     }
 
-    val timeFmt = remember(zone) {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()).withZone(zone)
-    }
-    val shortDayFmt = remember { DateTimeFormatter.ofPattern("EEE", Locale.getDefault()) }
+    val timeFmt = rememberClockFormat(zone)
+    val shortDayFmt = remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }
 
     val remSec = Duration.between(now, active.nextPrayerStart).seconds.coerceAtLeast(0L)
     val h = remSec / 3600
     val m = (remSec % 3600) / 60
     val s = remSec % 60
-    val countdownText = if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+    val countdownText = if (h > 0) "%d:%02d:%02d".format(locale, h, m, s) else "%02d:%02d".format(locale, m, s)
 
     val activePrayerLabel = settings.customNameOrNull(active.currentPrayer) ?: stringResource(active.currentPrayer.labelRes)
     val nextPrayerLabel = settings.customNameOrNull(active.nextPrayer) ?: stringResource(active.nextPrayer.labelRes)
 
-    val hijriText = remember(selectedDate, settings.hijri) {
-        HijriCalendarEngine.formatHijri(selectedDate, settings.hijri)
+    val hijriText = remember(selectedDate, settings.hijri, locale) {
+        HijriCalendarEngine.formatHijri(selectedDate, settings.hijri, locale)
     }
-    val gregorianShort = remember(selectedDate) {
-        selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
+    val gregorianShort = remember(selectedDate, locale) {
+        selectedDate.format(shortDateFormat(locale))
     }
 
     TodayFace(
@@ -232,7 +235,7 @@ fun TodayScreen(
             ) {
                 Column {
                     Text(
-                        text = "Calculation Method Updated (${banner.countryCode})",
+                        text = stringResource(R.string.today_method) + " (${banner.countryCode})",
                         style = MeeqatTypography.labelLarge,
                         color = ChampagneGold,
                     )
@@ -337,7 +340,7 @@ fun TodayScreen(
                         progress = if (highlight.isActive) active.progress else 0f,
                         notifConfig = notifCfg,
                         activeAlarmCount = if (settings.alarmsMasterEnabled) activeAlarmsForPrayer.size else 0,
-                        firstAlarmSummary = activeAlarmsForPrayer.firstOrNull()?.let { PrayerAlarmCalculator.describeRuleShort(it) },
+                        firstAlarmSummary = activeAlarmsForPrayer.firstOrNull()?.let { context.ruleDescription(it) },
                         onToggleSound = { onTogglePrayerSound(prayer, !notifCfg.athanAlertEnabled || !notifCfg.athanSoundEnabled) },
                         onToggleAlert = { onTogglePrayerAlert(prayer, !notifCfg.athanAlertEnabled) },
                         onClickAlarms = onOpenAlarms,
@@ -455,7 +458,7 @@ private fun PrayerCardRow(
                                 modifier = Modifier.size(12.dp),
                             )
                             Text(
-                                text = if (activeAlarmCount == 1) firstAlarmSummary else "$activeAlarmCount alarms · $firstAlarmSummary",
+                                text = if (activeAlarmCount == 1) firstAlarmSummary else "$activeAlarmCount · $firstAlarmSummary",
                                 style = MeeqatTypography.labelSmall,
                                 color = ChampagneGold.copy(alpha = 0.9f),
                                 maxLines = 1,
@@ -475,7 +478,7 @@ private fun PrayerCardRow(
                     if (prayer != PrayerType.QIYAM) IconButton(onClick = onToggleAlert, modifier = Modifier.size(40.dp)) {
                         Icon(
                             imageVector = if (notifConfig.athanAlertEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
-                            contentDescription = "Toggle alert",
+                            contentDescription = stringResource(R.string.toggle_alert),
                             tint = if (notifConfig.athanAlertEnabled) ChampagneGold.copy(alpha = 0.85f) else MutedIvory.copy(alpha = 0.35f),
                             modifier = Modifier.size(18.dp),
                         )
@@ -484,7 +487,7 @@ private fun PrayerCardRow(
                         IconButton(onClick = onToggleSound, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 imageVector = if (notifConfig.athanSoundEnabled && notifConfig.athanAlertEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                                contentDescription = "Toggle sound",
+                                contentDescription = stringResource(R.string.toggle_sound),
                                 tint = if (notifConfig.athanSoundEnabled && notifConfig.athanAlertEnabled) IvoryText.copy(alpha = 0.85f) else MutedIvory.copy(alpha = 0.35f),
                                 modifier = Modifier.size(18.dp),
                             )

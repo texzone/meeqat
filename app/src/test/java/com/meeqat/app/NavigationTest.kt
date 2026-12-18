@@ -58,21 +58,27 @@ class NavigationTest {
         today.performClick().assertIsSelected()
         timetable.assertIsDisplayed()
 
-        fun selectTheme(name: String) {
+        fun selectTheme(name: String, layout: String) {
             settings.performClick()
             compose.onNodeWithText("Themes").performClick()
             compose.onNodeWithText(name).performClick()
             compose.waitUntil(10_000) {
                 compose.onAllNodes(hasText(name) and isSelected()).fetchSemanticsNodes().isNotEmpty()
             }
+            compose.onNodeWithText(layout).performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(layout) and isSelected()).fetchSemanticsNodes().isNotEmpty()
+            }
             today.performClick()
         }
-        selectTheme("Architecture")
+        selectTheme("Architecture", "Seven times")
+        compose.onNodeWithText("Meeqat").assertIsDisplayed()
+        selectTheme("Lakeside", "Swipe up")
         compose.onNodeWithText("All prayer times").assertIsDisplayed()
-        selectTheme("Lakeside")
+        selectTheme("Lakeside", "Seven times")
         compose.onNodeWithText("Meeqat").assertIsDisplayed()
         compose.onNodeWithText("All prayer times").assertDoesNotExist()
-        selectTheme("Architecture")
+        selectTheme("Architecture", "Swipe up")
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.67f, endY = height * 0.3f) }
         compose.onNode(hasText("Fajr") and hasAnyAncestor(isDialog())).assertIsDisplayed()
     }

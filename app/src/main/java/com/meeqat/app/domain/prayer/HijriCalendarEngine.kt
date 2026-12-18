@@ -30,6 +30,16 @@ object HijriCalendarEngine {
         "رمضان", "شوال", "ذو القعدة", "ذو الحجة",
     )
 
+    private fun monthName(month: Int, locale: Locale): String {
+        val index = (month - 1).coerceIn(0, 11)
+        if (locale.language == "ar") return arabicMonths[index]
+        if (locale.language == "en") return englishMonths[index]
+        // Use the locale's month names without changing the user's chosen calendar calculations.
+        return runCatching {
+            HijrahDate.of(1445, index + 1, 1).format(DateTimeFormatter.ofPattern("MMMM", locale))
+        }.getOrDefault(if (locale.language == "ur") arabicMonths[index] else englishMonths[index])
+    }
+
     fun toHijri(
         gregorianDate: LocalDate,
         mode: HijriCalendarMode,
@@ -85,16 +95,14 @@ object HijriCalendarEngine {
         locale: Locale = Locale.getDefault(),
     ): String {
         val ymd = toHijri(gregorianDate, mode, dayOffset)
-        val monthName = if (locale.language in setOf("ar", "fa", "ur")) {
-            arabicMonths[(ymd.month - 1).coerceIn(0, 11)]
-        } else {
-            englishMonths[(ymd.month - 1).coerceIn(0, 11)]
+        val monthName = monthName(ymd.month, locale)
+        val era = when (locale.language) {
+            "ar" -> "هـ"
+            "ur" -> "ھ"
+            "ms", "in", "id", "tr" -> "H"
+            else -> "AH"
         }
-        return if (locale.language == "ar") {
-            "${ymd.day} $monthName ${ymd.year} هـ"
-        } else {
-            "${ymd.day} $monthName ${ymd.year} AH"
-        }
+        return "%d %s %d %s".format(locale, ymd.day, monthName, ymd.year, era)
     }
 
     fun formatHijriMonthHeader(
@@ -103,12 +111,8 @@ object HijriCalendarEngine {
         locale: Locale = Locale.getDefault(),
     ): String {
         val ymd = toHijri(gregorianDate, config.mode, config.clampedOffset)
-        val monthName = if (locale.language in setOf("ar", "fa", "ur")) {
-            arabicMonths[(ymd.month - 1).coerceIn(0, 11)]
-        } else {
-            englishMonths[(ymd.month - 1).coerceIn(0, 11)]
-        }
-        return "$monthName ${ymd.year}"
+        val monthName = monthName(ymd.month, locale)
+        return "%s %d".format(locale, monthName, ymd.year)
     }
 
     fun isRamadan(gregorianDate: LocalDate, config: HijriConfig): Boolean =

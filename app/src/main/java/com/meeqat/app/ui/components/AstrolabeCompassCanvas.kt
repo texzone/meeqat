@@ -34,9 +34,12 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.meeqat.app.R
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.IvoryText
 import com.meeqat.app.ui.theme.ObsidianCard
@@ -121,11 +124,12 @@ fun AstrolabeCompassCanvas(
         }
     }
 
+    val directions = stringArrayResource(R.array.compass_points)
     val accessibilityText = if (isAligned) {
-        "Aligned with Qibla"
+        stringResource(R.string.qibla_aligned)
     } else {
-        val dir = if (signedDelta > 0f) "Turn right" else "Turn left"
-        "${absDelta.toInt()} degrees. $dir."
+        val dir = if (signedDelta > 0f) stringResource(R.string.qibla_turn_right) else stringResource(R.string.qibla_turn_left)
+        "${absDelta.toInt()}° · $dir"
     }
 
     Box(
@@ -212,7 +216,7 @@ fun AstrolabeCompassCanvas(
                 val textSizePx = 15.dp.toPx()
                 northPaint.textSize = textSizePx
                 cardinalPaint.textSize = textSizePx
-                val cardinals = listOf(0 to "N", 90 to "E", 180 to "S", 270 to "W")
+                val cardinals = listOf(0 to directions[0], 90 to directions[2], 180 to directions[4], 270 to directions[6])
                 cardinals.forEach { (deg, letter) ->
                     val rad = Math.toRadians((deg - 90).toDouble())
                     val lx = center.x + labelRadius * cos(rad).toFloat()

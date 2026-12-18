@@ -17,8 +17,8 @@ import com.meeqat.app.domain.model.HijriCalendarMode
 import com.meeqat.app.domain.model.HijriConfig
 import com.meeqat.app.domain.model.IshaWindowEndMode
 import com.meeqat.app.domain.model.LocationConfig
-import com.meeqat.app.domain.model.MadhabOption
 import com.meeqat.app.domain.model.MAX_REPEAT_MINUTES
+import com.meeqat.app.domain.model.MadhabOption
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.MethodUpdateBanner
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
@@ -55,6 +55,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
 
         val DYNAMIC_SKY = booleanPreferencesKey("dynamic_sky")
         val TODAY_THEME = stringPreferencesKey("today_theme")
+        val SHOW_SEVEN = booleanPreferencesKey("show_seven_times")
         val HIJRI_MODE = stringPreferencesKey("hijri_mode")
         val HIJRI_OFFSET = intPreferencesKey("hijri_offset")
 
@@ -146,6 +147,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             prefs[Keys.HANDLED_COUNTRY]?.ifBlank { null }
         }
 
+        val theme = TodayTheme.fromStorageKey(prefs[Keys.TODAY_THEME])
         return AppSettings(
             location = loc,
             calculationMethod = resolvedMethod,
@@ -160,7 +162,9 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             highReliabilityAthan = prefs[Keys.HIGH_REL_ATHAN] ?: false,
             prayerNotifications = prayerNotifs,
             dynamicSkyTheme = prefs[Keys.DYNAMIC_SKY] ?: true,
-            todayTheme = TodayTheme.fromStorageKey(prefs[Keys.TODAY_THEME]),
+            todayTheme = theme,
+            // Keep the layout used by installations that predate independent layout selection.
+            showSevenTimes = prefs[Keys.SHOW_SEVEN] ?: (theme == TodayTheme.LAKESIDE),
             hijri = HijriConfig(
                 mode = HijriCalendarMode.fromStorageKey(prefs[Keys.HIJRI_MODE]),
                 dayOffset = (prefs[Keys.HIJRI_OFFSET] ?: 0).coerceIn(-2, 2),
@@ -209,6 +213,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
 
             prefs[Keys.DYNAMIC_SKY] = settings.dynamicSkyTheme
             prefs[Keys.TODAY_THEME] = settings.todayTheme.storageKey
+            prefs[Keys.SHOW_SEVEN] = settings.showSevenTimes
             prefs[Keys.HIJRI_MODE] = settings.hijri.mode.storageKey
             prefs[Keys.HIJRI_OFFSET] = settings.hijri.clampedOffset
 

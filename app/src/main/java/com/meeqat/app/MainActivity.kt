@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.refreshLanguage(resources.configuration.locales[0].toLanguageTag())
         viewModel.refreshReliability()
         viewModel.refreshGpsIfTrackingEnabled()
         viewModel.compassManager.start()
@@ -264,6 +265,8 @@ private fun MeeqatRootApp(
                         onAcknowledge = viewModel::acknowledgeRepeat,
                         onUpdateNotification = viewModel::updatePrayerNotification,
                         onProfileChange = viewModel::applyAlarmProfile,
+                        defaults = viewModel.alarmDefaults.collectAsState().value,
+                        onApplyDefaults = viewModel::applyAlarmDefaults,
                         canUndoProfile = viewModel.canUndoProfile.collectAsState().value,
                         onUndoProfile = viewModel::undoAlarmProfile,
                         onUpdateSettings = viewModel::updateSettingsAndReschedule,
@@ -292,6 +295,7 @@ private fun MeeqatRootApp(
                         onRefreshReliability = viewModel::refreshReliability,
                         onOpenLocation = { showLocation = true },
                         onSelectTheme = viewModel::selectTodayTheme,
+                        onSelectLayout = viewModel::selectTodayLayout,
                         onUpdateSettings = viewModel::updateSettingsAndReschedule,
                         onUpdatePrayerNotification = viewModel::updatePrayerNotification,
                         onToggleSilentMode = viewModel::toggleGlobalSilentMode,
@@ -344,7 +348,7 @@ private fun MeeqatNavBar(
     val onToday = selected == MeeqatTab.TODAY
     Row(
         modifier = modifier.fillMaxWidth().selectableGroup().then(
-            if (onToday) Modifier else Modifier.clip(CircleShape).background(GlassSurface)
+            if (onToday) Modifier else Modifier.clip(CircleShape).background(GlassSurface.copy(alpha = 0.97f))
                 .border(1.dp, SubtleBorder, CircleShape).padding(8.dp),
         ),
         horizontalArrangement = Arrangement.SpaceEvenly,

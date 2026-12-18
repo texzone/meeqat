@@ -136,14 +136,14 @@ internal fun NumberStepper(text: String, value: Int, range: IntRange, onStep: (I
     ) {
         val colors = IconButtonDefaults.iconButtonColors(contentColor = ChampagneGold, disabledContentColor = MutedIvory)
         IconButton(onClick = { onStep(-1) }, enabled = value > range.first, colors = colors) {
-            Icon(Icons.Rounded.Remove, "Decrease")
+            Icon(Icons.Rounded.Remove, stringResource(R.string.decrease))
         }
         Text(
             text, modifier = Modifier.weight(1f), style = MeeqatTypography.tabularTime, color = ChampagneGold,
             textAlign = TextAlign.Center, maxLines = 1,
         )
         IconButton(onClick = { onStep(1) }, enabled = value < range.last, colors = colors) {
-            Icon(Icons.Rounded.Add, "Increase")
+            Icon(Icons.Rounded.Add, stringResource(R.string.increase))
         }
     }
 }

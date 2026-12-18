@@ -149,22 +149,4 @@ object PrayerAlarmCalculator {
             .mapNotNull { findNextOccurrence(it, settings, now, dayTimesCache = cache) }
             .sortedBy { it.triggerAt }
     }
-
-    fun describeRuleShort(rule: PrayerAlarmRule): String = when (rule.timingMode) {
-        AlarmTimingMode.MINUTES_BEFORE_END -> {
-            val end = when (rule.prayer) {
-                PrayerType.QIYAM -> "Fajr"
-                PrayerType.FAJR -> "sunrise"
-                else -> "end"
-            }
-            "${rule.value.coerceIn(1, 360)} min before $end"
-        }
-        AlarmTimingMode.PERCENT_ELAPSED -> "${rule.value.coerceIn(1, 99)}% elapsed"
-        AlarmTimingMode.OFFSET_FROM_START -> when {
-            rule.value == 0 && rule.prayer == PrayerType.QIYAM -> "Start of the last third"
-            rule.value == 0 -> "At prayer start"
-            rule.value < 0 -> "${-rule.value} min before start"
-            else -> "${rule.value} min after start"
-        }
-    }
 }

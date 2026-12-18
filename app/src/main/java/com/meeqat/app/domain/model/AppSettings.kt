@@ -46,11 +46,11 @@ data class HijriConfig(
 enum class UpdateCheckInterval(
     val storageKey: String,
     val hours: Long?,
-    val label: String,
+    @StringRes val labelRes: Int,
 ) {
-    OFF("off", null, "Off"),
-    EVERY_12H("12h", 12L, "Every 12 hours"),
-    DAILY("daily", 24L, "Daily");
+    OFF("off", null, R.string.off_state),
+    EVERY_12H("12h", 12L, R.string.every_12h),
+    DAILY("daily", 24L, R.string.daily);
 
     companion object {
         fun fromStorageKey(key: String?): UpdateCheckInterval =
@@ -113,6 +113,7 @@ data class AppSettings(
         PrayerType.entries.associateWith { PerPrayerNotificationConfig.defaultFor(it) },
     val dynamicSkyTheme: Boolean = true,
     val todayTheme: TodayTheme = TodayTheme.LAKESIDE,
+    val showSevenTimes: Boolean = todayTheme == TodayTheme.LAKESIDE,
     val hijri: HijriConfig = HijriConfig(),
     val alarmsMasterEnabled: Boolean = true,
     val ishaWindowEndMode: IshaWindowEndMode = IshaWindowEndMode.NEXT_FAJR,

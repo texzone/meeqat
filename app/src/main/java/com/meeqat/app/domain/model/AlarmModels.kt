@@ -22,16 +22,16 @@ enum class AlarmTimingMode(
 
 /** A profile is a preset for the first alarm of each obligatory prayer. */
 enum class AlarmProfile(
-    val title: String,
+    @StringRes val titleRes: Int,
     val mode: AlarmTimingMode,
     val value: Int,
 ) {
-    PUNCTUAL("Punctual", AlarmTimingMode.OFFSET_FROM_START, 15),
-    BALANCED("Balanced", AlarmTimingMode.PERCENT_ELAPSED, 50),
-    DELAYED("Delayed", AlarmTimingMode.PERCENT_ELAPSED, 80);
+    PUNCTUAL(R.string.punctual, AlarmTimingMode.OFFSET_FROM_START, 15),
+    BALANCED(R.string.balanced, AlarmTimingMode.PERCENT_ELAPSED, 50),
+    DELAYED(R.string.delayed, AlarmTimingMode.PERCENT_ELAPSED, 80);
 
     fun applyTo(rule: PrayerAlarmRule) =
-        if (rule.prayer.isObligatory) rule.copy(timingMode = mode, value = value) else rule
+        if (rule.prayer.isObligatory) rule.copy(enabled = true, timingMode = mode, value = value) else rule
 
     fun matches(rule: PrayerAlarmRule) = rule.timingMode == mode && rule.value == value
 
@@ -79,6 +79,16 @@ object WeekdayMask {
 // Zero preserves one delivery per scheduled occurrence, including for existing installs.
 const val DEFAULT_REPEAT_MINUTES = 5
 const val MAX_REPEAT_MINUTES = 1440
+
+data class AlarmDefaults(val weekdayMask: Int = WeekdayMask.ALL, val repeatMinutes: Int = 0) {
+    init {
+        require(weekdayMask in 1..WeekdayMask.ALL)
+        require(repeatMinutes in 0..MAX_REPEAT_MINUTES)
+    }
+
+    fun newRule(prayer: PrayerType) =
+        PrayerAlarmRule(prayer = prayer, weekdayMask = weekdayMask, repeatMinutes = repeatMinutes)
+}
 
 data class PrayerAlarmRule(
     val id: Long = 0L,

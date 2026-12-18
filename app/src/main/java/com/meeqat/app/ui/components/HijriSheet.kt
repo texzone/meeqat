@@ -25,8 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.meeqat.app.R
 import com.meeqat.app.domain.model.HijriCalendarMode
 import com.meeqat.app.domain.model.HijriConfig
 import com.meeqat.app.domain.prayer.HijriCalendarEngine
@@ -48,6 +50,7 @@ fun HijriCalendarBottomSheet(
     onAdjustOffset: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = ObsidianCard,
@@ -60,12 +63,12 @@ fun HijriCalendarBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Hijri Calendar",
+                text = stringResource(R.string.hijri_calendar),
                 style = MeeqatTypography.headlineSerif,
                 color = IvoryText,
             )
             Text(
-                text = HijriCalendarEngine.formatGregorian(referenceDate),
+                text = HijriCalendarEngine.formatGregorian(referenceDate, locale),
                 style = MeeqatTypography.bodyMedium,
                 color = MutedIvory,
             )
@@ -74,7 +77,7 @@ fun HijriCalendarBottomSheet(
 
             HijriCalendarMode.entries.forEach { mode ->
                 val selected = mode == config.mode
-                val preview = HijriCalendarEngine.formatHijri(referenceDate, mode, config.clampedOffset)
+                val preview = HijriCalendarEngine.formatHijri(referenceDate, mode, config.clampedOffset, locale)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -116,12 +119,12 @@ fun HijriCalendarBottomSheet(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Hijri Day Correction",
+                        text = stringResource(R.string.hijri_adjust),
                         style = MeeqatTypography.titleMedium,
                         color = IvoryText,
                     )
                     Text(
-                        text = "Align with local crescent sighting (±2 days)",
+                        text = stringResource(R.string.moon_adjust),
                         style = MeeqatTypography.labelSmall,
                         color = MutedIvory,
                     )

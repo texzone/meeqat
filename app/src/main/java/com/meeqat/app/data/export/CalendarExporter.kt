@@ -9,18 +9,20 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.provider.CalendarContract
+import com.meeqat.app.R
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.prayer.HijriCalendarEngine
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.meeqat.app.locationLabel
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object CalendarExporter {
 
@@ -33,17 +35,20 @@ object CalendarExporter {
         startMonth: YearMonth = YearMonth.now(settings.location.zoneId),
         monthCount: Int = 13,
         locale: Locale = Locale.getDefault(),
+        title: String = "Meeqat Prayer Timetable - ${settings.location.name}",
+        dayLabel: String = "Day",
+        hijriLabel: String = "Hijri",
     ): String {
         val zone = settings.location.zoneId
         val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
         val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
         val sb = StringBuilder()
-        sb.appendLine("Meeqat Prayer Timetable - ${settings.location.name}")
+        sb.appendLine(title)
 
         for (mOffset in 0 until monthCount) {
             val ym = startMonth.plusMonths(mOffset.toLong())
             sb.appendLine(ym.atDay(1).format(monthFmt))
-            val headers = listOf("Day", "Hijri") + PrayerType.dailyPrayers.map(prayerNameResolver)
+            val headers = listOf(dayLabel, hijriLabel) + PrayerType.dailyPrayers.map(prayerNameResolver)
             sb.appendLine(headers.joinToString(","))
 
             for (day in 1..ym.lengthOfMonth()) {
@@ -66,7 +71,13 @@ object CalendarExporter {
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, "meeqat-timetable.csv")
-        file.writeText(generateCsvString(settings, prayerNameResolver), Charsets.UTF_8)
+        file.writeText(generateCsvString(
+            settings, prayerNameResolver,
+            locale = context.resources.configuration.locales[0],
+            title = context.getString(R.string.timetable_title) + " · " + context.locationLabel(settings.location),
+            dayLabel = context.getString(R.string.day),
+            hijriLabel = context.getString(R.string.hijri_calendar),
+        ), Charsets.UTF_8)
         file
     }
 
@@ -76,7 +87,7 @@ object CalendarExporter {
         prayerNameResolver: (PrayerType) -> String,
         startMonth: YearMonth = YearMonth.now(settings.location.zoneId),
         monthCount: Int = 12,
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = context.resources.configuration.locales[0],
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, "meeqat-timetable.pdf")
@@ -135,7 +146,7 @@ object CalendarExporter {
 
                 var y = 78f
                 canvas.drawRect(margin, y, pageWidth - margin, y + 22f, headerBgPaint)
-                val headers = listOf("Day") + PrayerType.dailyPrayers.map(prayerNameResolver)
+                val headers = listOf(context.getString(R.string.day)) + PrayerType.dailyPrayers.map(prayerNameResolver)
                 headers.forEachIndexed { idx, label -> canvas.drawText(label, colX[idx], y + 15f, headerPaint) }
                 y += 22f
 
@@ -192,8 +203,8 @@ object CalendarExporter {
                     val values = ContentValues().apply {
                         put(CalendarContract.Events.CALENDAR_ID, calendarId)
                         put(CalendarContract.Events.TITLE, prayerNameResolver(prayer))
-                        put(CalendarContract.Events.DESCRIPTION, "Prayer time from Meeqat.")
-                        put(CalendarContract.Events.EVENT_LOCATION, settings.location.name)
+                        put(CalendarContract.Events.DESCRIPTION, context.getString(R.string.prayer_notification))
+                        put(CalendarContract.Events.EVENT_LOCATION, context.locationLabel(settings.location))
                         put(CalendarContract.Events.DTSTART, startMs)
                         put(CalendarContract.Events.DTEND, startMs + 25 * 60_000L)
                         put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)

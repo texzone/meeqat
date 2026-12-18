@@ -2,13 +2,14 @@ package com.meeqat.app.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.meeqat.app.R
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 
 @Composable
 internal fun soundName(settings: AppSettings, sound: MeeqatSound, alarm: Boolean): String = when (sound) {
-    MeeqatSound.SYSTEM_DEFAULT -> if (alarm) "Android alarm sound" else "Android notification sound"
+    MeeqatSound.SYSTEM_DEFAULT -> if (alarm) stringResource(R.string.android_alarm) else stringResource(R.string.android_notification)
     MeeqatSound.CUSTOM_IMPORTED -> settings.customAudioDisplayName ?: stringResource(sound.labelRes)
     else -> stringResource(sound.labelRes).removeSuffix(" (CC0)")
 }
@@ -51,13 +52,13 @@ internal fun SoundPicker(
         }
     }
     ChoiceSetting(
-        title = if (alarm) "Alarm sound" else "Notification sound",
+        title = if (alarm) stringResource(R.string.alarm_sound) else stringResource(R.string.notification_sound),
         selected = SoundOption(if (muted) null else selected, muted),
         values = options,
         label = { choice ->
             when {
-                choice.muted -> "No sound"
-                choice.sound == null -> "Use default · ${soundName(settings, default, alarm)}"
+                choice.muted -> stringResource(R.string.silent)
+                choice.sound == null -> stringResource(R.string.use_default) + " · " + soundName(settings, default, alarm)
                 else -> soundName(settings, choice.sound, alarm)
             }
         },
@@ -69,7 +70,7 @@ internal fun SoundPicker(
 
 @Composable
 internal fun PerPrayerNotificationConfig.notificationSummary(settings: AppSettings): String {
-    if (!athanAlertEnabled) return "Off"
-    val name = if (athanSoundEnabled) soundName(settings, soundOverride ?: settings.notificationSound, false) else "No sound"
+    if (!athanAlertEnabled) return stringResource(R.string.off_state)
+    val name = if (athanSoundEnabled) soundName(settings, soundOverride ?: settings.notificationSound, false) else stringResource(R.string.silent)
     return name + if (repeatMinutes > 0) " · ${intervalText(repeatMinutes)}" else ""
 }

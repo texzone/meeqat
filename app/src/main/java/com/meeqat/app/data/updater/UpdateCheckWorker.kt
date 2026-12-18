@@ -21,6 +21,7 @@ import com.meeqat.app.MainActivity
 import com.meeqat.app.R
 import com.meeqat.app.data.prefs.SettingsRepository
 import com.meeqat.app.domain.model.UpdateCheckInterval
+import com.meeqat.app.localized
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
 import java.util.concurrent.TimeUnit
 
@@ -65,11 +66,11 @@ class UpdateCheckWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val preview = notes.lineSequence().firstOrNull { it.isNotBlank() }?.take(120)
-            ?: applicationContext.getString(R.string.notif_update_body)
+            ?: applicationContext.localized().getString(R.string.notif_update_body)
 
         val notif = NotificationCompat.Builder(applicationContext, NotificationChannelRegistry.CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_notification_meeqat)
-            .setContentTitle(applicationContext.getString(R.string.notif_update_title, tag))
+            .setContentTitle(applicationContext.localized().getString(R.string.notif_update_title, tag))
             .setContentText(preview)
             .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
             .setAutoCancel(true)

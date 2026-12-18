@@ -11,16 +11,20 @@ import com.meeqat.app.data.db.AlarmRepository
 import com.meeqat.app.data.db.MeeqatDatabase
 import com.meeqat.app.data.prefs.DirectBootSnapshotStore
 import com.meeqat.app.data.prefs.SettingsRepository
+import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AlarmTimingMode
 import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
-import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.WeekdayMask
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
 import com.meeqat.app.platform.notification.AthanTriggerReceiver
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -32,8 +36,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Instant
-import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -149,7 +151,7 @@ class RepeatSchedulerTest {
     }
 
     @Test
-    fun selectingAProfileUpdatesOnlyPrimaryTimes() = runBlocking {
+    fun selectingAProfileEnablesOnlyPrimaryAlarmsAndPreservesOtherSettings() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, MeeqatDatabase::class.java).build()
         try {
             val repo = AlarmRepository(db.alarmRuleDao())
@@ -169,10 +171,73 @@ class RepeatSchedulerTest {
                 repo.applyProfile(profile)
                 val after = repo.getAllRules()
                 assertEquals(profile, AlarmProfile.selected(after))
+                assertTrue(after.take(5).all { it.enabled })
                 assertEquals(before.take(5).map(profile::applyTo) + before.drop(5), after)
             }
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun highlightedPresetEnablesFiveAlarmsAndUndoRestoresTheSwitches() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, MeeqatDatabase::class.java).build()
+        try {
+            val repo = AlarmRepository(db.alarmRuleDao())
+            repo.seedDefaultsIfEmpty()
+            repo.upsert(PrayerAlarmRule(prayer = PrayerType.SUNRISE))
+            repo.upsert(PrayerAlarmRule(prayer = PrayerType.QIYAM))
+            repo.upsert(PrayerAlarmRule(prayer = PrayerType.FAJR, value = -10))
+            val original = repo.getAllRules()
+            val changes = repo.applyProfile(AlarmProfile.PUNCTUAL)
+            assertEquals(5, changes.size)
+            assertEquals(PrayerType.obligatoryPrayers, repo.getAllRules().filter { it.enabled }.map { it.prayer })
+            val scheduled = ScheduleCoordinator.rescheduleWithState(context, settings, repo.getAllRules(), day.fajr)
+            assertEquals(5, scheduled.scheduledAlarmCount)
+            assertTrue(repo.applyProfile(AlarmProfile.PUNCTUAL).isEmpty())
+            assertTrue(repo.undoProfile(changes))
+            assertEquals(original, repo.getAllRules())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun defaultsSurviveReopeningAndIndividualEditsSurviveProfileChanges() = runBlocking {
+        val weekdays = AlarmDefaults(62, 5)
+        fun open() = Room.databaseBuilder(context, MeeqatDatabase::class.java, "alarm-defaults.db").build()
+        val first = open()
+        try {
+            val repo = AlarmRepository(first.alarmRuleDao())
+            repo.seedDefaultsIfEmpty()
+            repo.upsert(rule.copy(id = 0L, prayer = PrayerType.QIYAM))
+            repo.upsert(rule.copy(id = 0L, prayer = PrayerType.FAJR, value = -30))
+            val before = repo.getAllRules()
+            repo.applyDefaults(weekdays)
+            assertEquals(before.map { it.copy(weekdayMask = 62, repeatMinutes = 5) }, repo.getAllRules())
+        } finally {
+            first.close()
+        }
+        val reopened = open()
+        try {
+            val repo = AlarmRepository(reopened.alarmRuleDao())
+            val saved = reopened.alarmRuleDao().getDefaults()!!
+            assertEquals(weekdays, saved)
+            val sunrise = saved.newRule(PrayerType.SUNRISE)
+            assertFalse(sunrise.enabled)
+            assertEquals(5, sunrise.repeatMinutes)
+            assertEquals(62, sunrise.weekdayMask)
+            repo.upsert(sunrise)
+            val fajr = repo.getAllRules().first()
+            repo.upsert(fajr.copy(weekdayMask = 1, repeatMinutes = 17))
+            repo.applyProfile(AlarmProfile.BALANCED)
+            assertEquals(17, repo.getRule(fajr.id)!!.repeatMinutes)
+            assertEquals(1, repo.getRule(fajr.id)!!.weekdayMask)
+            assertTrue(repo.getAllRules().drop(1).all { it.repeatMinutes == 5 && it.weekdayMask == 62 })
+            repo.applyDefaults(AlarmDefaults())
+            assertTrue(repo.getAllRules().all { it.repeatMinutes == 0 && it.weekdayMask == WeekdayMask.ALL })
+        } finally {
+            reopened.close()
         }
     }
 
@@ -183,18 +248,18 @@ class RepeatSchedulerTest {
             val repo = AlarmRepository(db.alarmRuleDao())
             repo.seedDefaultsIfEmpty()
             val primary = repo.getAllRules().first()
-            repo.upsert(primary.copy(value = -22))
+            repo.upsert(primary.copy(value = -22, enabled = true))
             repo.upsert(rule.copy(id = 0, prayer = PrayerType.QIYAM, value = 0))
             val custom = repo.getAllRules()
             assertEquals(null, AlarmProfile.selected(custom))
             val first = repo.applyProfile(AlarmProfile.BALANCED)
             val second = repo.applyProfile(AlarmProfile.DELAYED)
             assertEquals(custom.last(), repo.getAllRules().last())
-            repo.setEnabled(primary, true)
+            repo.setEnabled(primary, false)
             assertTrue(repo.undoProfile(second))
             assertEquals(AlarmProfile.BALANCED, AlarmProfile.selected(repo.getAllRules()))
             assertTrue(repo.undoProfile(first))
-            assertEquals(custom.map { if (it.id == primary.id) it.copy(enabled = true) else it }, repo.getAllRules())
+            assertEquals(custom.map { if (it.id == primary.id) it.copy(enabled = false) else it }, repo.getAllRules())
 
             val stale = repo.applyProfile(AlarmProfile.PUNCTUAL)
             repo.upsert(primary.copy(value = 12))
@@ -272,7 +337,7 @@ class RepeatSchedulerTest {
             db.version = 1
         }
         val db = Room.databaseBuilder(context, MeeqatDatabase::class.java, name)
-            .addMigrations(MeeqatDatabase.MIGRATION_1_2, MeeqatDatabase.MIGRATION_2_3).build()
+            .addMigrations(MeeqatDatabase.MIGRATION_1_2, MeeqatDatabase.MIGRATION_2_3, MeeqatDatabase.MIGRATION_3_4).build()
         try {
             val repo = AlarmRepository(db.alarmRuleDao())
             val saved = repo.getRule(44)!!

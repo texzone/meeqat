@@ -4,11 +4,11 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.LocationConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.ZoneId
 import kotlin.math.cos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class OfflineCity(
     val id: Long,
@@ -189,7 +189,7 @@ class OfflineCityDatabase(private val context: Context) {
             )
         } else {
             LocationConfig(
-                name = String.format("%.2f°, %.2f°", latitude, longitude),
+                name = String.format(java.util.Locale.ROOT, "%.2f°, %.2f°", latitude, longitude),
                 latitude = latitude,
                 longitude = longitude,
                 timeZoneId = ZoneId.systemDefault().id,

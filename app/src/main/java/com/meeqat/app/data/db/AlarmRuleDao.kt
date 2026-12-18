@@ -6,8 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
-import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
 import kotlinx.coroutines.flow.Flow
 
@@ -39,11 +39,31 @@ interface AlarmRuleDao {
     @Query("UPDATE alarm_rules SET enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)
 
+    @Query("SELECT weekdayMask, repeatMinutes FROM alarm_defaults WHERE id = 1")
+    fun observeDefaults(): Flow<AlarmDefaults?>
+
+    @Query("SELECT weekdayMask, repeatMinutes FROM alarm_defaults WHERE id = 1")
+    suspend fun getDefaults(): AlarmDefaults?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveDefaults(value: AlarmDefaultsEntity)
+
+    @Query("UPDATE alarm_rules SET weekdayMask = :days, repeatMinutes = :minutes")
+    suspend fun setSchedule(days: Int, minutes: Int)
+
+    @Transaction
+    suspend fun applyDefaults(defaults: AlarmDefaults) {
+        saveDefaults(AlarmDefaultsEntity(defaults))
+        setSchedule(defaults.weekdayMask, defaults.repeatMinutes)
+    }
+
     @Transaction
     suspend fun seedDefaultsIfEmpty() {
         if (count() == 0) {
+            val defaults = getDefaults() ?: AlarmDefaults()
             insertAll(PrayerType.obligatoryPrayers.map { prayer ->
-                AlarmRuleEntity.fromDomain(AlarmProfile.PUNCTUAL.applyTo(PrayerAlarmRule(prayer = prayer)))
+                // Installing or upgrading must never turn an alarm on.
+                AlarmRuleEntity.fromDomain(defaults.newRule(prayer))
             })
         }
     }
@@ -52,15 +72,16 @@ interface AlarmRuleDao {
     suspend fun applyProfile(profile: AlarmProfile): List<AlarmTimeChange> {
         // ID order identifies the primary alarm. Optional and extra alarms stay untouched.
         val rules = getAll()
+        val defaults = getDefaults() ?: AlarmDefaults()
         return PrayerType.obligatoryPrayers.mapNotNull { prayer ->
             val first = rules.firstOrNull { it.prayerKey == prayer.storageKey }
             if (first != null) {
-                val updated = first.copy(timingModeKey = profile.mode.storageKey, value = profile.value)
+                val updated = first.copy(enabled = true, timingModeKey = profile.mode.storageKey, value = profile.value)
                 if (updated == first) return@mapNotNull null
                 update(updated)
                 AlarmTimeChange(first, updated)
             } else {
-                val added = AlarmRuleEntity.fromDomain(profile.applyTo(PrayerAlarmRule(prayer = prayer)))
+                val added = AlarmRuleEntity.fromDomain(profile.applyTo(defaults.newRule(prayer)))
                 AlarmTimeChange(null, added.copy(id = insert(added)))
             }
         }
@@ -77,7 +98,14 @@ interface AlarmRuleDao {
         }
         for ((before, after) in changes) {
             if (before == null) deleteById(after.id)
-            else update(rules.getValue(after.id).copy(timingModeKey = before.timingModeKey, value = before.value))
+            else {
+                val current = rules.getValue(after.id)
+                update(current.copy(
+                    enabled = if (current.enabled == after.enabled) before.enabled else current.enabled,
+                    timingModeKey = before.timingModeKey,
+                    value = before.value,
+                ))
+            }
         }
         return true
     }

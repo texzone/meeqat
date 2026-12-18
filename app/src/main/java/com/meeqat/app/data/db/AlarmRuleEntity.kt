@@ -1,13 +1,18 @@
 package com.meeqat.app.data.db
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmTimingMode
 import com.meeqat.app.domain.model.MAX_REPEAT_MINUTES
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
+
+@Entity(tableName = "alarm_defaults")
+data class AlarmDefaultsEntity(@Embedded val defaults: AlarmDefaults, @PrimaryKey val id: Int = 1)
 
 @Entity(tableName = "alarm_rules")
 data class AlarmRuleEntity(

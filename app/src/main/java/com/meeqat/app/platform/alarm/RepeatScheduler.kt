@@ -11,12 +11,13 @@ import androidx.core.app.NotificationManagerCompat
 import com.meeqat.app.R
 import com.meeqat.app.domain.model.MAX_REPEAT_MINUTES
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.localized
 import com.meeqat.app.platform.notification.AthanPlaybackService
 import com.meeqat.app.platform.notification.AthanTriggerReceiver
+import java.time.Instant
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import java.time.Instant
 
 /** The first trigger identifies an occurrence, even if its window crosses midnight. */
 data class RepeatSpec(val key: String, val minutes: Int, val endMillis: Long) {
@@ -172,6 +173,6 @@ object RepeatScheduler {
             spec.putInto(this)
         }
         val pi = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        builder.addAction(0, context.getString(R.string.acknowledge), pi)
+        builder.addAction(0, context.localized().getString(R.string.acknowledge), pi)
     }
 }

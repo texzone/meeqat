@@ -21,15 +21,16 @@ import com.meeqat.app.data.prefs.SettingsRepository
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.localized
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Instant
-import java.time.format.DateTimeFormatter
 
 // Keep the original receiver names so existing home screen placements survive updates.
 class SmallMeeqatWidgetReceiver : MeeqatWidgetProvider()
@@ -51,7 +52,7 @@ private fun BroadcastReceiver.refreshAsync(context: Context) {
     val pending = goAsync()
     CoroutineScope(Dispatchers.IO).launch {
         try {
-            PrayerWidgets.refresh(context.applicationContext)
+            PrayerWidgets.refresh(context.applicationContext.localized())
         } finally {
             pending.finish()
         }

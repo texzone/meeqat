@@ -31,7 +31,9 @@ import com.meeqat.app.ui.theme.MeeqatTypography
 import com.meeqat.app.ui.theme.MutedIvory
 import com.meeqat.app.ui.theme.ObsidianCard
 
-internal fun intervalText(minutes: Int) = if (minutes == 1) "Every minute" else "Every $minutes minutes"
+@Composable
+internal fun intervalText(minutes: Int) =
+    if (minutes == 1) stringResource(R.string.every_minute) else stringResource(R.string.every_n, minutes)
 
 @Composable
 internal fun RepeatControls(label: String, minutes: Int, onChange: (Int) -> Unit) {
@@ -44,7 +46,7 @@ internal fun RepeatControls(label: String, minutes: Int, onChange: (Int) -> Unit
             Text(intervalText(minutes))
         }
         Text(
-            "Stops when you acknowledge it or the prayer window ends.",
+            stringResource(R.string.repeat_help),
             style = MeeqatTypography.labelMedium,
             color = MutedIvory,
         )
@@ -71,23 +73,28 @@ internal fun IntervalEditor(label: String, minutes: Int, onCancel: () -> Unit, o
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(label, style = MeeqatTypography.headlineSerif)
-        OutlinedTextField(
-            value = input,
-            onValueChange = { if (it.all(Char::isDigit)) input = it },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            label = { Text("Interval in minutes") },
-            isError = !valid,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            if (valid) "Acknowledge stops repeats for this prayer only."
-            else "Enter 1 to $MAX_REPEAT_MINUTES minutes.",
-            style = MeeqatTypography.bodyMedium,
-        )
+        RepeatIntervalField(input, valid) { input = it }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            TextButton(enabled = valid, onClick = { onApply(value) }) { Text("Apply") }
+            TextButton(enabled = valid, onClick = { onApply(value) }) { Text(stringResource(R.string.apply)) }
         }
     }
+}
+
+@Composable
+internal fun RepeatIntervalField(input: String, valid: Boolean, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = input,
+        onValueChange = { if (it.all(Char::isDigit)) onChange(it) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        singleLine = true,
+        label = { Text(stringResource(R.string.interval_minutes)) },
+        isError = !valid,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        if (valid) stringResource(R.string.repeat_ack)
+        else stringResource(R.string.interval_error, MAX_REPEAT_MINUTES),
+        style = MeeqatTypography.bodyMedium,
+    )
 }
