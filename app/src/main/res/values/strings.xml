@@ -325,7 +325,8 @@
     <string name="wall_summary">Show the next prayer and countdown on your wallpaper.</string>
     <string name="wall_night">Night sky</string>
     <string name="wall_photo">Choose photo</string>
-    <string name="wall_drag">Drag anywhere or tap to place. Arrows move 1 px. Clock and alerts are estimates.</string>
+    <string name="wall_drag">Tap to place or drag to move. Hold an arrow to repeat. Clock and alerts are estimates.</string>
+    <string name="wall_fit">Show entire photo</string>
     <string name="wall_position">Position text</string>
     <string name="wall_left">Move left</string>
     <string name="wall_up">Move up</string>

@@ -325,7 +325,8 @@
     <string name="wall_summary">Paparkan solat seterusnya dan kira detik pada kertas dinding.</string>
     <string name="wall_night">Langit malam</string>
     <string name="wall_photo">Pilih foto</string>
-    <string name="wall_drag">Seret atau ketik untuk meletakkan teks. Anak panah menggerakkan 1 piksel. Jam dan amaran ialah anggaran.</string>
+    <string name="wall_drag">Ketik atau seret untuk meletakkan teks. Tahan anak panah untuk mengulang. Jam dan amaran ialah anggaran.</string>
+    <string name="wall_fit">Tunjukkan seluruh foto</string>
     <string name="wall_position">Letak teks</string>
     <string name="wall_left">Alih ke kiri</string>
     <string name="wall_up">Alih ke atas</string>

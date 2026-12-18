@@ -26,7 +26,7 @@ Open **Settings → Themes**. Choose **Lakeside** or **Architecture**, then tap 
 
 In the schedule, choose a day, adjust alerts or tap a prayer to open **Alarms**. Tap the date for the Hijri calendar. The Qiyam scene starts at the last third of the night. It does not turn on an alarm.
 
-Both themes work offline. Turn off **Living sky** to keep the night scene throughout the day.
+Both themes work offline. Today and the live wallpaper share 14 individually redrawn scenes, exported at 1,440 × 3,200 pixels. The theme picker loads smaller previews. Turn off **Living sky** to keep the night scene throughout the day.
 
 ## Features
 
@@ -66,9 +66,9 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 ## Live wallpaper
 
 1. Open **Settings → Live wallpaper**. Select **Night sky**, **Lakeside**, **Architecture**, or **Choose photo**. Lakeside and Architecture change with the prayer period.
-2. For a photo, move **Photo crop** to choose the visible area. Meeqat saves a private copy on your device. Saving a built-in scene removes the copy.
+2. **Show entire photo** is on for new photos. Meeqat keeps the original proportions and fills any unused space with colors from the photo. To fill the screen, turn this option off and adjust **Photo crop**. Existing photos keep their saved framing until you change it. Meeqat stores a private copy on your device. Saving a built-in scene removes the copy.
 3. Adjust the text size, font and color. Tap **Position text** to open the full-screen editor.
-4. Tap to place the countdown or drag anywhere to move it. The arrows move it one pixel at a time. Tap the coordinates to enter the left and top position in pixels. The center button keeps the line centered as the countdown changes.
+4. Tap or drag on the wallpaper to position the countdown. The two rows of arrows move it by 1 or 5 pixels per tap. Hold an arrow to move continuously. Tap the coordinates to enter the left and top position in pixels. The center button keeps the line centered as the countdown changes.
 5. Tap **Clock** to switch between a small clock, a large clock and no clock. Tap **Alerts** to show icons, two sample notifications or neither. The eye hides the controls. Tap the screen to show them again.
 6. Tap the check mark to keep your edits. Tap **Save and preview**. In Android, tap **Set wallpaper** and choose **Lock screen** if available. Some devices only offer the home screen or both screens.
 

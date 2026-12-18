@@ -32,7 +32,9 @@ internal class WallpaperCountdown(schedule: PrayerSchedule) {
     private val start = schedule.starts.getValue(prayer)
     private val remaining = (start.toEpochMilli() - schedule.now.toEpochMilli()).coerceAtLeast(1)
     val minutes = (remaining + 59_999) / 60_000
-    val refreshAt: Instant = minOf(schedule.refreshAt, start.minusSeconds((minutes - 1) * 60))
+    val refreshAt: Instant = minOf(
+        schedule.refreshAt, schedule.sceneRefreshAt ?: schedule.refreshAt, start.minusSeconds((minutes - 1) * 60),
+    )
     private val customName = schedule.settings.customNameOrNull(prayer)
 
     fun label(context: Context): WallpaperLabel {
@@ -46,6 +48,13 @@ internal class WallpaperCountdown(schedule: PrayerSchedule) {
         val text = context.getString(R.string.prayer_countdown, name, format.formatMeasures(*duration.toTypedArray()))
         return WallpaperLabel(prayer, text)
     }
+}
+
+internal fun fitRect(w: Float, h: Float, image: Bitmap): RectF {
+    val scale = minOf(w / image.width, h / image.height)
+    val x = ((w - image.width * scale) / 2).coerceAtLeast(0f)
+    val y = ((h - image.height * scale) / 2).coerceAtLeast(0f)
+    return RectF(x, y, w - x, h - y)
 }
 
 internal fun cropRect(w: Float, h: Float, image: Bitmap, crop: Int): RectF {
@@ -107,7 +116,34 @@ internal fun Canvas.drawBackground(style: WallpaperStyle, image: Bitmap?, w: Flo
         drawNight(w, h)
     } else {
         drawColor(Color.BLACK)
-        drawBitmap(image, null, cropRect(w, h, image, style.crop), Paint(Paint.FILTER_BITMAP_FLAG))
+        val fit = style.background == Background.PHOTO && style.fitPhoto
+        val rect = if (fit) fitRect(w, h, image) else cropRect(w, h, image, style.crop)
+        if (fit && (rect.top > .5f || rect.left > .5f)) {
+            // Extend a subdued color sampled from each edge into the unused space.
+            // Draw the complete photo once, without stretching or clipping it.
+            val tall = rect.top > rect.left
+            fun edge(far: Boolean): Int {
+                val end = if (far) 1 else 0
+                var r = 0
+                var g = 0
+                var b = 0
+                for (i in 0 until 16) {
+                    val x = if (tall) image.width * i / 16 else (image.width - 1) * end
+                    val y = if (tall) (image.height - 1) * end else image.height * i / 16
+                    val color = image.getPixel(x, y)
+                    r += Color.red(color)
+                    g += Color.green(color)
+                    b += Color.blue(color)
+                }
+                return Color.rgb(r / 32, g / 32, b / 32)
+            }
+            val backdrop = Paint(Paint.DITHER_FLAG).apply {
+                shader = LinearGradient(0f, 0f, if (tall) 0f else w, if (tall) h else 0f,
+                    edge(false), edge(true), Shader.TileMode.CLAMP)
+            }
+            drawRect(0f, 0f, w, h, backdrop)
+        }
+        drawBitmap(image, null, rect, Paint(Paint.FILTER_BITMAP_FLAG))
         if (style.background != Background.PHOTO) drawColor(0x40000918)
     }
 }

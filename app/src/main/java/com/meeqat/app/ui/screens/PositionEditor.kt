@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -58,7 +59,9 @@ import com.meeqat.app.ui.theme.MutedIvory
 import com.meeqat.app.ui.theme.ObsidianCard
 import com.meeqat.app.ui.theme.SubtleBorder
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun PositionEditor(
@@ -75,6 +78,7 @@ internal fun PositionEditor(
     var trial by remember { mutableStateOf(false) }
     var clean by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
+    var holdAtTop by remember { mutableStateOf<Boolean?>(null) }
     val exit = {
         when {
             exact != null -> exact = null
@@ -135,7 +139,7 @@ internal fun PositionEditor(
                         androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()), style = Stroke(1.dp.toPx()))
                 }
                 if (!dragging && !trial && exact == null) {
-                    val dock = if (style.y > .57f) Alignment.TopCenter else Alignment.BottomCenter
+                    val dock = if (holdAtTop ?: (style.y > .57f)) Alignment.TopCenter else Alignment.BottomCenter
                     PositionTools(
                         modifier = Modifier.align(dock).windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp),
                         edit = { exact = frame },
@@ -143,6 +147,7 @@ internal fun PositionEditor(
                         clock = clock, alerts = alerts,
                         changeClock = { clock = PreviewClock.entries[(clock.ordinal + 1) % PreviewClock.entries.size] },
                         changeAlerts = { alerts = PreviewAlerts.entries[(alerts.ordinal + 1) % PreviewAlerts.entries.size] },
+                        holding = { held -> holdAtTop = if (held) style.y > .57f else null },
                         move = { dx, dy -> style = frame.move(style, dx, dy) },
                         center = { style = style.copy(x = .5f) },
                         preview = { clean = true },
@@ -165,37 +170,49 @@ internal fun PositionEditor(
 @Composable
 private fun PositionTools(
     modifier: Modifier, edit: () -> Unit, coordinates: String, clock: PreviewClock, alerts: PreviewAlerts,
-    changeClock: () -> Unit, changeAlerts: () -> Unit, move: (Float, Float) -> Unit,
+    changeClock: () -> Unit, changeAlerts: () -> Unit, holding: (Boolean) -> Unit, move: (Float, Float) -> Unit,
     center: () -> Unit, preview: () -> Unit, test: () -> Unit, cancel: () -> Unit, done: () -> Unit,
 ) {
     val shape = RoundedCornerShape(24.dp)
     Column(modifier.widthIn(max = 440.dp).fillMaxWidth()
+        // Participate in hit testing over the whole rectangle, including the border.
+        // This keeps the canvas sibling out of the gesture without stealing child input.
+        .testTag("positionTools").pointerInput(Unit) {
+            awaitPointerEventScope { while (true) awaitPointerEvent() }
+        }
         .background(ObsidianCard.copy(alpha = .97f), shape).border(1.dp, SubtleBorder, shape)
         .padding(horizontal = 8.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(cancel) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel), tint = IvoryText) }
-            Row(Modifier.weight(1f).clickable(onClick = edit).heightIn(min = 48.dp).testTag("coordinates"),
+            IconButton(cancel, Modifier.size(56.dp)) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel), tint = IvoryText) }
+            Row(Modifier.weight(1f).clickable(onClick = edit).heightIn(min = 56.dp).testTag("coordinates"),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(coordinates, fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = IvoryText)
                 Icon(Icons.Rounded.Edit, null, Modifier.padding(start = 6.dp).size(14.dp), tint = ChampagneGold)
             }
-            IconButton(preview) { Icon(Icons.Rounded.Visibility, stringResource(R.string.preview_scene), tint = IvoryText) }
-            FilledIconButton(done) { Icon(Icons.Rounded.Check, stringResource(R.string.done)) }
+            IconButton(preview, Modifier.size(56.dp)) { Icon(Icons.Rounded.Visibility, stringResource(R.string.preview_scene), tint = IvoryText) }
+            FilledIconButton(done, Modifier.size(52.dp)) { Icon(Icons.Rounded.Check, stringResource(R.string.done)) }
         }
         Text(stringResource(R.string.wall_drag), Modifier.padding(horizontal = 10.dp),
             style = MeeqatTypography.labelMedium, color = MutedIvory)
         // The arrows refer to physical screen coordinates, including in RTL languages.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                IconButton({ move(-1f, 0f) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.wall_left), tint = IvoryText) }
-                IconButton({ move(0f, -1f) }) { Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.wall_up), tint = IvoryText) }
-                IconButton(center) { Icon(Icons.Rounded.AlignHorizontalCenter, stringResource(R.string.wall_center), tint = ChampagneGold) }
-                IconButton({ move(0f, 1f) }) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.wall_down), tint = IvoryText) }
-                IconButton({ move(1f, 0f) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.wall_right), tint = IvoryText) }
+            for (step in listOf(1, 5)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("$step px", Modifier.width(48.dp).padding(start = 8.dp),
+                        style = MeeqatTypography.labelMedium, color = if (step == 1) IvoryText else ChampagneGold)
+                    val distance = step.toFloat()
+                    NudgeButton(R.string.wall_left, Icons.AutoMirrored.Rounded.KeyboardArrowLeft, step, holding) { move(-distance, 0f) }
+                    NudgeButton(R.string.wall_up, Icons.Rounded.KeyboardArrowUp, step, holding) { move(0f, -distance) }
+                    NudgeButton(R.string.wall_down, Icons.Rounded.KeyboardArrowDown, step, holding) { move(0f, distance) }
+                    NudgeButton(R.string.wall_right, Icons.AutoMirrored.Rounded.KeyboardArrowRight, step, holding) { move(distance, 0f) }
+                }
             }
         }
         HorizontalDivider(color = SubtleBorder)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(center, Modifier.size(56.dp)) {
+                Icon(Icons.Rounded.AlignHorizontalCenter, stringResource(R.string.wall_center), tint = ChampagneGold)
+            }
             ModeButton(when (clock) {
                 PreviewClock.SMALL -> Icons.Rounded.Schedule
                 PreviewClock.LARGE -> Icons.Rounded.AccessTimeFilled
@@ -212,8 +229,50 @@ private fun PositionTools(
 }
 
 @Composable
+private fun RowScope.NudgeButton(
+    direction: Int, icon: ImageVector, step: Int, holding: (Boolean) -> Unit, move: () -> Unit,
+) {
+    val moveNow by rememberUpdatedState(move)
+    val setHolding by rememberUpdatedState(holding)
+    var pressed by remember { mutableStateOf(false) }
+    val tint = if (step == 1) IvoryText else ChampagneGold
+    val name = stringResource(direction)
+    Box(Modifier.weight(1f).height(56.dp)
+        .background(if (pressed) tint.copy(alpha = .22f) else Color.Transparent, RoundedCornerShape(14.dp))
+        .semantics { contentDescription = if (step == 1) name else "$name · 5 px" }
+        // Clickable handles keyboard and accessibility. The inner gesture owns touch.
+        .clickable(role = Role.Button) { moveNow() }
+        .pointerInput(Unit) {
+            detectTapGestures(onPress = {
+                coroutineScope {
+                    pressed = true
+                    setHolding(true)
+                    var repeated = false
+                    val repeat = launch {
+                        delay(400)
+                        while (true) {
+                            repeated = true
+                            moveNow()
+                            delay(65)
+                        }
+                    }
+                    try {
+                        if (tryAwaitRelease() && !repeated) moveNow()
+                    } finally {
+                        repeat.cancel()
+                        pressed = false
+                        setHolding(false)
+                    }
+                }
+            })
+        }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(if (step == 1) 27.dp else 34.dp), tint = tint)
+    }
+}
+
+@Composable
 private fun RowScope.ModeButton(icon: ImageVector, title: Int, action: () -> Unit) {
-    TextButton(action, Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) {
+    TextButton(action, Modifier.weight(1f).heightIn(min = 56.dp), contentPadding = PaddingValues(2.dp)) {
         Icon(icon, null, Modifier.size(18.dp))
         Spacer(Modifier.width(5.dp))
         Text(stringResource(title), style = MeeqatTypography.labelMedium)

@@ -97,12 +97,12 @@ internal fun WallpaperEditor(settings: AppSettings) {
         return
     }
     val label = remember(snapshot, context) { WallpaperCountdown(snapshot).label(context) }
-    val artwork = style.background.artwork(snapshot.active.currentPrayer)
+    val artwork = style.background.artwork(snapshot.scenePeriod)
     val photo = style.background == Background.PHOTO
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selected ->
         if (selected != null) {
             uri = selected
-            draft = style.copy(background = Background.PHOTO, crop = 50)
+            draft = style.copy(background = Background.PHOTO, crop = 50, fitPhoto = true)
         }
     }
     var image by remember(style.background, artwork, uri) { mutableStateOf<Bitmap?>(null) }
@@ -155,7 +155,10 @@ internal fun WallpaperEditor(settings: AppSettings) {
     OutlinedButton({ placing = true }, Modifier.fillMaxWidth(), enabled = !saving) {
         Text(stringResource(R.string.wall_position))
     }
-    if (photo) Adjust(R.string.wall_crop, style.crop, 0..100) { draft = style.copy(crop = it) }
+    if (photo) {
+        ToggleSetting(stringResource(R.string.wall_fit), style.fitPhoto) { draft = style.copy(fitPhoto = it) }
+        if (!style.fitPhoto) Adjust(R.string.wall_crop, style.crop, 0..100) { draft = style.copy(crop = it) }
+    }
     Adjust(R.string.wall_size, style.size, 14..30) { draft = style.copy(size = it) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {

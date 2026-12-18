@@ -325,7 +325,8 @@
     <string name="wall_summary">اعرض الصلاة التالية والوقت المتبقي على خلفيتك.</string>
     <string name="wall_night">سماء الليل</string>
     <string name="wall_photo">اختر صورة</string>
-    <string name="wall_drag">اسحب في أي مكان أو انقر للتحديد. تحرك الأسهم النص بمقدار بكسل واحد. الساعة والتنبيهات تقريبية.</string>
+    <string name="wall_drag">انقر لتحديد الموضع أو اسحب للتحريك. اضغط مطولًا على السهم للتكرار. الساعة والتنبيهات تقريبية.</string>
+    <string name="wall_fit">إظهار الصورة كاملة</string>
     <string name="wall_position">موضع النص</string>
     <string name="wall_left">تحريك لليسار</string>
     <string name="wall_up">تحريك لأعلى</string>

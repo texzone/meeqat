@@ -128,7 +128,7 @@ class PrayerWallpaperService : WallpaperService() {
                             val schedule = withContext(Dispatchers.Default) { PrayerSchedule(app, Instant.now()) }
                             val timer = WallpaperCountdown(schedule)
                             val background = selected.background
-                            val artwork = background.artwork(schedule.active.currentPrayer)
+                            val artwork = background.artwork(schedule.scenePeriod)
                             val key = background to artwork
                             if (scene != key || style.photoRevision != selected.photoRevision) {
                                 image = try {

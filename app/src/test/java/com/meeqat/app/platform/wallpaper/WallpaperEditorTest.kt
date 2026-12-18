@@ -21,6 +21,8 @@ import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.ui.screens.WallpaperEditor
+import com.meeqat.app.ui.screens.PositionEditor
+import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.ui.theme.MeeqatTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -61,6 +63,45 @@ class WallpaperEditorTest {
         compose.onNodeWithContentDescription("Cancel").performClick()
         compose.onNodeWithText("Position text").performClick()
         assertEquals(initial, coords.fetchSemanticsNode().config[SemanticsProperties.Text])
+    }
+
+    @Test
+    fun panelBlocksBackgroundAndEachArrowRepeatsOnlyWhileHeld() {
+        compose.setContent {
+            MeeqatTheme {
+                PositionEditor(WallpaperStyle(x = .5f), null, WallpaperLabel(PrayerType.FAJR, "Fajr in 33 minutes"), {}, {})
+            }
+        }
+        fun coordinates() = Regex("[0-9]+").findAll(compose.onNodeWithTag("coordinates").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single().text).map { it.value.toInt() }.toList()
+        val start = coordinates()
+        compose.onNodeWithTag("positionTools").performTouchInput {
+            click(Offset(1f, height / 2f))
+            click(Offset(width - 2f, height / 2f))
+            swipe(Offset(1f, 1f), Offset(1f, height * .6f))
+        }
+        assertEquals(start, coordinates())
+        for (step in listOf(1, 5)) {
+            val suffix = if (step == 1) "" else " · 5 px"
+            val initial = coordinates()
+            for ((name, dx, dy) in listOf(Triple("right", 1, 0), Triple("down", 0, 1),
+                Triple("left", -1, 0), Triple("up", 0, -1))) {
+                val arrow = compose.onNodeWithContentDescription("Move $name$suffix")
+                val prev = coordinates()
+                arrow.performTouchInput { click(Offset(5f, height / 2f)) }
+                assertEquals(listOf(prev[0] + dx * step, prev[1] + dy * step), coordinates())
+            }
+            assertEquals(initial, coordinates())
+            val right = compose.onNodeWithContentDescription("Move right$suffix")
+            right.performTouchInput { down(center) }
+            compose.mainClock.advanceTimeBy(740)
+            right.performTouchInput { up() }
+            val end = coordinates()
+            assertTrue("Held arrow must repeat: $initial -> $end", end[0] - initial[0] >= 3 * step)
+            assertEquals(0, (end[0] - initial[0]) % step)
+            compose.mainClock.advanceTimeBy(350)
+            assertEquals(end, coordinates())
+        }
     }
 
     @Test

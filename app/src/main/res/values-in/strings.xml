@@ -325,7 +325,8 @@
     <string name="wall_summary">Tampilkan salat berikutnya dan hitung mundur di wallpaper.</string>
     <string name="wall_night">Langit malam</string>
     <string name="wall_photo">Pilih foto</string>
-    <string name="wall_drag">Seret atau ketuk untuk memosisikan teks. Panah menggeser 1 piksel. Jam dan notifikasi hanya perkiraan.</string>
+    <string name="wall_drag">Ketuk atau seret untuk mengatur posisi. Tahan panah untuk mengulang. Jam dan notifikasi hanya perkiraan.</string>
+    <string name="wall_fit">Tampilkan seluruh foto</string>
     <string name="wall_position">Atur posisi teks</string>
     <string name="wall_left">Geser ke kiri</string>
     <string name="wall_up">Geser ke atas</string>

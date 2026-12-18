@@ -181,6 +181,38 @@ class WallpaperTest {
     }
 
     @Test
+    fun completePhotoFitsAtNativeResolutionAndAcrossAspectRatios() {
+        val pixel = Bitmap.createBitmap(1280, 2856, Bitmap.Config.ARGB_8888)
+        assertEquals(RectF(0f, 0f, 1280f, 2856f), fitRect(1280f, 2856f, pixel))
+        val photo = Bitmap.createBitmap(1280, 960, Bitmap.Config.ARGB_8888)
+        assertEquals(RectF(0f, 318f, 432f, 642f), fitRect(432f, 960f, photo))
+        assertEquals(RectF(300f, 0f, 700f, 300f), fitRect(1000f, 300f, photo))
+        val result = Bitmap.createBitmap(432, 960, Bitmap.Config.ARGB_8888)
+        Canvas(photo).apply {
+            drawColor(Color.RED)
+            drawRect(640f, 0f, 1280f, 960f, android.graphics.Paint().apply { color = Color.GREEN })
+        }
+        val style = WallpaperStyle(background = Background.PHOTO)
+        Canvas(result).drawBackground(style, photo, 432f, 960f)
+        assertEquals(Color.RED, result.getPixel(1, 319))
+        assertEquals(Color.GREEN, result.getPixel(430, 640))
+        assertNotEquals(Color.RED, result.getPixel(0, 10))
+        Canvas(result).drawBackground(style.copy(fitPhoto = false), photo, 432f, 960f)
+        assertEquals(Color.RED, result.getPixel(0, 10))
+    }
+
+    @Test
+    fun wallpaperArtworkFollowsTheLastThirdOfTheNightWhileCountdownTargetsFajr() {
+        val third = times.lastThirdOfTheNight
+        val before = PrayerSchedule(settings, third.minusMillis(1))
+        val after = PrayerSchedule(settings, third)
+        assertEquals(PrayerType.ISHA, before.scenePeriod)
+        assertEquals(third, WallpaperCountdown(before).refreshAt)
+        assertEquals(PrayerType.QIYAM, after.scenePeriod)
+        assertEquals(PrayerType.FAJR, WallpaperCountdown(after).prayer)
+    }
+
+    @Test
     fun photoCropPansFromEdgeToEdgeWithoutStretching() {
         val photo = Bitmap.createBitmap(1280, 960, Bitmap.Config.ARGB_8888)
         assertEquals(RectF(0f, 0f, 1280f, 960f), cropRect(432f, 960f, photo, 0))
@@ -200,7 +232,8 @@ class WallpaperTest {
         val first = requireNotNull(context.loadWallpaperImage(saved.background, null))
         assertTrue(Color.red(first.getPixel(20, 20)) > 240)
         photo.eraseColor(Color.BLUE)
-        context.saveWallpaper(style, photo)
+        context.saveWallpaper(style.copy(fitPhoto = false), photo)
+        assertFalse(context.wallpaperStyles().first().fitPhoto)
         assertNotEquals(saved.photoRevision, context.wallpaperStyles().first().photoRevision)
         val replacement = requireNotNull(context.loadWallpaperImage(saved.background, null))
         assertTrue(Color.blue(replacement.getPixel(20, 20)) > 240)

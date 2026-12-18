@@ -1,5 +1,7 @@
 package com.meeqat.app.ui.screens
 
+import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.annotation.DrawableRes
@@ -56,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,7 +66,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -114,6 +116,21 @@ internal data class TodayScene(val theme: TodayTheme, val prayer: PrayerType) {
     }
 }
 
+// The app and live wallpaper use the same 1440 × 3200 nodpi assets. Decode
+// smaller versions for preview cards and smaller displays without bundling copies.
+internal fun Resources.decodeScene(@DrawableRes key: Int, thumbnail: Boolean = false): Bitmap {
+    val metrics = displayMetrics
+    val shortEdge = minOf(metrics.widthPixels, metrics.heightPixels)
+    val longEdge = maxOf(metrics.widthPixels, metrics.heightPixels)
+    return BitmapFactory.decodeResource(this, key, BitmapFactory.Options().apply {
+        inSampleSize = when {
+            thumbnail -> 4
+            shortEdge <= 720 && longEdge <= 1600 -> 2
+            else -> 1
+        }
+    })
+}
+
 // Only the Themes page supplies these images. Its swatches and miniature screens
 // share each decode and release the preview cache when the page leaves composition.
 private val LocalPreviewArt = compositionLocalOf<Map<TodayTheme, ImageBitmap>?> { null }
@@ -127,7 +144,7 @@ private fun rememberPreviewArt(period: PrayerType): Map<TodayTheme, ImageBitmap>
         images = withContext(Dispatchers.Default) {
             TodayTheme.entries.associateWith { theme ->
                 val key = TodayScene(theme, period).artwork
-                cache.get(key) ?: BitmapFactory.decodeResource(resources, key).asImageBitmap().also {
+                cache.get(key) ?: resources.decodeScene(key, thumbnail = true).asImageBitmap().also {
                     it.prepareToDraw()
                     cache.put(key, it)
                 }
@@ -148,13 +165,18 @@ internal fun SceneBackground(scene: TodayScene, modifier: Modifier = Modifier) {
         }
         return
     }
-    Crossfade(targetState = scene, modifier = modifier, animationSpec = tween(650), label = "Prayer scene") { target ->
-        Image(
-            painter = painterResource(target.artwork),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
+    val resources = LocalContext.current.resources
+    var current by remember(resources) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(scene.artwork, resources) {
+        current = withContext(Dispatchers.IO) {
+            resources.decodeScene(scene.artwork).asImageBitmap().also { it.prepareToDraw() }
+        }
+    }
+    Crossfade(current, modifier, tween(650), label = "Prayer scene") { bitmap ->
+        if (bitmap != null) {
+            Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High)
+        }
     }
 }
 

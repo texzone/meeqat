@@ -325,7 +325,8 @@
     <string name="wall_summary">Nächstes Gebet und Countdown im Hintergrund anzeigen.</string>
     <string name="wall_night">Nachthimmel</string>
     <string name="wall_photo">Foto wählen</string>
-    <string name="wall_drag">Ziehen oder tippen. Pfeile bewegen den Text um 1 Pixel. Uhr und Meldungen sind Näherungen.</string>
+    <string name="wall_drag">Tippen oder ziehen. Halte einen Pfeil für mehrere Schritte gedrückt. Uhr und Hinweise sind Näherungen.</string>
+    <string name="wall_fit">Ganzes Foto anzeigen</string>
     <string name="wall_position">Text platzieren</string>
     <string name="wall_left">Nach links</string>
     <string name="wall_up">Nach oben</string>

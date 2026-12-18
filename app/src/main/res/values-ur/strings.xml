@@ -325,7 +325,8 @@
     <string name="wall_summary">وال پیپر پر اگلی نماز اور باقی وقت دیکھیں۔</string>
     <string name="wall_night">رات کا آسمان</string>
     <string name="wall_photo">تصویر منتخب کریں</string>
-    <string name="wall_drag">کہیں بھی گھسیٹیں یا ٹیپ کریں۔ تیر سے ایک پکسل حرکت ہوتی ہے۔ گھڑی اور اطلاعات کی جگہ تخمینی ہے۔</string>
+    <string name="wall_drag">ٹیپ کریں یا گھسیٹیں۔ بار بار حرکت کے لیے تیر دبائے رکھیں۔ گھڑی اور اطلاعات کی جگہ تخمینی ہے۔</string>
+    <string name="wall_fit">مکمل تصویر دکھائیں</string>
     <string name="wall_position">عبارت کی جگہ</string>
     <string name="wall_left">بائیں منتقل کریں</string>
     <string name="wall_up">اوپر منتقل کریں</string>

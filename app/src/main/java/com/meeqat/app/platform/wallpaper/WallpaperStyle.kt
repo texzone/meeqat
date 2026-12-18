@@ -19,6 +19,7 @@ import com.meeqat.app.R
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.ui.screens.TodayScene
+import com.meeqat.app.ui.screens.decodeScene
 import java.io.File
 import java.io.Serializable
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,7 @@ internal data class WallpaperStyle(
     val gold: Boolean = false,
     val photoRevision: Int = 0,
     val inset: Float = .05f,
+    val fitPhoto: Boolean = true,
 ) : Serializable
 
 private val Context.wallpaperStore by preferencesDataStore("wallpaper")
@@ -53,6 +55,7 @@ private val sceneKey = stringPreferencesKey("scene")
 private val xKey = floatPreferencesKey("horizontal_bias")
 private val yKey = floatPreferencesKey("vertical_center")
 private val insetKey = floatPreferencesKey("horizontal_inset")
+private val fitKey = booleanPreferencesKey("fit_photo")
 private val cropKey = intPreferencesKey("crop")
 private val sizeKey = intPreferencesKey("size")
 private val serifKey = booleanPreferencesKey("serif")
@@ -72,6 +75,8 @@ internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
         serif = prefs[serifKey] ?: false, gold = prefs[goldKey] ?: false,
         photoRevision = prefs[revisionKey] ?: 0,
         inset = prefs[insetKey] ?: defaults.inset,
+        // Keep the framing of a previously saved wallpaper until the user changes it.
+        fitPhoto = prefs[fitKey] ?: (prefs[sceneKey] != Background.PHOTO.name),
     )
 }
 
@@ -81,7 +86,7 @@ internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?
     if (style.background == Background.PHOTO && photo != null) {
         val stream = file.startWrite()
         try {
-            check(photo.compress(Bitmap.CompressFormat.JPEG, 94, stream))
+            check(photo.compress(Bitmap.CompressFormat.JPEG, 98, stream))
             file.finishWrite(stream)
         } catch (error: Exception) {
             file.failWrite(stream)
@@ -94,6 +99,7 @@ internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?
         it[yKey] = style.y
         it[insetKey] = style.inset
         it[cropKey] = style.crop
+        it[fitKey] = style.fitPhoto
         it[sizeKey] = style.size
         it[serifKey] = style.serif
         it[goldKey] = style.gold
@@ -106,24 +112,23 @@ internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?
 internal suspend fun Context.loadWallpaperImage(background: Background, artwork: Int?, uri: Uri? = null): Bitmap? =
     withContext(Dispatchers.IO) {
         when {
-            artwork != null -> BitmapFactory.decodeResource(resources, artwork)
+            artwork != null -> resources.decodeScene(artwork)
             background != Background.PHOTO -> null
             uri == null -> photoFile.openRead().use { BitmapFactory.decodeStream(it) }
             else -> decodePhoto(uri)
         }
     }
 
-private const val MAX_EDGE = 2560
+private const val MAX_EDGE = 3840
+private const val MAX_PIXELS = 6_000_000L
 
 private fun Context.decodePhoto(uri: Uri): Bitmap {
     require(uri.scheme == "content")
     if (Build.VERSION.SDK_INT >= 28) {
         return ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
-            val edge = maxOf(info.size.width, info.size.height)
-            if (edge > MAX_EDGE) decoder.setTargetSize(
-                (info.size.width * MAX_EDGE.toLong() / edge).toInt().coerceAtLeast(1),
-                (info.size.height * MAX_EDGE.toLong() / edge).toInt().coerceAtLeast(1),
-            )
+            val (w, h) = info.size.let { it.width to it.height }
+            val scale = minOf(MAX_EDGE.toDouble() / maxOf(w, h), kotlin.math.sqrt(MAX_PIXELS.toDouble() / w / h))
+            if (scale < 1) decoder.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
     }
@@ -132,7 +137,9 @@ private fun Context.decodePhoto(uri: Uri): Bitmap {
     decode()
     options.inJustDecodeBounds = false
     options.inSampleSize = 1
-    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > MAX_EDGE) options.inSampleSize *= 2
+    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > MAX_EDGE ||
+        (options.outWidth.toLong() / options.inSampleSize) * (options.outHeight / options.inSampleSize) > MAX_PIXELS
+    ) options.inSampleSize *= 2
     val bitmap = requireNotNull(decode())
     val exif = contentResolver.openInputStream(uri)?.use { ExifInterface(it) } ?: return bitmap
     val transform = Matrix().apply {

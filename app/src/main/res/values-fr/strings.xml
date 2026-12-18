@@ -325,7 +325,8 @@
     <string name="wall_summary">Affichez la prochaine prière et le compte à rebours en arrière-plan.</string>
     <string name="wall_night">Ciel nocturne</string>
     <string name="wall_photo">Choisir une photo</string>
-    <string name="wall_drag">Glissez ou touchez pour placer le texte. Les flèches déplacent de 1 pixel. Horloge et alertes approximatives.</string>
+    <string name="wall_drag">Touchez ou faites glisser. Maintenez une flèche pour répéter. Horloge et alertes approximatives.</string>
+    <string name="wall_fit">Afficher la photo entière</string>
     <string name="wall_position">Placer le texte</string>
     <string name="wall_left">À gauche</string>
     <string name="wall_up">Monter</string>
