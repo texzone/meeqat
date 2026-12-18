@@ -4,7 +4,7 @@
     <string name="tab_today">Hari Ini</string>
     <string name="tab_alarms">Penggera</string>
     <string name="tab_qibla">Kiblat</string>
-    <string name="tab_calendar">Kalendar</string>
+    <string name="timetable_title">Jadual waktu solat</string>
     <string name="prayer_fajr">Subuh</string>
     <string name="prayer_sunrise">Syuruk</string>
     <string name="prayer_dhuhr">Zohor</string>

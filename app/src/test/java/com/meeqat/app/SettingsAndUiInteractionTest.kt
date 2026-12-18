@@ -120,7 +120,7 @@ class SettingsAndUiInteractionTest {
                     onSaveGithubToken = {},
                     onCheckUpdatesNow = { checked = true },
                     onDownloadUpdate = {},
-                    onClose = {},
+                    bottomPadding = 86.dp,
                 )
             }
         }
@@ -297,7 +297,7 @@ class SettingsAndUiInteractionTest {
                         isAthanPlaying = false,
                         onStopAthan = {},
                         onOpenLocation = { activeTab = 4 },
-                        onOpenSettings = {},
+                        onOpenTimetable = { activeTab = 3 },
                         onOpenAlarms = { activeTab = 1 },
                         onUpdateHijri = { _, _ -> },
                         onTogglePrayerSound = { _, _ -> },
@@ -331,7 +331,7 @@ class SettingsAndUiInteractionTest {
                         onExportPdf = { _, _ -> },
                         onSyncCalendar = { _, _, _, _ -> },
                         onRemoveCalendar = {},
-                        bottomPadding = 80.dp,
+                        onBack = { activeTab = 0 },
                     )
                     else -> LocationScreen(
                         currentLocation = settings.location,
@@ -348,14 +348,16 @@ class SettingsAndUiInteractionTest {
         }
 
         composeRule.onNodeWithText("Meeqat").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Settings").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Timetable").performClick()
+        composeRule.onNodeWithText(context.getString(R.string.timetable_title)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.onNodeWithContentDescription("Location").performClick()
         composeRule.onNodeWithText(context.getString(R.string.location)).assertIsDisplayed()
         composeRule.runOnIdle { activeTab = 1 }
         composeRule.onNodeWithText(context.getString(R.string.prayer_alarms_title)).assertIsDisplayed()
         composeRule.runOnIdle { activeTab = 2 }
         composeRule.onNodeWithText("Qibla Astrolabe").assertIsDisplayed()
-        composeRule.runOnIdle { activeTab = 3 }
-        composeRule.onNodeWithText(context.getString(R.string.timetable_title)).assertIsDisplayed()
     }
 
     private fun tapSetting(label: String) {

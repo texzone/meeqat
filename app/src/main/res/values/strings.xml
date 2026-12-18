@@ -4,7 +4,6 @@
     <string name="tab_today">Today</string>
     <string name="tab_alarms">Alarms</string>
     <string name="tab_qibla">Qibla</string>
-    <string name="tab_calendar">Calendar</string>
     <string name="prayer_fajr">Fajr</string>
     <string name="prayer_sunrise">Sunrise</string>
     <string name="prayer_dhuhr">Dhuhr</string>

@@ -4,7 +4,7 @@
     <string name="tab_today">آج</string>
     <string name="tab_alarms">الارم</string>
     <string name="tab_qibla">قبلہ</string>
-    <string name="tab_calendar">کیلنڈر</string>
+    <string name="timetable_title">اوقات نماز</string>
     <string name="prayer_fajr">فجر</string>
     <string name="prayer_sunrise">طلوع آفتاب</string>
     <string name="prayer_dhuhr">ظہر</string>

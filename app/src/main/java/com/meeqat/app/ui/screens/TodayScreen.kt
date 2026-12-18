@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,10 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -116,7 +115,7 @@ fun TodayScreen(
     isAthanPlaying: Boolean,
     onStopAthan: () -> Unit,
     onOpenLocation: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenTimetable: () -> Unit,
     onOpenAlarms: () -> Unit,
     onUpdateHijri: (HijriCalendarMode?, Int?) -> Unit,
     onTogglePrayerSound: (PrayerType, Boolean) -> Unit,
@@ -258,25 +257,18 @@ fun TodayScreen(
                             Icon(Icons.Rounded.StopCircle, contentDescription = "Stop Audio", tint = ChampagneGold)
                         }
                     }
-                    Box {
-                        IconButton(
-                            onClick = onOpenSettings,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(ObsidianCard)
-                                .border(1.dp, SubtleBorder, CircleShape),
-                        ) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = IvoryText)
-                        }
-                        if (!settings.availableUpdateTag.isNullOrBlank()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .align(Alignment.TopEnd)
-                                    .clip(CircleShape)
-                                    .background(ChampagneGold),
-                            )
-                        }
+                    IconButton(
+                        onClick = onOpenTimetable,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(ObsidianCard)
+                            .border(1.dp, SubtleBorder, CircleShape),
+                    ) {
+                        Icon(
+                            Icons.Rounded.CalendarMonth,
+                            contentDescription = stringResource(com.meeqat.app.R.string.timetable_title),
+                            tint = IvoryText,
+                        )
                     }
                 }
             }

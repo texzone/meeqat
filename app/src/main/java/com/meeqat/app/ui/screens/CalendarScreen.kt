@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
@@ -47,6 +49,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -66,7 +69,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -102,6 +104,7 @@ private data class MonthScheduleBlock(
     val rows: List<Triple<LocalDate, DailyPrayerTimes, Boolean>>,
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CalendarScreen(
     settings: AppSettings,
@@ -109,7 +112,7 @@ fun CalendarScreen(
     onExportPdf: ((PrayerType) -> String, (File) -> Unit) -> Unit,
     onSyncCalendar: (Set<PrayerType>, Int, Int?, (PrayerType) -> String) -> Unit,
     onRemoveCalendar: () -> Unit,
-    bottomPadding: Dp,
+    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val zone = settings.location.zoneId
@@ -161,13 +164,24 @@ fun CalendarScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianDeep),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPadding + 20.dp),
+            .background(ObsidianDeep)
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        stickyHeader {
+            Row(
+                modifier = Modifier.fillMaxWidth().background(ObsidianDeep).padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ChampagneGold)
+                }
+                Text(stringResource(R.string.timetable_title), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
+            }
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.timetable_title), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
                 Text(
                     text = "13-month schedule for ${settings.location.name}",
                     style = MeeqatTypography.labelSmall,

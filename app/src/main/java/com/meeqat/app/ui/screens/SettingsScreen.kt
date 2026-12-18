@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,7 +32,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Language
@@ -75,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meeqat.app.BuildConfig
@@ -131,7 +130,7 @@ fun SettingsScreen(
     onSaveGithubToken: (String) -> Unit,
     onCheckUpdatesNow: () -> Unit,
     onDownloadUpdate: (GitHubReleaseInfo) -> Unit,
-    onClose: () -> Unit,
+    bottomPadding: Dp,
 ) {
     var section by rememberSaveable(focusUpdates) { mutableStateOf(if (focusUpdates) Section.UPDATES else null) }
     var prayer by rememberSaveable(focusUpdates) { mutableStateOf<PrayerType?>(null) }
@@ -156,7 +155,7 @@ fun SettingsScreen(
         else -> stringResource(section?.title ?: R.string.settings)
     }
     Column(
-        modifier = Modifier.fillMaxSize().background(ObsidianDeep).navigationBarsPadding().imePadding()
+        modifier = Modifier.fillMaxSize().background(ObsidianDeep).imePadding()
             .padding(horizontal = 18.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -170,11 +169,10 @@ fun SettingsScreen(
                 style = if (section == null) MeeqatTypography.displaySerif else MeeqatTypography.headlineSerif,
                 color = IvoryText, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Close", tint = IvoryText) }
         }
         key(section, prayer) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = bottomPadding + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (section) {

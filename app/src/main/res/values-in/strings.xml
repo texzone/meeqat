@@ -4,7 +4,6 @@
     <string name="tab_today">Hari Ini</string>
     <string name="tab_alarms">Alarm</string>
     <string name="tab_qibla">Kiblat</string>
-    <string name="tab_calendar">Kalender</string>
     <string name="prayer_fajr">Subuh</string>
     <string name="prayer_sunrise">Terbit</string>
     <string name="prayer_dhuhr">Dzuhur</string>

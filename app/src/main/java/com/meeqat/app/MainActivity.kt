@@ -11,7 +11,6 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,15 +21,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
@@ -51,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.meeqat.app.ui.MeeqatViewModel
@@ -73,7 +76,7 @@ private enum class MeeqatTab(val labelRes: Int, val icon: ImageVector) {
     TODAY(R.string.tab_today, Icons.Rounded.WbTwilight),
     ALARMS(R.string.tab_alarms, Icons.Rounded.Alarm),
     QIBLA(R.string.tab_qibla, Icons.Rounded.Explore),
-    CALENDAR(R.string.tab_calendar, Icons.Rounded.CalendarMonth),
+    SETTINGS(R.string.settings, Icons.Rounded.Settings),
 }
 
 private enum class DeepLinkTarget { NONE, OPEN_UPDATES, OPEN_ALARMS }
@@ -152,38 +155,29 @@ private fun MeeqatRootApp(
     val deepLink by deepLinkFlow.collectAsState()
 
     var currentTab by rememberSaveable { mutableStateOf(MeeqatTab.TODAY) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showTimetable by rememberSaveable { mutableStateOf(false) }
     var focusUpdates by rememberSaveable { mutableStateOf(false) }
     var showLocation by rememberSaveable { mutableStateOf(false) }
-    val setup = settings.needsLocationSetup && !showSettings && currentTab == MeeqatTab.TODAY
+    val setup = settings.needsLocationSetup && currentTab == MeeqatTab.TODAY && !showTimetable
+    val updateAvailable = !settings.availableUpdateTag.isNullOrBlank()
     val closeLocation = {
         if (setup) viewModel.dismissLocationSetup()
         showLocation = false
     }
 
     LaunchedEffect(deepLink) {
-        when (deepLink) {
-            DeepLinkTarget.OPEN_UPDATES -> {
-                showLocation = false
-                focusUpdates = true
-                showSettings = true
-                deepLinkFlow.value = DeepLinkTarget.NONE
-            }
-            DeepLinkTarget.OPEN_ALARMS -> {
-                showLocation = false
-                showSettings = false
-                currentTab = MeeqatTab.ALARMS
-                deepLinkFlow.value = DeepLinkTarget.NONE
-            }
-            DeepLinkTarget.NONE -> Unit
-        }
+        if (deepLink == DeepLinkTarget.NONE) return@LaunchedEffect
+        showLocation = false
+        showTimetable = false
+        focusUpdates = deepLink == DeepLinkTarget.OPEN_UPDATES
+        currentTab = if (focusUpdates) MeeqatTab.SETTINGS else MeeqatTab.ALARMS
+        deepLinkFlow.value = DeepLinkTarget.NONE
     }
 
-    // Native Back navigation from Settings & Location modals back to main tabs
     BackHandler(enabled = showLocation || setup, onBack = closeLocation)
-    BackHandler(enabled = !showLocation && showSettings) {
-        viewModel.stopPreviewAudio()
-        showSettings = false
+    BackHandler(enabled = showTimetable) { showTimetable = false }
+    BackHandler(enabled = !showLocation && currentTab == MeeqatTab.SETTINGS) {
+        currentTab = MeeqatTab.TODAY
         focusUpdates = false
     }
 
@@ -195,7 +189,7 @@ private fun MeeqatRootApp(
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(currentTab) {
         onDispose { viewModel.stopPreviewAudio() }
     }
 
@@ -221,30 +215,13 @@ private fun MeeqatRootApp(
                 onClose = closeLocation,
             )
 
-            showSettings -> SettingsScreen(
+            showTimetable -> CalendarScreen(
                 settings = settings,
-                reliability = reliability,
-                updaterState = updaterState,
-                hasSavedToken = hasSavedToken,
-                focusUpdates = focusUpdates,
-                onRefreshReliability = viewModel::refreshReliability,
-                onOpenLocation = { showLocation = true },
-                onUpdateSettings = viewModel::updateSettingsAndReschedule,
-                onUpdatePrayerNotification = viewModel::updatePrayerNotification,
-                onToggleSilentMode = viewModel::toggleGlobalSilentMode,
-                onPreviewSound = viewModel::previewSound,
-                onImportCustomAudio = viewModel::importCustomAudio,
-                onSetLanguage = viewModel::setAppLanguage,
-                onTestAlarm5s = viewModel::scheduleTestAlarm5s,
-                onTestAthan5s = viewModel::scheduleTestAthan5s,
-                onSaveGithubToken = viewModel::saveGithubToken,
-                onCheckUpdatesNow = viewModel::checkForUpdatesNow,
-                onDownloadUpdate = viewModel::downloadUpdate,
-                onClose = {
-                    viewModel.stopPreviewAudio()
-                    showSettings = false
-                    focusUpdates = false
-                },
+                onExportCsv = viewModel::exportCsv,
+                onExportPdf = viewModel::exportPdf,
+                onSyncCalendar = viewModel::syncCalendar,
+                onRemoveCalendar = viewModel::removeSyncedCalendar,
+                onBack = { showTimetable = false },
             )
 
             else -> {
@@ -257,10 +234,7 @@ private fun MeeqatRootApp(
                         isAthanPlaying = isAthanPlaying,
                         onStopAthan = viewModel::stopPlayingAthan,
                         onOpenLocation = { showLocation = true },
-                        onOpenSettings = {
-                            focusUpdates = !settings.availableUpdateTag.isNullOrBlank()
-                            showSettings = true
-                        },
+                        onOpenTimetable = { showTimetable = true },
                         onOpenAlarms = { currentTab = MeeqatTab.ALARMS },
                         onUpdateHijri = viewModel::updateHijri,
                         onTogglePrayerSound = { p, on ->
@@ -305,19 +279,38 @@ private fun MeeqatRootApp(
                         bottomPadding = bottomNavClearance,
                     )
 
-                    MeeqatTab.CALENDAR -> CalendarScreen(
+                    MeeqatTab.SETTINGS -> SettingsScreen(
                         settings = settings,
-                        onExportCsv = viewModel::exportCsv,
-                        onExportPdf = viewModel::exportPdf,
-                        onSyncCalendar = viewModel::syncCalendar,
-                        onRemoveCalendar = viewModel::removeSyncedCalendar,
+                        reliability = reliability,
+                        updaterState = updaterState,
+                        hasSavedToken = hasSavedToken,
+                        focusUpdates = focusUpdates,
+                        onRefreshReliability = viewModel::refreshReliability,
+                        onOpenLocation = { showLocation = true },
+                        onUpdateSettings = viewModel::updateSettingsAndReschedule,
+                        onUpdatePrayerNotification = viewModel::updatePrayerNotification,
+                        onToggleSilentMode = viewModel::toggleGlobalSilentMode,
+                        onPreviewSound = viewModel::previewSound,
+                        onImportCustomAudio = viewModel::importCustomAudio,
+                        onSetLanguage = viewModel::setAppLanguage,
+                        onTestAlarm5s = viewModel::scheduleTestAlarm5s,
+                        onTestAthan5s = viewModel::scheduleTestAthan5s,
+                        onSaveGithubToken = viewModel::saveGithubToken,
+                        onCheckUpdatesNow = viewModel::checkForUpdatesNow,
+                        onDownloadUpdate = viewModel::downloadUpdate,
                         bottomPadding = bottomNavClearance,
                     )
                 }
 
                 FloatingGlassNavBar(
                     selected = currentTab,
-                    onSelect = { currentTab = it },
+                    updateAvailable = updateAvailable,
+                    onSelect = { tab ->
+                        if (tab != currentTab) {
+                            focusUpdates = tab == MeeqatTab.SETTINGS && updateAvailable
+                            currentTab = tab
+                        }
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -339,12 +332,14 @@ private fun MeeqatRootApp(
 @Composable
 private fun FloatingGlassNavBar(
     selected: MeeqatTab,
+    updateAvailable: Boolean,
     onSelect: (MeeqatTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .selectableGroup()
             .clip(CircleShape)
             .background(GlassSurface)
             .border(1.dp, SubtleBorder, CircleShape)
@@ -359,16 +354,24 @@ private fun FloatingGlassNavBar(
                     .then(if (isSelected) Modifier.weight(1f, fill = false) else Modifier)
                     .clip(CircleShape)
                     .background(if (isSelected) ChampagneGold else Color.Transparent)
-                    .clickable { onSelect(tab) }
+                    .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
                     .padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = stringResource(tab.labelRes),
-                    tint = if (isSelected) ObsidianDeep else MutedIvory,
-                    modifier = Modifier.size(20.dp),
-                )
+                Box {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = stringResource(tab.labelRes),
+                        tint = if (isSelected) ObsidianDeep else MutedIvory,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    if (tab == MeeqatTab.SETTINGS && updateAvailable) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(8.dp)
+                                .background(if (isSelected) ObsidianDeep else ChampagneGold, CircleShape),
+                        )
+                    }
+                }
                 if (isSelected) {
                     Spacer(Modifier.width(6.dp))
                     Text(
