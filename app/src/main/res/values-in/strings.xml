@@ -30,4 +30,17 @@
     <string name="widget_now">Kini · %s</string>
     <string name="widget_in">dalam %s</string>
     <string name="acknowledge">Konfirmasi</string>
+    <string name="themes_title">Tema</string>
+    <string name="theme_lakeside">Tepi danau</string>
+    <string name="theme_architecture">Arsitektur</string>
+    <string name="theme_lakeside_summary">Lihat tujuh waktu di tepi danau.</string>
+    <string name="theme_architecture_summary">Geser ke atas untuk melihat semua waktu.</string>
+    <string name="living_sky">Langit dinamis</string>
+    <string name="living_sky_description">Pemandangan berubah sepanjang hari. Nonaktifkan untuk mempertahankan suasana malam.</string>
+    <string name="all_prayer_times">Semua waktu salat</string>
+    <string name="prayer_countdown">%1$s dalam %2$s</string>
+    <string name="preview_scene">Pratinjau</string>
+    <string name="previous_scene">Pemandangan sebelumnya</string>
+    <string name="next_scene">Pemandangan berikutnya</string>
+    <string name="islamic_midnight">Tengah malam syar’i</string>
 </resources>

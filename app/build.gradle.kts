@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     val defaultGithubRepo = providers.gradleProperty("meeqatGithubRepo").orNull?.trim().orEmpty().ifBlank { "texzone/meeqat" }
-    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.6"
+    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.7"
     val releaseVersionCode = (project.findProperty("meeqatVersionCode") as String?)?.toIntOrNull() ?: 1
 
     defaultConfig {

@@ -93,4 +93,17 @@
     <string name="qibla_turn_right">Turn right</string>
     <string name="qibla_turn_left">Turn left</string>
     <string name="system_language">System</string>
+    <string name="themes_title">Themes</string>
+    <string name="theme_lakeside">Lakeside</string>
+    <string name="theme_architecture">Architecture</string>
+    <string name="theme_lakeside_summary">See all seven times over the lake.</string>
+    <string name="theme_architecture_summary">Swipe up to see all prayer times.</string>
+    <string name="living_sky">Living sky</string>
+    <string name="living_sky_description">Change scenes throughout the day. Turn off to keep the night scene.</string>
+    <string name="all_prayer_times">All prayer times</string>
+    <string name="prayer_countdown">%1$s in %2$s</string>
+    <string name="preview_scene">Preview</string>
+    <string name="previous_scene">Previous scene</string>
+    <string name="next_scene">Next scene</string>
+    <string name="islamic_midnight">Islamic midnight</string>
 </resources>

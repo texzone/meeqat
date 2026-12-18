@@ -31,4 +31,17 @@
     <string name="widget_now">ابھی · %s</string>
     <string name="widget_in">%s بعد</string>
     <string name="acknowledge">تصدیق کریں</string>
+    <string name="themes_title">تھیمز</string>
+    <string name="theme_lakeside">جھیل کا کنارہ</string>
+    <string name="theme_architecture">فن تعمیر</string>
+    <string name="theme_lakeside_summary">جھیل کے منظر پر ساتوں اوقات دیکھیں۔</string>
+    <string name="theme_architecture_summary">تمام اوقات دیکھنے کے لیے اوپر سوائپ کریں۔</string>
+    <string name="living_sky">بدلتا آسمان</string>
+    <string name="living_sky_description">دن بھر منظر بدلتا ہے۔ رات کا منظر برقرار رکھنے کے لیے اسے بند کریں۔</string>
+    <string name="all_prayer_times">نماز کے تمام اوقات</string>
+    <string name="prayer_countdown">%1$s میں %2$s باقی</string>
+    <string name="preview_scene">پیش منظر</string>
+    <string name="previous_scene">پچھلا منظر</string>
+    <string name="next_scene">اگلا منظر</string>
+    <string name="islamic_midnight">شرعی نصف شب</string>
 </resources>

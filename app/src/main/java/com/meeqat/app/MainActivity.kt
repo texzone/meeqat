@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -56,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.meeqat.app.ui.MeeqatViewModel
 import com.meeqat.app.ui.screens.AlarmsScreen
 import com.meeqat.app.ui.screens.CalendarScreen
@@ -65,6 +67,7 @@ import com.meeqat.app.ui.screens.SettingsScreen
 import com.meeqat.app.ui.screens.TodayScreen
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.GlassSurface
+import com.meeqat.app.ui.theme.IvoryText
 import com.meeqat.app.ui.theme.MeeqatTheme
 import com.meeqat.app.ui.theme.MeeqatTypography
 import com.meeqat.app.ui.theme.MutedIvory
@@ -195,12 +198,13 @@ private fun MeeqatRootApp(
 
     val sysNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomNavClearance = 86.dp + sysNavBottom
+    val onToday = currentTab == MeeqatTab.TODAY && !showLocation && !setup && !showTimetable
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianDeep)
-            .statusBarsPadding(),
+            .then(if (onToday) Modifier else Modifier.statusBarsPadding()),
     ) {
         when {
             showLocation || setup -> LocationScreen(
@@ -287,6 +291,7 @@ private fun MeeqatRootApp(
                         focusUpdates = focusUpdates,
                         onRefreshReliability = viewModel::refreshReliability,
                         onOpenLocation = { showLocation = true },
+                        onSelectTheme = viewModel::selectTodayTheme,
                         onUpdateSettings = viewModel::updateSettingsAndReschedule,
                         onUpdatePrayerNotification = viewModel::updatePrayerNotification,
                         onToggleSilentMode = viewModel::toggleGlobalSilentMode,
@@ -302,7 +307,7 @@ private fun MeeqatRootApp(
                     )
                 }
 
-                FloatingGlassNavBar(
+                MeeqatNavBar(
                     selected = currentTab,
                     updateAvailable = updateAvailable,
                     onSelect = { tab ->
@@ -314,7 +319,7 @@ private fun MeeqatRootApp(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                        .padding(horizontal = if (onToday) 8.dp else 20.dp, vertical = 14.dp),
                 )
             }
         }
@@ -330,40 +335,38 @@ private fun MeeqatRootApp(
 }
 
 @Composable
-private fun FloatingGlassNavBar(
+private fun MeeqatNavBar(
     selected: MeeqatTab,
     updateAvailable: Boolean,
     onSelect: (MeeqatTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val onToday = selected == MeeqatTab.TODAY
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .clip(CircleShape)
-            .background(GlassSurface)
-            .border(1.dp, SubtleBorder, CircleShape)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth().selectableGroup().then(
+            if (onToday) Modifier else Modifier.clip(CircleShape).background(GlassSurface)
+                .border(1.dp, SubtleBorder, CircleShape).padding(8.dp),
+        ),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MeeqatTab.entries.forEach { tab ->
             val isSelected = tab == selected
-            Row(
-                modifier = Modifier
-                    .then(if (isSelected) Modifier.weight(1f, fill = false) else Modifier)
-                    .clip(CircleShape)
-                    .background(if (isSelected) ChampagneGold else Color.Transparent)
-                    .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
-                    .padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            val label = stringResource(tab.labelRes)
+            val tint = when {
+                onToday && isSelected -> ChampagneGold
+                onToday -> IvoryText
+                isSelected -> ObsidianDeep
+                else -> MutedIvory
+            }
+            val button = Modifier.selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
+            val icon: @Composable () -> Unit = {
                 Box {
                     Icon(
                         imageVector = tab.icon,
-                        contentDescription = stringResource(tab.labelRes),
-                        tint = if (isSelected) ObsidianDeep else MutedIvory,
-                        modifier = Modifier.size(20.dp),
+                        contentDescription = label,
+                        tint = tint,
+                        modifier = Modifier.size(if (onToday) 25.dp else 20.dp),
                     )
                     if (tab == MeeqatTab.SETTINGS && updateAvailable) {
                         Box(
@@ -372,15 +375,33 @@ private fun FloatingGlassNavBar(
                         )
                     }
                 }
-                if (isSelected) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MeeqatTypography.labelLarge,
-                        color = ObsidianDeep,
-                    )
+            }
+            if (onToday) {
+                Column(
+                    Modifier.weight(1f).then(button).padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    icon()
+                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, color = tint,
+                        style = MeeqatTypography.labelLarge, fontSize = 12.sp)
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .then(if (isSelected) Modifier.weight(1f, fill = false) else Modifier)
+                        .clip(CircleShape)
+                        .background(if (isSelected) ChampagneGold else Color.Transparent)
+                        .then(button)
+                        .padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    icon()
+                    if (isSelected) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MeeqatTypography.labelLarge, color = tint)
+                    }
                 }
             }
         }

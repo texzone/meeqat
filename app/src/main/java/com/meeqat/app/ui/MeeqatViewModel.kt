@@ -42,6 +42,7 @@ import com.meeqat.app.domain.model.MethodUpdateBanner
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.platform.alarm.RepeatScheduler
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import com.meeqat.app.platform.notification.AthanPlaybackService
@@ -298,6 +299,10 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             settingsRepo.update { it.copy(pendingMethodBanner = null) }
         }
+    }
+
+    fun selectTodayTheme(theme: TodayTheme) {
+        viewModelScope.launch { settingsRepo.update { it.copy(todayTheme = theme) } }
     }
 
     fun updateSettingsAndReschedule(transform: (AppSettings) -> AppSettings) {

@@ -34,4 +34,17 @@
     <string name="widget_now">Şimdi · %s</string>
     <string name="widget_in">%s sonra</string>
     <string name="acknowledge">Onayla</string>
+    <string name="themes_title">Temalar</string>
+    <string name="theme_lakeside">Göl kıyısı</string>
+    <string name="theme_architecture">Mimari</string>
+    <string name="theme_lakeside_summary">Yedi vakti göl manzarasıyla görün.</string>
+    <string name="theme_architecture_summary">Tüm vakitler için yukarı kaydırın.</string>
+    <string name="living_sky">Canlı gökyüzü</string>
+    <string name="living_sky_description">Manzara gün boyunca değişir. Gece manzarasını korumak için kapatın.</string>
+    <string name="all_prayer_times">Tüm namaz vakitleri</string>
+    <string name="prayer_countdown">%1$s vaktine %2$s kaldı</string>
+    <string name="preview_scene">Ön izleme</string>
+    <string name="previous_scene">Önceki manzara</string>
+    <string name="next_scene">Sonraki manzara</string>
+    <string name="islamic_midnight">Şerî gece yarısı</string>
 </resources>

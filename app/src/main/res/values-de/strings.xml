@@ -28,4 +28,17 @@
     <string name="widget_now">Jetzt · %s</string>
     <string name="widget_in">in %s</string>
     <string name="acknowledge">Bestätigen</string>
+    <string name="themes_title">Designs</string>
+    <string name="theme_lakeside">Am See</string>
+    <string name="theme_architecture">Architektur</string>
+    <string name="theme_lakeside_summary">Alle sieben Zeiten am See.</string>
+    <string name="theme_architecture_summary">Für alle Zeiten nach oben wischen.</string>
+    <string name="living_sky">Lebendiger Himmel</string>
+    <string name="living_sky_description">Die Szene wechselt im Tagesverlauf. Ausschalten für eine feste Nachtansicht.</string>
+    <string name="all_prayer_times">Alle Gebetszeiten</string>
+    <string name="prayer_countdown">%1$s in %2$s</string>
+    <string name="preview_scene">Vorschau</string>
+    <string name="previous_scene">Vorherige Szene</string>
+    <string name="next_scene">Nächste Szene</string>
+    <string name="islamic_midnight">Islamische Mitternacht</string>
 </resources>

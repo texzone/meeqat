@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
@@ -88,6 +89,7 @@ import com.meeqat.app.domain.model.MadhabOption
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
 import com.meeqat.app.ui.ReliabilityStatus
 import com.meeqat.app.ui.UpdaterUiState
@@ -104,6 +106,7 @@ private enum class Section(val title: Int, val icon: ImageVector) {
     CALCULATION(R.string.calculation_title, Icons.Rounded.Schedule),
     ALERTS(R.string.audio_notifications_title, Icons.Rounded.Notifications),
     PERMISSIONS(R.string.reliability_title, Icons.Rounded.Alarm),
+    THEMES(R.string.themes_title, Icons.Rounded.Palette),
     APPEARANCE(R.string.personalization_title, Icons.Rounded.Language),
     UPDATES(R.string.updates_title, Icons.Rounded.CloudDownload),
     ABOUT(R.string.privacy_title, Icons.Rounded.Shield),
@@ -119,6 +122,7 @@ fun SettingsScreen(
     focusUpdates: Boolean,
     onRefreshReliability: () -> Unit,
     onOpenLocation: () -> Unit,
+    onSelectTheme: (TodayTheme) -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onUpdatePrayerNotification: (PrayerType, (PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit,
     onToggleSilentMode: (Boolean) -> Unit,
@@ -191,7 +195,8 @@ fun SettingsScreen(
                                         else -> "$count permissions to review"
                                     }
                                 }
-                                Section.APPEARANCE -> "Sky theme, language and prayer names"
+                                Section.THEMES -> stringResource(settings.todayTheme.labelRes)
+                                Section.APPEARANCE -> "Language and prayer names"
                                 Section.UPDATES -> settings.availableUpdateTag?.let { "Update available · $it" } ?: "Meeqat ${BuildConfig.VERSION_NAME}"
                                 Section.ABOUT -> "Data use and credits"
                             }
@@ -239,12 +244,16 @@ fun SettingsScreen(
                     }
                     Section.PERMISSIONS -> AlarmPermissions(reliability, { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onTestAlarm5s, onTestAthan5s)
-                    Section.APPEARANCE -> {
+                    Section.THEMES -> {
+                        ThemePicker(settings.todayTheme, onSelectTheme)
                         SettingsPanel {
-                            ToggleSetting("Living sky", settings.dynamicSkyTheme, "Change the sky colors with each prayer") { enabled ->
+                            ToggleSetting(stringResource(R.string.living_sky), settings.dynamicSkyTheme,
+                                stringResource(R.string.living_sky_description)) { enabled ->
                                 onUpdateSettings { it.copy(dynamicSkyTheme = enabled) }
                             }
                         }
+                    }
+                    Section.APPEARANCE -> {
                         val langs = listOf(
                             null to stringResource(R.string.system_language),
                             "en" to "English",

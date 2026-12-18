@@ -23,6 +23,7 @@ import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.MethodUpdateBanner
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -53,6 +54,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val HIGH_REL_ATHAN = booleanPreferencesKey("high_rel_athan")
 
         val DYNAMIC_SKY = booleanPreferencesKey("dynamic_sky")
+        val TODAY_THEME = stringPreferencesKey("today_theme")
         val HIJRI_MODE = stringPreferencesKey("hijri_mode")
         val HIJRI_OFFSET = intPreferencesKey("hijri_offset")
 
@@ -158,6 +160,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             highReliabilityAthan = prefs[Keys.HIGH_REL_ATHAN] ?: false,
             prayerNotifications = prayerNotifs,
             dynamicSkyTheme = prefs[Keys.DYNAMIC_SKY] ?: true,
+            todayTheme = TodayTheme.fromStorageKey(prefs[Keys.TODAY_THEME]),
             hijri = HijriConfig(
                 mode = HijriCalendarMode.fromStorageKey(prefs[Keys.HIJRI_MODE]),
                 dayOffset = (prefs[Keys.HIJRI_OFFSET] ?: 0).coerceIn(-2, 2),
@@ -205,6 +208,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             prefs[Keys.HIGH_REL_ATHAN] = settings.highReliabilityAthan
 
             prefs[Keys.DYNAMIC_SKY] = settings.dynamicSkyTheme
+            prefs[Keys.TODAY_THEME] = settings.todayTheme.storageKey
             prefs[Keys.HIJRI_MODE] = settings.hijri.mode.storageKey
             prefs[Keys.HIJRI_OFFSET] = settings.hijri.clampedOffset
 

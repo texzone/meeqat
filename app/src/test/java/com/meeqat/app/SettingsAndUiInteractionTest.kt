@@ -33,6 +33,7 @@ import com.meeqat.app.domain.model.HighLatitudeOption
 import com.meeqat.app.domain.model.MadhabOption
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
 import com.meeqat.app.platform.sensors.CompassReading
 import com.meeqat.app.ui.ReliabilityStatus
@@ -104,6 +105,7 @@ class SettingsAndUiInteractionTest {
                     focusUpdates = false,
                     onRefreshReliability = {},
                     onOpenLocation = { locationOpened = true },
+                    onSelectTheme = { theme -> pendingUpdates.addLast { it.copy(todayTheme = theme) } },
                     onUpdateSettings = { pendingUpdates.addLast(it) },
                     onUpdatePrayerNotification = { prayer, change ->
                         pendingUpdates.addLast { current ->
@@ -125,6 +127,13 @@ class SettingsAndUiInteractionTest {
             }
         }
 
+        tapSetting("Themes")
+        composeRule.onNodeWithText("Lakeside").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Next scene").performClick()
+        composeRule.onNodeWithText("Isha").assertIsDisplayed()
+        saveAfterTap("Architecture")
+        composeRule.onNodeWithText("Architecture").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Back").performClick()
         tapSetting("App updates")
         composeRule.onNodeWithText("GitHub Repository", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("texzone/meeqat", substring = true).assertIsDisplayed()
@@ -144,6 +153,7 @@ class SettingsAndUiInteractionTest {
         saveAfterTap("Seventh of the Night")
 
         val persisted = runBlocking { withTimeout(10_000L) { repo.getCurrent() } }
+        assertEquals(TodayTheme.ARCHITECTURE, persisted.todayTheme)
         assertEquals(UpdateCheckInterval.EVERY_12H, persisted.updateCheckInterval)
         assertEquals(CalculationMethodOption.MUSLIM_WORLD_LEAGUE, persisted.calculationMethod)
         assertEquals(MadhabOption.HANAFI, persisted.madhab)

@@ -59,4 +59,17 @@
     <string name="widget_now">الآن · %s</string>
     <string name="widget_in">بعد %s</string>
     <string name="acknowledge">تم</string>
+    <string name="themes_title">السمات</string>
+    <string name="theme_lakeside">ضفاف البحيرة</string>
+    <string name="theme_architecture">العمارة</string>
+    <string name="theme_lakeside_summary">شاهد الأوقات السبعة على خلفية البحيرة.</string>
+    <string name="theme_architecture_summary">اسحب لأعلى لعرض جميع المواقيت.</string>
+    <string name="living_sky">السماء المتغيرة</string>
+    <string name="living_sky_description">تتغير المشاهد على مدار اليوم. عطّل الخيار لتثبيت المشهد الليلي.</string>
+    <string name="all_prayer_times">جميع المواقيت</string>
+    <string name="prayer_countdown">%1$s بعد %2$s</string>
+    <string name="preview_scene">معاينة</string>
+    <string name="previous_scene">المشهد السابق</string>
+    <string name="next_scene">المشهد التالي</string>
+    <string name="islamic_midnight">منتصف الليل الشرعي</string>
 </resources>

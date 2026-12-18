@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,21 +26,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meeqat.app.R
 import com.meeqat.app.domain.alarm.PrayerAlarmCalculator
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.HijriCalendarMode
@@ -95,7 +96,11 @@ object TodayHighlightLogic {
         activeCurrentPrayer: PrayerType,
         isPostMidnightBeforeFajr: Boolean,
     ): PrayerRowHighlight {
-        if (selectedDayOffset != 0 || isPostMidnightBeforeFajr) {
+        if (selectedDayOffset != 0) return PrayerRowHighlight(isActive = false, isPast = false)
+        if (isPostMidnightBeforeFajr) {
+            if (prayer == PrayerType.QIYAM && activeCurrentPrayer == prayer) {
+                return PrayerRowHighlight(isActive = true, isPast = false)
+            }
             return PrayerRowHighlight(isActive = false, isPast = false)
         }
         return PrayerRowHighlight(
@@ -105,7 +110,7 @@ object TodayHighlightLogic {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
     settings: AppSettings,
@@ -126,21 +131,24 @@ fun TodayScreen(
 ) {
     val zone = settings.location.zoneId
     val today = remember(now, zone) { now.atZone(zone).toLocalDate() }
-    var selectedDayOffset by remember { mutableIntStateOf(0) }
-    var showHijriSheet by remember { mutableStateOf(false) }
+    var selectedDayOffset by rememberSaveable { mutableIntStateOf(0) }
+    var showHijriSheet by rememberSaveable { mutableStateOf(false) }
+    var showSchedule by rememberSaveable { mutableStateOf(false) }
 
     val selectedDate = today.plusDays(selectedDayOffset.toLong())
     val yesterdayTimes = remember(today, settings) { PrayerCalculationEngine.calculateDay(today.minusDays(1), settings) }
     val todayTimes = remember(today, settings) { PrayerCalculationEngine.calculateDay(today, settings) }
     val tomorrowTimes = remember(today, settings) { PrayerCalculationEngine.calculateDay(today.plusDays(1), settings) }
-    val browsedTimes = remember(selectedDate, settings) {
+    val browsedTimes = remember(selectedDate, settings, todayTimes) {
         if (selectedDayOffset == 0) todayTimes else PrayerCalculationEngine.calculateDay(selectedDate, settings)
     }
 
-    val active = remember(now, yesterdayTimes, todayTimes, tomorrowTimes) {
-        PrayerCalculationEngine.resolveActivePrayer(now, yesterdayTimes, todayTimes, tomorrowTimes)
-    }
     val isPostMidnightBeforeFajr = now.isBefore(todayTimes.fajr)
+    val night = if (isPostMidnightBeforeFajr) yesterdayTimes else todayTimes
+    val active = remember(now, yesterdayTimes, todayTimes, tomorrowTimes) {
+        val window = PrayerCalculationEngine.resolveActivePrayer(now, yesterdayTimes, todayTimes, tomorrowTimes)
+        displayWindow(window, night, now)
+    }
 
     // Evaluate active window alarms against the TRUE active window (yesterday->today if 00:00..Fajr) & WeekdayMask
     val activeWindowAlarms = remember(
@@ -194,233 +202,171 @@ fun TodayScreen(
         selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianDeep),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = bottomPadding + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    TodayFace(
+        settings = settings,
+        period = active.currentPrayer,
+        startTime = timeFmt.format(active.currentPrayerStart),
+        countdown = stringResource(R.string.prayer_countdown, nextPrayerLabel, countdownText),
+        day = todayTimes,
+        night = night,
+        timeFormat = timeFmt,
+        gregorian = gregorianShort,
+        hijri = hijriText,
+        isAthanPlaying = isAthanPlaying,
+        onStopAthan = onStopAthan,
+        onOpenLocation = onOpenLocation,
+        onOpenTimetable = onOpenTimetable,
+        onOpenHijri = { showHijriSheet = true },
+        onOpenSchedule = { showSchedule = true },
+        bottomPadding = bottomPadding,
     ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(com.meeqat.app.R.string.app_name),
-                            style = MeeqatTypography.headlineSerif,
-                            color = IvoryText,
-                            fontSize = 28.sp,
-                        )
-                        Text(
-                            text = "ميقات",
-                            style = MeeqatTypography.arabicCalligraphy,
-                            color = ChampagneGold.copy(alpha = 0.85f),
-                            fontSize = 18.sp,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onOpenLocation)
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocationOn,
-                            contentDescription = "Location",
-                            tint = ChampagneGold,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "${settings.location.name} · ${stringResource(settings.calculationMethod.labelRes).substringBefore('(').trim()}",
-                            style = MeeqatTypography.labelSmall,
-                            color = MutedIvory,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (isAthanPlaying) {
-                        IconButton(
-                            onClick = onStopAthan,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(ChampagneGold.copy(alpha = 0.2f)),
-                        ) {
-                            Icon(Icons.Rounded.StopCircle, contentDescription = "Stop Audio", tint = ChampagneGold)
-                        }
-                    }
-                    IconButton(
-                        onClick = onOpenTimetable,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(ObsidianCard)
-                            .border(1.dp, SubtleBorder, CircleShape),
-                    ) {
-                        Icon(
-                            Icons.Rounded.CalendarMonth,
-                            contentDescription = stringResource(com.meeqat.app.R.string.timetable_title),
-                            tint = IvoryText,
-                        )
-                    }
-                }
-            }
-        }
-
         settings.pendingMethodBanner?.let { banner ->
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(ObsidianElevated)
-                        .border(1.dp, ChampagneGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Column {
-                        Text(
-                            text = "Calculation Method Updated (${banner.countryCode})",
-                            style = MeeqatTypography.labelLarge,
-                            color = ChampagneGold,
-                        )
-                        Text(
-                            text = "${stringResource(banner.oldMethod.labelRes)} → ${stringResource(banner.newMethod.labelRes)}",
-                            style = MeeqatTypography.labelSmall,
-                            color = MutedIvory,
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onUndoAutoMethod) {
-                            Text(stringResource(com.meeqat.app.R.string.undo), color = IvoryText)
-                        }
-                        TextButton(onClick = onAcknowledgeAutoMethod) {
-                            Text(stringResource(com.meeqat.app.R.string.ok), color = ChampagneGold, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            LivingSkyHeroCard(
-                active = active,
-                activePrayerLabel = activePrayerLabel,
-                nextPrayerLabel = nextPrayerLabel,
-                countdownText = countdownText,
-                hijriDateText = hijriText,
-                gregorianDateText = gregorianShort,
-                activeWindowAlarms = activeWindowAlarms,
-                zoneId = zone,
-                dynamicSky = settings.dynamicSkyTheme,
-                tiltRollDeg = compassReading.rollDegrees,
-                tiltPitchDeg = compassReading.pitchDegrees,
-                onHijriPillClick = { showHijriSheet = true },
-                onAlarmBarClick = onOpenAlarms,
-            )
-        }
-
-        item {
-            val offsets = remember { (-1..5).toList() }
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                items(offsets) { offset ->
-                    val d = today.plusDays(offset.toLong())
-                    val selected = offset == selectedDayOffset
-                    Column(
-                        modifier = Modifier
-                            .width(58.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) ChampagneGold else ObsidianCard)
-                            .border(
-                                1.dp,
-                                if (selected) ChampagneGold else SubtleBorder,
-                                RoundedCornerShape(16.dp),
-                            )
-                            .clickable { selectedDayOffset = offset }
-                            .padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = if (offset == 0) stringResource(com.meeqat.app.R.string.today) else d.format(shortDayFmt),
-                            style = MeeqatTypography.labelSmall,
-                            color = if (selected) ObsidianDeep else MutedIvory,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = d.dayOfMonth.toString(),
-                            style = MeeqatTypography.tabularTime,
-                            color = if (selected) ObsidianDeep else IvoryText,
-                        )
-                    }
-                }
-            }
-        }
-
-        items(PrayerType.dailyPrayers, key = { it.storageKey }) { prayer ->
-            val highlight = TodayHighlightLogic.computeRowState(
-                prayer = prayer,
-                selectedDayOffset = selectedDayOffset,
-                activeCurrentPrayer = active.currentPrayer,
-                isPostMidnightBeforeFajr = isPostMidnightBeforeFajr,
-            )
-            val pLabel = settings.customNameOrNull(prayer) ?: stringResource(prayer.labelRes)
-            val pTimeStr = timeFmt.format(browsedTimes.timeFor(prayer))
-            val notifCfg = settings.prayerNotifications[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
-            val activeAlarmsForPrayer = alarmRules.filter { it.enabled && it.prayer == prayer }
-
-            PrayerCardRow(
-                prayer = prayer,
-                label = pLabel,
-                timeText = pTimeStr,
-                isActive = highlight.isActive,
-                isPast = highlight.isPast,
-                progress = if (highlight.isActive) active.progress else 0f,
-                notifConfig = notifCfg,
-                activeAlarmCount = if (settings.alarmsMasterEnabled) activeAlarmsForPrayer.size else 0,
-                firstAlarmSummary = activeAlarmsForPrayer.firstOrNull()?.let { PrayerAlarmCalculator.describeRuleShort(it) },
-                onToggleSound = { onTogglePrayerSound(prayer, !notifCfg.athanAlertEnabled || !notifCfg.athanSoundEnabled) },
-                onToggleAlert = { onTogglePrayerAlert(prayer, !notifCfg.athanAlertEnabled) },
-                onClickAlarms = onOpenAlarms,
-            )
-        }
-
-        item {
-            FlowRow(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(ObsidianCard)
-                    .border(1.dp, SubtleBorder, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ObsidianElevated)
+                    .border(1.dp, ChampagneGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Column {
-                    Text("ISLAMIC MIDNIGHT", style = MeeqatTypography.labelSmall, color = MutedIvory)
-                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = timeFmt.format(browsedTimes.middleOfTheNight),
-                        style = MeeqatTypography.tabularTime,
-                        color = IvoryText,
+                        text = "Calculation Method Updated (${banner.countryCode})",
+                        style = MeeqatTypography.labelLarge,
+                        color = ChampagneGold,
+                    )
+                    Text(
+                        text = "${stringResource(banner.oldMethod.labelRes)} → ${stringResource(banner.newMethod.labelRes)}",
+                        style = MeeqatTypography.labelSmall,
+                        color = MutedIvory,
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("LAST THIRD · QIYAM", style = MeeqatTypography.labelSmall, color = ChampagneGold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = timeFmt.format(browsedTimes.lastThirdOfTheNight),
-                        style = MeeqatTypography.tabularTime,
-                        color = ChampagneGold,
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onUndoAutoMethod) {
+                        Text(stringResource(R.string.undo), color = IvoryText)
+                    }
+                    TextButton(onClick = onAcknowledgeAutoMethod) {
+                        Text(stringResource(R.string.ok), color = ChampagneGold, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSchedule) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                showSchedule = false
+                selectedDayOffset = 0
+            },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = ObsidianDeep,
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    Column(Modifier.fillMaxWidth().clickable { showHijriSheet = true }) {
+                        Text(gregorianShort, style = MeeqatTypography.headlineSerif, color = IvoryText)
+                        Text(hijriText, style = MeeqatTypography.labelLarge, color = ChampagneGold)
+                    }
+                }
+                item {
+                    val offsets = remember { (-1..5).toList() }
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        items(offsets) { offset ->
+                            val d = today.plusDays(offset.toLong())
+                            val selected = offset == selectedDayOffset
+                            Column(
+                                modifier = Modifier
+                                    .width(58.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (selected) ChampagneGold else ObsidianCard)
+                                    .border(
+                                        1.dp,
+                                        if (selected) ChampagneGold else SubtleBorder,
+                                        RoundedCornerShape(16.dp),
+                                    )
+                                    .clickable { selectedDayOffset = offset }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = if (offset == 0) stringResource(R.string.today) else d.format(shortDayFmt),
+                                    style = MeeqatTypography.labelSmall,
+                                    color = if (selected) ObsidianDeep else MutedIvory,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = d.dayOfMonth.toString(),
+                                    style = MeeqatTypography.tabularTime,
+                                    color = if (selected) ObsidianDeep else IvoryText,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                items(todayOrder, key = { it.storageKey }) { prayer ->
+                    val highlight = TodayHighlightLogic.computeRowState(
+                        prayer = prayer,
+                        selectedDayOffset = selectedDayOffset,
+                        activeCurrentPrayer = active.currentPrayer,
+                        isPostMidnightBeforeFajr = isPostMidnightBeforeFajr,
+                    )
+                    val pLabel = settings.customNameOrNull(prayer) ?: stringResource(prayer.labelRes)
+                    val time = if (selectedDayOffset == 0 && prayer == PrayerType.QIYAM) night.lastThirdOfTheNight
+                        else browsedTimes.timeFor(prayer)
+                    val pTimeStr = timeFmt.format(time)
+                    val notifCfg = settings.prayerNotifications[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
+                    val activeAlarmsForPrayer = alarmRules.filter { it.enabled && it.prayer == prayer }
+
+                    PrayerCardRow(
+                        prayer = prayer,
+                        label = pLabel,
+                        timeText = pTimeStr,
+                        isActive = highlight.isActive,
+                        isPast = highlight.isPast,
+                        progress = if (highlight.isActive) active.progress else 0f,
+                        notifConfig = notifCfg,
+                        activeAlarmCount = if (settings.alarmsMasterEnabled) activeAlarmsForPrayer.size else 0,
+                        firstAlarmSummary = activeAlarmsForPrayer.firstOrNull()?.let { PrayerAlarmCalculator.describeRuleShort(it) },
+                        onToggleSound = { onTogglePrayerSound(prayer, !notifCfg.athanAlertEnabled || !notifCfg.athanSoundEnabled) },
+                        onToggleAlert = { onTogglePrayerAlert(prayer, !notifCfg.athanAlertEnabled) },
+                        onClickAlarms = onOpenAlarms,
+                    )
+                }
+
+                item {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.islamic_midnight), Modifier.weight(1f),
+                            style = MeeqatTypography.labelLarge, color = MutedIvory)
+                        val midnight = if (selectedDayOffset == 0) night.middleOfTheNight else browsedTimes.middleOfTheNight
+                        Text(timeFmt.format(midnight), style = MeeqatTypography.tabularTime, color = IvoryText)
+                    }
+                }
+                item {
+                    LivingSkyHeroCard(
+                        active = active,
+                        activePrayerLabel = activePrayerLabel,
+                        nextPrayerLabel = nextPrayerLabel,
+                        countdownText = countdownText,
+                        hijriDateText = hijriText,
+                        gregorianDateText = gregorianShort,
+                        activeWindowAlarms = activeWindowAlarms,
+                        zoneId = zone,
+                        dynamicSky = settings.dynamicSkyTheme,
+                        tiltRollDeg = compassReading.rollDegrees,
+                        tiltPitchDeg = compassReading.pitchDegrees,
+                        onHijriPillClick = { showHijriSheet = true },
+                        onAlarmBarClick = onOpenAlarms,
                     )
                 }
             }
@@ -526,7 +472,7 @@ private fun PrayerCardRow(
                         style = MeeqatTypography.tabularTime.copy(fontSize = if (isActive) 19.sp else 16.sp),
                         color = titleColor,
                     )
-                    IconButton(onClick = onToggleAlert, modifier = Modifier.size(40.dp)) {
+                    if (prayer != PrayerType.QIYAM) IconButton(onClick = onToggleAlert, modifier = Modifier.size(40.dp)) {
                         Icon(
                             imageVector = if (notifConfig.athanAlertEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
                             contentDescription = "Toggle alert",

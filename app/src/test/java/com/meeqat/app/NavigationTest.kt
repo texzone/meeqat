@@ -2,11 +2,18 @@ package com.meeqat.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -50,5 +57,23 @@ class NavigationTest {
         compose.onNodeWithText("App updates").assertIsDisplayed()
         today.performClick().assertIsSelected()
         timetable.assertIsDisplayed()
+
+        fun selectTheme(name: String) {
+            settings.performClick()
+            compose.onNodeWithText("Themes").performClick()
+            compose.onNodeWithText(name).performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(name) and isSelected()).fetchSemanticsNodes().isNotEmpty()
+            }
+            today.performClick()
+        }
+        selectTheme("Architecture")
+        compose.onNodeWithText("All prayer times").assertIsDisplayed()
+        selectTheme("Lakeside")
+        compose.onNodeWithText("Meeqat").assertIsDisplayed()
+        compose.onNodeWithText("All prayer times").assertDoesNotExist()
+        selectTheme("Architecture")
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.67f, endY = height * 0.3f) }
+        compose.onNode(hasText("Fajr") and hasAnyAncestor(isDialog())).assertIsDisplayed()
     }
 }

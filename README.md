@@ -17,6 +17,17 @@ To open the 13-month timetable, tap the calendar icon at the top of **Today**. T
 
 Open **Settings → App updates → Check for updates** to check the GitHub releases for `texzone/meeqat`.
 
+## Today themes
+
+Open **Settings → Themes**. Use the arrows to preview the seven scenes. Tap **Lakeside** or **Architecture** to select it. Meeqat saves your choice on this device.
+
+- **Lakeside** shows all seven times over the lake. Tap the list to open the detailed schedule.
+- **Architecture** shows the current prayer and a countdown. Tap **All prayer times** or swipe up to open the schedule.
+
+In the schedule, choose a day, adjust alerts or tap a prayer to open **Alarms**. Tap the date for the Hijri calendar. The Qiyam scene starts at the last third of the night. It does not turn on an alarm.
+
+Both themes work offline. Turn off **Living sky** to keep the night scene throughout the day.
+
 ## Features
 
 - Calculate prayer times offline with 14 calculation methods. Find your city in the built-in database or use your device location.

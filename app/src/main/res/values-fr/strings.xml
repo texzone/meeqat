@@ -28,4 +28,17 @@
     <string name="widget_now">En cours · %s</string>
     <string name="widget_in">dans %s</string>
     <string name="acknowledge">Confirmer</string>
+    <string name="themes_title">Thèmes</string>
+    <string name="theme_lakeside">Au bord du lac</string>
+    <string name="theme_architecture">Architecture</string>
+    <string name="theme_lakeside_summary">Les sept horaires sur le lac.</string>
+    <string name="theme_architecture_summary">Balayez vers le haut pour voir les horaires.</string>
+    <string name="living_sky">Ciel dynamique</string>
+    <string name="living_sky_description">Le décor change au fil de la journée. Désactivez cette option pour garder la vue nocturne.</string>
+    <string name="all_prayer_times">Tous les horaires</string>
+    <string name="prayer_countdown">%1$s dans %2$s</string>
+    <string name="preview_scene">Aperçu</string>
+    <string name="previous_scene">Scène précédente</string>
+    <string name="next_scene">Scène suivante</string>
+    <string name="islamic_midnight">Minuit islamique</string>
 </resources>

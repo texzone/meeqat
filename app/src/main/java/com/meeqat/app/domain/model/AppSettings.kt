@@ -13,6 +13,15 @@ data class SkyPalette(
     val accentArgb: Int,
 )
 
+enum class TodayTheme(val storageKey: String, @StringRes val labelRes: Int) {
+    LAKESIDE("lakeside", R.string.theme_lakeside),
+    ARCHITECTURE("architecture", R.string.theme_architecture);
+
+    companion object {
+        fun fromStorageKey(key: String?): TodayTheme = entries.firstOrNull { it.storageKey == key } ?: LAKESIDE
+    }
+}
+
 enum class HijriCalendarMode(
     val storageKey: String,
     @StringRes val labelRes: Int,
@@ -103,6 +112,7 @@ data class AppSettings(
     val prayerNotifications: Map<PrayerType, PerPrayerNotificationConfig> =
         PrayerType.entries.associateWith { PerPrayerNotificationConfig.defaultFor(it) },
     val dynamicSkyTheme: Boolean = true,
+    val todayTheme: TodayTheme = TodayTheme.LAKESIDE,
     val hijri: HijriConfig = HijriConfig(),
     val alarmsMasterEnabled: Boolean = true,
     val ishaWindowEndMode: IshaWindowEndMode = IshaWindowEndMode.NEXT_FAJR,
