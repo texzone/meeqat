@@ -63,6 +63,20 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 
 **Acknowledge** stops the selected series for this prayer. You can also acknowledge a pending repeat on the **Alarms** screen. **Snooze** delays the next ring. Unanswered repeating alarms ring for up to 30 seconds each time. Repeats stop at the end of the prayer window. The next scheduled prayer keeps its settings. Early reminders occur once.
 
+### Notification sound and playback duration
+
+Open **Settings → Sound & notifications → Notification sound**. You can also open **Alarms → Sounds & options → Notification sound**. To adjust just one prayer, tap its notification bell and open **Notification sound** there.
+
+1. Tap the play button next to a recording to hear it without selecting it. Previews repeat until you stop them or leave the screen. Tap the name to select a sound.
+2. Select **Full**, **10 s**, **30 s** or **Custom**. Android controls its system notification tone. Use a built-in or imported recording to trim a clip.
+3. For **Custom**, drag the gold handles on the waveform. The start handle plays forward. The end handle plays the last three seconds up to the cut. Shorter clips play in full. Turn off **Preview as you trim** for quiet editing.
+4. Use the magnifier to zoom into a selection, or use **+** and **−** to move either end by a tenth of a second. Tap inside the selection to listen from that point. **Hear start**, **Hear end** and **Play selection** let you check the result. Looping applies only to previews.
+5. Tap **Use clip** to return to the sound list. Tap **Save** to apply the sound and timing together. Cancel to keep the previous settings.
+
+Clips store time markers on the device. They do not change the source audio. A default clip applies only to notifications that use that recording. You can override it for individual prayers. Replacing an imported recording clears its old clip markers. A repeating notification can stop early to leave time for the next repeat or the end of the prayer window. Alarm and early reminder audio are independent.
+
+The app analyzes imported audio locally. After replacing built-in audio during development, run `node tools/build-waveforms.mjs` with FFmpeg and FFprobe installed to refresh the small waveform files.
+
 ## Traveler mode
 
 In **Alarms**, use the **Traveler mode** switch. Tap the info button for details. Leaving Alarms closes the explanation.

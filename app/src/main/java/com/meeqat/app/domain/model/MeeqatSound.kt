@@ -28,18 +28,3 @@ enum class MeeqatSound(
             entries.firstOrNull { it.storageKey == key } ?: ATHAN_CLASSIC
     }
 }
-
-enum class AudioPlaybackDuration(
-    val storageKey: String,
-    @StringRes val labelRes: Int,
-    val maxMillis: Long?,
-) {
-    FULL("full", R.string.duration_full, null),
-    THIRTY_SECONDS("30s", R.string.duration_30s, 30_000L),
-    SHORT_10S("short", R.string.duration_short, 10_000L);
-
-    companion object {
-        fun fromStorageKey(key: String?): AudioPlaybackDuration =
-            entries.firstOrNull { it.storageKey == key } ?: FULL
-    }
-}

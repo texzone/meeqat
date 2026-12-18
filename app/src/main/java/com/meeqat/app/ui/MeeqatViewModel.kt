@@ -4,9 +4,6 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -34,6 +31,7 @@ import com.meeqat.app.data.updater.UpdateCheckWorker
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.HighLatitudeOption
 import com.meeqat.app.domain.model.HijriCalendarMode
@@ -144,7 +142,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     private val _reliability = MutableStateFlow(computeReliability())
     val reliability: StateFlow<ReliabilityStatus> = _reliability.asStateFlow()
 
-    private var previewPlayer: MediaPlayer? = null
+    internal val soundPreview = SoundPreview(appCtx)
 
     init {
         viewModelScope.launch {
@@ -517,53 +515,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
 
     fun stopPlayingAthan() {
         AthanPlaybackService.stop(appCtx)
-        stopPreviewAudio()
-    }
-
-    fun previewSound(sound: MeeqatSound, alarm: Boolean) {
-        stopPreviewAudio()
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
-        previewPlayer = runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(attrs)
-                val customPath = settings.value.customAudioFilePath
-                when {
-                    sound == MeeqatSound.CUSTOM_IMPORTED && !customPath.isNullOrBlank() && File(customPath).exists() -> {
-                        setDataSource(customPath)
-                    }
-                    sound == MeeqatSound.SYSTEM_DEFAULT -> {
-                        val type = if (alarm) RingtoneManager.TYPE_ALARM else RingtoneManager.TYPE_NOTIFICATION
-                        val uri = RingtoneManager.getDefaultUri(type) ?: return
-                        setDataSource(appCtx, uri)
-                    }
-                    sound.rawResId != null -> {
-                        val afd = appCtx.resources.openRawResourceFd(sound.rawResId)
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        afd.close()
-                    }
-                    else -> return
-                }
-                setOnCompletionListener { stopPreviewAudio() }
-                prepare()
-                start()
-            }
-        }.getOrNull()
-        val preview = previewPlayer ?: return
-        viewModelScope.launch {
-            delay(4_000L)
-            if (previewPlayer === preview) stopPreviewAudio()
-        }
-    }
-
-    fun stopPreviewAudio() {
-        runCatching {
-            previewPlayer?.stop()
-            previewPlayer?.release()
-        }
-        previewPlayer = null
+        soundPreview.stop()
     }
 
     /**
@@ -571,6 +523,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
      * can read it even before PIN unlock after an overnight reboot.
      */
     fun importCustomAudio(uri: Uri) {
+        soundPreview.stop()
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -594,6 +547,14 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         customAudioDisplayName = name,
                         customAudioFilePath = path,
+                        playbackDuration = it.playbackDuration.takeUnless { duration ->
+                            duration is AudioPlaybackDuration.Custom && duration.sound == MeeqatSound.CUSTOM_IMPORTED
+                        } ?: AudioPlaybackDuration.FULL,
+                        prayerNotifications = it.prayerNotifications.mapValues { (_, config) ->
+                            val length = config.playbackOverride
+                            if (length is AudioPlaybackDuration.Custom && length.sound == MeeqatSound.CUSTOM_IMPORTED)
+                                config.copy(playbackOverride = null) else config
+                        },
                     )
                 }
                 showToast(R.string.imported_audio, name)
@@ -719,7 +680,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
-        stopPreviewAudio()
+        soundPreview.stop()
         compassManager.stop()
         super.onCleared()
     }

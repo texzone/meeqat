@@ -79,7 +79,13 @@ data class PerPrayerNotificationConfig(
     val timeAdjustmentMinutes: Int = 0,
     val repeatMinutes: Int = 0,
     val soundOverride: MeeqatSound? = null,
+    val playbackOverride: AudioPlaybackDuration? = null,
 ) {
+    fun effectivePlayback(settings: AppSettings): AudioPlaybackDuration {
+        val sound = soundOverride ?: settings.notificationSound
+        return settings.playbackFor(sound, playbackOverride)
+    }
+
     companion object {
         fun defaultFor(prayer: PrayerType): PerPrayerNotificationConfig =
             PerPrayerNotificationConfig(
@@ -134,6 +140,16 @@ data class AppSettings(
 
     fun notificationSoundFor(prayer: PrayerType): MeeqatSound =
         prayerNotifications[prayer]?.soundOverride ?: notificationSound
+
+    fun playbackFor(sound: MeeqatSound, override: AudioPlaybackDuration?): AudioPlaybackDuration {
+        val matching = override?.takeUnless { it is AudioPlaybackDuration.Custom && it.sound != sound }
+        return (matching ?: playbackDuration).forSound(sound)
+    }
+
+    fun notificationPlaybackFor(prayer: PrayerType): AudioPlaybackDuration {
+        val sound = notificationSoundFor(prayer)
+        return prayerNotifications[prayer]?.effectivePlayback(this) ?: playbackDuration.forSound(sound)
+    }
 
     fun alarmSoundFor(rule: PrayerAlarmRule): MeeqatSound = rule.sound ?: alarmSound
 

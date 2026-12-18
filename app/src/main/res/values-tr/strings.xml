@@ -384,4 +384,25 @@
     <string name="home_help">Şehir seçin veya koordinat girin. Namaz vakitleri için kullanılan konum değişmez.</string>
     <string name="home_use">%1$s konumunu ev olarak ayarla</string>
     <string name="traveler_explanation">Yolculuk modu tüm öğle ve akşam alarmlarını kapatır. İlk ikindi ve yatsı alarmlarını açar. Özel ayar yoksa ikindi için öğle, yatsı için akşam ayarlarını kullanır.\n\nSabah ve diğer namaz alarmları, bildirimler ve ana alarm düğmesi değişmez. Normal alarmlarınıza dönmek için bu modu kapatın.\n\nEvden 80 km veya daha fazla uzaklaştığınızda Meeqat bu modu her yolculukta bir kez önerir. Modu yalnızca siz açıp kapatabilirsiniz.</string>
+    <string name="duration_custom">Özel</string>
+    <string name="edit_clip">Bildirim sesini kırp</string>
+    <string name="listen_sound">%1$s sesini çal</string>
+    <string name="clip_error">Kayıt çalınamadı. Başka bir ses deneyin.</string>
+    <string name="system_duration">Sistem sesinin süresini Android belirler.</string>
+    <string name="clip_reset">Sıfırla</string>
+    <string name="clip_drag">Kırpmak için altın renkli uçları sürükleyin. Seçimin içine dokunarak o noktadan dinleyin.</string>
+    <string name="clip_rewind">Başa dön</string>
+    <string name="clip_pause">Duraklat</string>
+    <string name="clip_play">Seçimi çal</string>
+    <string name="clip_loop">Seçimi tekrarla</string>
+    <string name="clip_auto">Kırparken dinle</string>
+    <string name="clip_auto_hint">Uçları hareket ettirince ilk veya son 3 saniyeyi dinleyin.</string>
+    <string name="clip_save">Klibi kullan</string>
+    <string name="clip_full">Tam</string>
+    <string name="clip_seconds">%1$d sn</string>
+    <string name="clip_start">Başı dinle</string>
+    <string name="clip_end">Sonu dinle</string>
+    <string name="clip_zoom_in">Seçimi büyüt</string>
+    <string name="clip_zoom_out">Kaydın tamamını göster</string>
+    <string name="preview_loop_hint">Sesi değiştirmeden dinlemek için oynat düğmesine dokunun. Siz durdurana veya çıkana kadar tekrar eder.</string>
 </resources>

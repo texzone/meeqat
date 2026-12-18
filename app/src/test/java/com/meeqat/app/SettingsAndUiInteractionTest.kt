@@ -126,7 +126,6 @@ class SettingsAndUiInteractionTest {
                         }
                     },
                     onToggleSilentMode = {},
-                    onPreviewSound = { _, _ -> },
                     onImportCustomAudio = {},
                     onSetLanguage = {},
                     onTestAlarm5s = {},
@@ -188,7 +187,11 @@ class SettingsAndUiInteractionTest {
         assertEquals(0, runBlocking { repo.getCurrent() }.adjustmentFor(PrayerType.FAJR))
 
         tapSetting("Notification sound")
-        saveAfterTap("Android notification sound")
+        tapSetting("Android notification sound")
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.runOnIdle { pendingUpdates.removeFirst() }.let { update ->
+            runBlocking { withTimeout(10_000L) { repo.update(update) } }
+        }
         val updated = runBlocking { repo.getCurrent() }
         assertEquals(MeeqatSound.SYSTEM_DEFAULT, updated.prayerNotifications.getValue(PrayerType.FAJR).soundOverride)
         assertTrue(updated.alarmsMasterEnabled)
@@ -320,7 +323,7 @@ class SettingsAndUiInteractionTest {
                         rules = if (saved.id == 0L) rules + saved.copy(id = 6L)
                             else rules.map { if (it.id == saved.id) saved else it }
                     },
-                    onDeleteRule = {}, onTestAlarm5s = {}, onPreviewSound = { _, _ -> }, bottomPadding = 0.dp,
+                    onDeleteRule = {}, onTestAlarm5s = {}, bottomPadding = 0.dp,
                 )
             }
         }
@@ -412,8 +415,7 @@ class SettingsAndUiInteractionTest {
                         onSaveRule = {},
                         onDeleteRule = {},
                         onTestAlarm5s = {},
-                        onPreviewSound = { _, _ -> },
-                        bottomPadding = 80.dp,
+                            bottomPadding = 80.dp,
                     )
                     2 -> QiblaScreen(settings = settings, compassReading = CompassReading(), bottomPadding = 80.dp)
                     3 -> CalendarScreen(

@@ -384,4 +384,25 @@
     <string name="home_help">Choisissez une ville ou indiquez des coordonnées. Le lieu utilisé pour les prières reste inchangé.</string>
     <string name="home_use">Définir %1$s comme domicile</string>
     <string name="traveler_explanation">Le mode voyage désactive toutes les alarmes de Dhuhr et de Maghrib. Il active la première alarme d’Asr et celle d’Isha. En l’absence de réglages personnalisés, Asr reprend ceux de Dhuhr et Isha ceux de Maghrib.\n\nLes alarmes de Fajr et des autres prières, les notifications et l’interrupteur principal restent inchangés. Désactivez ce mode pour retrouver vos alarmes habituelles.\n\nÀ 80 km ou plus du domicile, Meeqat propose ce mode une fois par voyage. Vous seul pouvez l’activer ou le désactiver.</string>
+    <string name="duration_custom">Personnalisée</string>
+    <string name="edit_clip">Découper le son</string>
+    <string name="listen_sound">Écouter %1$s</string>
+    <string name="clip_error">Lecture impossible. Essayez un autre son.</string>
+    <string name="system_duration">Android contrôle la durée de la sonnerie du système.</string>
+    <string name="clip_reset">Réinitialiser</string>
+    <string name="clip_drag">Faites glisser les poignées dorées. Touchez la sélection pour écouter à partir de cet endroit.</string>
+    <string name="clip_rewind">Revenir au début</string>
+    <string name="clip_pause">Pause</string>
+    <string name="clip_play">Lire la sélection</string>
+    <string name="clip_loop">Lire en boucle</string>
+    <string name="clip_auto">Écouter pendant la découpe</string>
+    <string name="clip_auto_hint">Déplacez une poignée pour écouter les 3 premières ou dernières secondes.</string>
+    <string name="clip_save">Utiliser cet extrait</string>
+    <string name="clip_full">Tout</string>
+    <string name="clip_seconds">%1$d s</string>
+    <string name="clip_start">Écouter le début</string>
+    <string name="clip_end">Écouter la fin</string>
+    <string name="clip_zoom_in">Agrandir la sélection</string>
+    <string name="clip_zoom_out">Afficher tout le son</string>
+    <string name="preview_loop_hint">Appuyez sur lecture pour écouter sans modifier le son. La lecture se répète jusqu’à l’arrêt ou la fermeture.</string>
 </resources>

@@ -384,4 +384,25 @@
     <string name="home_help">Choose a city or enter coordinates. This sets your home base without changing your prayer location.</string>
     <string name="home_use">Use %1$s as home</string>
     <string name="traveler_explanation">Traveler mode silences all Dhuhr and Maghrib alarms. It turns on the first Asr and Isha alarms. If Asr is off and still has its default settings, it uses your Dhuhr settings. If Isha is off and still has its default settings, it uses your Maghrib settings.\n\nFajr, other prayers, notifications and the main alarm switch stay as you set them. Turn this mode off to restore your usual alarms.\n\nAt 80 km or more from home, Meeqat suggests this mode once per trip. Only you can switch it on or off.</string>
+    <string name="duration_custom">Custom</string>
+    <string name="edit_clip">Trim notification</string>
+    <string name="listen_sound">Play %1$s</string>
+    <string name="clip_error">Cannot play this recording. Try another sound.</string>
+    <string name="system_duration">Android controls the duration of the system tone.</string>
+    <string name="clip_reset">Reset</string>
+    <string name="clip_drag">Drag the gold handles to trim. Tap inside the selection to listen from that point.</string>
+    <string name="clip_rewind">Return to start</string>
+    <string name="clip_pause">Pause</string>
+    <string name="clip_play">Play selection</string>
+    <string name="clip_loop">Loop selection</string>
+    <string name="clip_auto">Preview as you trim</string>
+    <string name="clip_auto_hint">Hear the first or last 3 seconds when you move a handle.</string>
+    <string name="clip_save">Use clip</string>
+    <string name="clip_full">Full</string>
+    <string name="clip_seconds">%1$d s</string>
+    <string name="clip_start">Hear start</string>
+    <string name="clip_end">Hear end</string>
+    <string name="clip_zoom_in">Zoom to selection</string>
+    <string name="clip_zoom_out">Show full recording</string>
+    <string name="preview_loop_hint">Tap play to listen without changing your sound. The preview repeats until you stop or leave.</string>
 </resources>

@@ -384,4 +384,25 @@
     <string name="home_help">Wähle eine Stadt oder gib Koordinaten ein. Der Ort für die Gebetszeiten bleibt gleich.</string>
     <string name="home_use">%1$s als Heimatort</string>
     <string name="traveler_explanation">Der Reisemodus schaltet alle Wecker für Dhuhr und Maghrib aus. Er aktiviert den ersten Wecker für Asr und Ischa. Ohne eigene Einstellungen übernimmt Asr die von Dhuhr und Ischa die von Maghrib.\n\nDie Wecker für Fajr und andere Gebete, die Benachrichtigungen und der Hauptschalter bleiben unverändert. Schalte den Modus aus, um die üblichen Wecker wiederherzustellen.\n\nAb 80 km Entfernung vom Heimatort schlägt Meeqat den Modus einmal pro Reise vor. Nur du schaltest ihn ein oder aus.</string>
+    <string name="duration_custom">Eigene Länge</string>
+    <string name="edit_clip">Benachrichtigung kürzen</string>
+    <string name="listen_sound">%1$s abspielen</string>
+    <string name="clip_error">Aufnahme nicht abspielbar. Wähle einen anderen Ton.</string>
+    <string name="system_duration">Android bestimmt die Länge des Systemtons.</string>
+    <string name="clip_reset">Zurücksetzen</string>
+    <string name="clip_drag">Ziehe die goldenen Griffe. Tippe in die Auswahl, um ab dort zu hören.</string>
+    <string name="clip_rewind">Zum Anfang</string>
+    <string name="clip_pause">Pause</string>
+    <string name="clip_play">Auswahl abspielen</string>
+    <string name="clip_loop">Auswahl wiederholen</string>
+    <string name="clip_auto">Beim Kürzen vorhören</string>
+    <string name="clip_auto_hint">Beim Verschieben hörst du die ersten oder letzten 3 Sekunden.</string>
+    <string name="clip_save">Ausschnitt nutzen</string>
+    <string name="clip_full">Ganz</string>
+    <string name="clip_seconds">%1$d s</string>
+    <string name="clip_start">Anfang hören</string>
+    <string name="clip_end">Ende hören</string>
+    <string name="clip_zoom_in">Auswahl vergrößern</string>
+    <string name="clip_zoom_out">Ganze Aufnahme anzeigen</string>
+    <string name="preview_loop_hint">Tippe zum Vorhören auf Wiedergabe. Die Vorschau wiederholt sich, bis du stoppst oder die Ansicht verlässt.</string>
 </resources>

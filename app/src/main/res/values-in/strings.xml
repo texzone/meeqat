@@ -384,4 +384,25 @@
     <string name="home_help">Pilih kota atau masukkan koordinat. Lokasi untuk waktu salat tidak berubah.</string>
     <string name="home_use">Gunakan %1$s sebagai rumah</string>
     <string name="traveler_explanation">Mode musafir mematikan semua alarm Zuhur dan Magrib. Mode ini mengaktifkan alarm pertama Asar dan Isya. Jika belum diatur, Asar memakai pengaturan Zuhur dan Isya memakai pengaturan Magrib.\n\nAlarm Subuh dan salat lainnya, notifikasi, serta sakelar utama tidak berubah. Matikan mode ini untuk memulihkan alarm biasa.\n\nMulai 80 km dari rumah, Meeqat menyarankan mode ini sekali per perjalanan. Hanya Anda yang dapat mengaktifkan atau mematikannya.</string>
+    <string name="duration_custom">Khusus</string>
+    <string name="edit_clip">Potong suara notifikasi</string>
+    <string name="listen_sound">Putar %1$s</string>
+    <string name="clip_error">Rekaman tidak dapat diputar. Coba suara lain.</string>
+    <string name="system_duration">Android mengatur durasi nada sistem.</string>
+    <string name="clip_reset">Atur ulang</string>
+    <string name="clip_drag">Seret penanda emas untuk memotong. Ketuk di dalam pilihan untuk mendengarkan dari titik itu.</string>
+    <string name="clip_rewind">Kembali ke awal</string>
+    <string name="clip_pause">Jeda</string>
+    <string name="clip_play">Putar pilihan</string>
+    <string name="clip_loop">Ulangi pilihan</string>
+    <string name="clip_auto">Pratinjau saat memotong</string>
+    <string name="clip_auto_hint">Dengar 3 detik pertama atau terakhir saat menggeser penanda.</string>
+    <string name="clip_save">Gunakan klip</string>
+    <string name="clip_full">Penuh</string>
+    <string name="clip_seconds">%1$d dtk</string>
+    <string name="clip_start">Dengar awal</string>
+    <string name="clip_end">Dengar akhir</string>
+    <string name="clip_zoom_in">Perbesar pilihan</string>
+    <string name="clip_zoom_out">Tampilkan seluruh rekaman</string>
+    <string name="preview_loop_hint">Ketuk putar untuk mendengar tanpa mengubah suara. Pratinjau berulang hingga dihentikan atau Anda keluar.</string>
 </resources>

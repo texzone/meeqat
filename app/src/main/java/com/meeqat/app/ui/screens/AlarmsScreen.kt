@@ -136,7 +136,6 @@ fun AlarmsScreen(
     onSaveRule: (PrayerAlarmRule) -> Unit,
     onDeleteRule: (Long) -> Unit,
     onTestAlarm5s: () -> Unit,
-    onPreviewSound: (MeeqatSound, Boolean) -> Unit,
     bottomPadding: Dp,
     pendingRepeats: List<PendingRepeat>,
     onAcknowledge: (String) -> Unit,
@@ -388,7 +387,7 @@ fun AlarmsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(stringResource(R.string.default_sounds), style = MeeqatTypography.headlineSerif, color = IvoryText)
-                DefaultSounds(settings, onUpdateSettings, onPreviewSound)
+                DefaultSounds(settings, onUpdateSettings)
                 Text(stringResource(R.string.sounds_per_prayer),
                     style = MeeqatTypography.bodyMedium, color = MutedIvory)
                 HorizontalDivider(color = SubtleBorder)
@@ -414,7 +413,7 @@ fun AlarmsScreen(
             Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 Text(settings.customNameOrNull(prayer) ?: stringResource(prayer.labelRes),
                     style = MeeqatTypography.headlineSerif, color = IvoryText)
-                PrayerNotificationControls(settings, cfg, onPreviewSound) { change -> onUpdateNotification(prayer, change) }
+                PrayerNotificationControls(settings, cfg) { change -> onUpdateNotification(prayer, change) }
                 Button(onClick = { notificationPrayer = null }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.done))
                 }
@@ -433,7 +432,6 @@ fun AlarmsScreen(
             initial = draft, managed = managed,
             settings = settings,
             now = now,
-            onPreviewSound = onPreviewSound,
             onSave = { updated ->
                 // Opening and saving a borrowed rule must not make the loan permanent.
                 if (!managed) onSaveRule(updated)
@@ -634,7 +632,6 @@ private fun AlarmRuleEditorSheet(
     managed: Boolean,
     settings: AppSettings,
     now: Instant,
-    onPreviewSound: (MeeqatSound, Boolean) -> Unit,
     onSave: (PrayerAlarmRule) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -801,7 +798,7 @@ private fun AlarmRuleEditorSheet(
                     style = MeeqatTypography.bodyMedium, color = ChampagneGold,
                 )
             }
-            SoundPicker(settings, alarm = true, selected = sound, allowDefault = true, preview = onPreviewSound) { selected, _ ->
+            SoundPicker(settings, alarm = true, selected = sound, allowDefault = true) { selected, _, _ ->
                 sound = selected
             }
 

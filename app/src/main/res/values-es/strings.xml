@@ -384,4 +384,25 @@
     <string name="home_help">Elige una ciudad o introduce coordenadas. La ubicación para las oraciones no cambia.</string>
     <string name="home_use">Usar %1$s como residencia</string>
     <string name="traveler_explanation">El modo viaje apaga todas las alarmas de Dhuhr y Maghrib. Activa la primera alarma de Asr y la de Isha. Si no tienen ajustes propios, Asr usa los de Dhuhr e Isha los de Maghrib.\n\nLas alarmas de Fajr y de las demás oraciones, las notificaciones y el interruptor principal no cambian. Desactiva este modo para recuperar tus alarmas habituales.\n\nA partir de 80 km de casa, Meeqat sugiere este modo una vez por viaje. Solo tú puedes activarlo y desactivarlo.</string>
+    <string name="duration_custom">Personalizada</string>
+    <string name="edit_clip">Recortar sonido</string>
+    <string name="listen_sound">Reproducir %1$s</string>
+    <string name="clip_error">No se puede reproducir la grabación. Prueba otro sonido.</string>
+    <string name="system_duration">Android controla la duración del tono del sistema.</string>
+    <string name="clip_reset">Restablecer</string>
+    <string name="clip_drag">Arrastra los extremos dorados para recortar. Toca la selección para escuchar desde ese punto.</string>
+    <string name="clip_rewind">Volver al inicio</string>
+    <string name="clip_pause">Pausa</string>
+    <string name="clip_play">Reproducir selección</string>
+    <string name="clip_loop">Repetir selección</string>
+    <string name="clip_auto">Escuchar al recortar</string>
+    <string name="clip_auto_hint">Al mover un extremo se oyen los primeros o últimos 3 segundos.</string>
+    <string name="clip_save">Usar recorte</string>
+    <string name="clip_full">Todo</string>
+    <string name="clip_seconds">%1$d s</string>
+    <string name="clip_start">Oír inicio</string>
+    <string name="clip_end">Oír final</string>
+    <string name="clip_zoom_in">Ampliar selección</string>
+    <string name="clip_zoom_out">Ver grabación completa</string>
+    <string name="preview_loop_hint">Pulsa reproducir para escuchar sin cambiar el sonido. La vista previa se repite hasta que la detengas o salgas.</string>
 </resources>

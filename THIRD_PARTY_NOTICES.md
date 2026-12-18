@@ -6,7 +6,7 @@ The [license texts](app/src/main/assets/licenses) are included in the APK under 
 
 ## Open-Source Libraries
 - **Adhan Kotlin (`com.batoulapps.adhan:adhan2`)** — Batoul Apps, MIT License.
-- **AndroidX, Jetpack Compose, Room, DataStore, WorkManager, Glance** — The Android Open Source Project, Apache License 2.0.
+- **AndroidX, Jetpack Compose, Room, DataStore, WorkManager, Glance, Media3 ExoPlayer** — The Android Open Source Project, Apache License 2.0.
 - **Kotlin & kotlinx.coroutines** — JetBrains s.r.o., Apache License 2.0.
 - **SunCalc astronomical formulas** — Adapted from Vladimir Agafonkin's SunCalc, BSD 2-Clause License.
 

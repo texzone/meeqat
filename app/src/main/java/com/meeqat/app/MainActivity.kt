@@ -40,6 +40,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.meeqat.app.domain.model.TravelerAlarms
 import com.meeqat.app.domain.model.suggestTravelerMode
 import com.meeqat.app.ui.MeeqatViewModel
+import com.meeqat.app.ui.LocalSoundPreview
 import com.meeqat.app.ui.screens.travelerPulse
 import com.meeqat.app.ui.screens.AlarmsScreen
 import com.meeqat.app.ui.screens.CalendarScreen
@@ -106,10 +108,9 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             MeeqatTheme {
-                MeeqatRootApp(
-                    viewModel = viewModel,
-                    deepLinkFlow = deepLinkFlow,
-                )
+                CompositionLocalProvider(LocalSoundPreview provides viewModel.soundPreview) {
+                    MeeqatRootApp(viewModel = viewModel, deepLinkFlow = deepLinkFlow)
+                }
             }
         }
     }
@@ -136,6 +137,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        viewModel.soundPreview.stop()
         viewModel.compassManager.stop()
         super.onPause()
     }
@@ -207,7 +209,7 @@ private fun MeeqatRootApp(
     }
 
     DisposableEffect(currentTab) {
-        onDispose { viewModel.stopPreviewAudio() }
+        onDispose { viewModel.soundPreview.stop() }
     }
 
     val sysNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -308,7 +310,6 @@ private fun MeeqatRootApp(
                         onSaveRule = viewModel::saveAlarmRule,
                         onDeleteRule = viewModel::deleteAlarmRule,
                         onTestAlarm5s = viewModel::scheduleTestAlarm5s,
-                        onPreviewSound = viewModel::previewSound,
                         bottomPadding = bottomNavClearance,
                     )
 
@@ -331,7 +332,6 @@ private fun MeeqatRootApp(
                         onUpdateSettings = viewModel::updateSettingsAndReschedule,
                         onUpdatePrayerNotification = viewModel::updatePrayerNotification,
                         onToggleSilentMode = viewModel::toggleGlobalSilentMode,
-                        onPreviewSound = viewModel::previewSound,
                         onImportCustomAudio = viewModel::importCustomAudio,
                         onSetLanguage = viewModel::setAppLanguage,
                         onTestAlarm5s = viewModel::scheduleTestAlarm5s,

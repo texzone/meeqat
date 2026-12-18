@@ -64,6 +64,7 @@ object DirectBootSnapshotStore {
                         put("repeat_min", cfg.repeatMinutes)
                         put("sound", cfg.athanSoundEnabled)
                         put("sound_override", cfg.soundOverride?.storageKey)
+                        put("playback_override", cfg.playbackOverride?.storageKey)
                         put("rem", cfg.reminderEnabled)
                         put("rem_min", cfg.reminderMinutesBefore)
                         put("adj_min", cfg.timeAdjustmentMinutes)
@@ -125,6 +126,8 @@ object DirectBootSnapshotStore {
                     athanAlertEnabled = o.optBoolean("alert", def.athanAlertEnabled),
                     soundOverride = MeeqatSound.overrideFromKey(o.optString("sound_override"))
                         ?: MeeqatSound.SYSTEM_DEFAULT.takeIf { o.optBoolean("system_sound", false) },
+                    playbackOverride = o.optString("playback_override").takeIf { it.isNotBlank() }
+                        ?.let { AudioPlaybackDuration.fromStorageKey(it) },
                     athanSoundEnabled = o.optBoolean("sound", def.athanSoundEnabled),
                     reminderEnabled = o.optBoolean("rem", def.reminderEnabled),
                     reminderMinutesBefore = o.optInt("rem_min", def.reminderMinutesBefore),

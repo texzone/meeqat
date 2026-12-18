@@ -384,4 +384,25 @@
     <string name="home_help">Pilih bandar atau masukkan koordinat. Lokasi waktu solat tidak berubah.</string>
     <string name="home_use">Gunakan %1$s sebagai rumah</string>
     <string name="traveler_explanation">Mod musafir mematikan semua penggera Zohor dan Maghrib. Ia mengaktifkan penggera pertama Asar dan Isyak. Jika belum ditetapkan, Asar menggunakan tetapan Zohor dan Isyak menggunakan tetapan Maghrib.\n\nPenggera Subuh dan solat lain, pemberitahuan dan suis utama tidak berubah. Matikan mod ini untuk memulihkan penggera biasa.\n\nPada jarak 80 km atau lebih dari rumah, Meeqat mencadangkan mod ini sekali setiap perjalanan. Hanya anda boleh menghidupkan atau mematikannya.</string>
+    <string name="duration_custom">Tersuai</string>
+    <string name="edit_clip">Potong bunyi notifikasi</string>
+    <string name="listen_sound">Mainkan %1$s</string>
+    <string name="clip_error">Rakaman tidak dapat dimainkan. Cuba bunyi lain.</string>
+    <string name="system_duration">Android mengawal tempoh nada sistem.</string>
+    <string name="clip_reset">Tetap semula</string>
+    <string name="clip_drag">Seret pemegang emas untuk memotong. Ketik dalam pilihan untuk mendengar dari titik itu.</string>
+    <string name="clip_rewind">Kembali ke mula</string>
+    <string name="clip_pause">Jeda</string>
+    <string name="clip_play">Mainkan pilihan</string>
+    <string name="clip_loop">Ulang pilihan</string>
+    <string name="clip_auto">Pratonton semasa memotong</string>
+    <string name="clip_auto_hint">Dengar 3 saat pertama atau terakhir apabila pemegang dialihkan.</string>
+    <string name="clip_save">Guna klip</string>
+    <string name="clip_full">Penuh</string>
+    <string name="clip_seconds">%1$d s</string>
+    <string name="clip_start">Dengar awal</string>
+    <string name="clip_end">Dengar akhir</string>
+    <string name="clip_zoom_in">Zum pilihan</string>
+    <string name="clip_zoom_out">Tunjukkan seluruh rakaman</string>
+    <string name="preview_loop_hint">Ketik main untuk mendengar tanpa menukar bunyi. Pratonton berulang sehingga anda berhenti atau keluar.</string>
 </resources>

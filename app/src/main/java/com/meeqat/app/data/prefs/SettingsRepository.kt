@@ -83,6 +83,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         fun customName(p: PrayerType) = stringPreferencesKey("custom_name_${p.storageKey}")
         fun alertEnabled(p: PrayerType) = booleanPreferencesKey("alert_${p.storageKey}")
         fun notificationOverride(p: PrayerType) = stringPreferencesKey("notification_override_${p.storageKey}")
+        fun playbackOverride(p: PrayerType) = stringPreferencesKey("playback_override_${p.storageKey}")
         fun systemSound(p: PrayerType) = booleanPreferencesKey("system_sound_${p.storageKey}")
         fun soundEnabled(p: PrayerType) = booleanPreferencesKey("sound_${p.storageKey}")
         fun reminderEnabled(p: PrayerType) = booleanPreferencesKey("rem_${p.storageKey}")
@@ -137,6 +138,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 athanAlertEnabled = prefs[Keys.alertEnabled(p)] ?: def.athanAlertEnabled,
                 soundOverride = MeeqatSound.overrideFromKey(prefs[Keys.notificationOverride(p)])
                     ?: MeeqatSound.SYSTEM_DEFAULT.takeIf { prefs[Keys.systemSound(p)] == true },
+                playbackOverride = prefs[Keys.playbackOverride(p)]?.let { AudioPlaybackDuration.fromStorageKey(it) },
                 athanSoundEnabled = prefs[Keys.soundEnabled(p)] ?: def.athanSoundEnabled,
                 reminderEnabled = prefs[Keys.reminderEnabled(p)] ?: def.reminderEnabled,
                 repeatMinutes = (prefs[Keys.repeatMin(p)] ?: 0).coerceIn(0, MAX_REPEAT_MINUTES),
@@ -296,6 +298,9 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 val overrideKey = Keys.notificationOverride(p)
                 if (notif.soundOverride != null) prefs[overrideKey] = notif.soundOverride.storageKey
                 else prefs.remove(overrideKey)
+                val length = notif.playbackOverride
+                if (length == null) prefs.remove(Keys.playbackOverride(p))
+                else prefs[Keys.playbackOverride(p)] = length.storageKey
                 prefs[Keys.soundEnabled(p)] = notif.athanSoundEnabled
                 prefs[Keys.reminderEnabled(p)] = notif.reminderEnabled
                 prefs[Keys.repeatMin(p)] = notif.repeatMinutes.coerceIn(0, MAX_REPEAT_MINUTES)

@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     val defaultGithubRepo = providers.gradleProperty("meeqatGithubRepo").orNull?.trim().orEmpty().ifBlank { "texzone/meeqat" }
-    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.14"
+    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.15"
     val releaseVersionCode = (project.findProperty("meeqatVersionCode") as String?)?.toIntOrNull() ?: 1
 
     defaultConfig {
@@ -108,6 +108,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
 
     // Jetpack Compose
     val composeBom = platform("androidx.compose:compose-bom:2025.05.00")

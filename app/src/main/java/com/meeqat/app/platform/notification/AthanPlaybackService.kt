@@ -17,6 +17,9 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -26,6 +29,8 @@ import com.meeqat.app.R
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.localized
+import com.meeqat.app.platform.audio.localAudioItem
+import com.meeqat.app.platform.audio.soundUri
 import com.meeqat.app.platform.alarm.AlarmActionReceiver
 import com.meeqat.app.platform.alarm.AlarmRingingService
 import com.meeqat.app.platform.alarm.RepeatScheduler
@@ -41,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class AthanPlaybackService : Service() {
 
+    private var clipPlayer: ExoPlayer? = null
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -83,7 +89,7 @@ class AthanPlaybackService : Service() {
         val customPath = intent.getStringExtra(EXTRA_CUSTOM_PATH)
         val duration = AudioPlaybackDuration.fromStorageKey(intent.getStringExtra(EXTRA_DURATION_KEY))
 
-        startAudio(sound, customPath, duration)
+        startAudio(sound, customPath, duration.forSound(sound))
         return START_NOT_STICKY
     }
 
@@ -136,7 +142,9 @@ class AthanPlaybackService : Service() {
 
     private fun startAudio(sound: MeeqatSound, customPath: String?, duration: AudioPlaybackDuration) {
         releasePlayer()
-        val normalDuration = duration.maxMillis ?: 5 * 60_000L
+        // Custom clips stop on the media timeline. Keep the watchdog clear of decoder startup.
+        val normalDuration = if (duration is AudioPlaybackDuration.Custom) duration.range.lengthMs + 15_000L
+            else duration.maxMillis ?: 5 * 60_000L
         val maxMs = repeat?.let {
             minOf(normalDuration, it.minutes * 60_000L - 1000L, (it.endMillis - System.currentTimeMillis()).coerceAtLeast(1L))
         } ?: normalDuration
@@ -148,6 +156,33 @@ class AthanPlaybackService : Service() {
             .build()
 
         requestAudioFocus(attrs)
+
+        if (duration is AudioPlaybackDuration.Custom) {
+            try {
+                val item = localAudioItem(soundUri(sound, customPath), duration.range)
+                val player = ExoPlayer.Builder(this).build()
+                clipPlayer = player
+                player.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(attrs.usage).setContentType(attrs.contentType).build(), false)
+                player.addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (clipPlayer === player && state == Player.STATE_ENDED) finishNaturallyAndPostSummary()
+                    }
+                    override fun onPlayerError(error: PlaybackException) {
+                        if (clipPlayer === player) finishNaturallyAndPostSummary()
+                    }
+                })
+                _isPlaying.value = true
+                mainHandler.postDelayed(autoStopRunnable, maxMs)
+                player.setMediaItem(item)
+                player.prepare()
+                player.play()
+            } catch (_: Exception) {
+                // Never substitute an entire recitation if the selected clip is unavailable.
+                finishNaturallyAndPostSummary()
+            }
+            return
+        }
 
         val player = createPlayer(attrs, sound, customPath)
             ?: createFallbackPlayer(attrs)
@@ -232,6 +267,9 @@ class AthanPlaybackService : Service() {
 
     private fun releasePlayer() {
         mainHandler.removeCallbacks(autoStopRunnable)
+        val oldClip = clipPlayer
+        clipPlayer = null
+        oldClip?.release()
         runCatching {
             mediaPlayer?.stop()
             mediaPlayer?.release()

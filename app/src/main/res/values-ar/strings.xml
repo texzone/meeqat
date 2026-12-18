@@ -384,4 +384,25 @@
     <string name="home_help">اختر مدينة أو أدخل الإحداثيات لتحديد المنزل دون تغيير موقع مواقيت الصلاة.</string>
     <string name="home_use">تعيين %1$s منزلًا</string>
     <string name="traveler_explanation">يوقف وضع المسافر جميع منبهات الظهر والمغرب ويفعّل أول منبه للعصر والعشاء. إذا لم تضبط منبه العصر فإنه يستخدم إعدادات الظهر، وإذا لم تضبط منبه العشاء فإنه يستخدم إعدادات المغرب.\n\nلا تتغيّر منبهات الفجر وبقية الصلوات أو الإشعارات أو مفتاح المنبهات الرئيسي. أوقف الوضع لاستعادة منبهاتك المعتادة.\n\nعند الابتعاد عن المنزل 80 كم أو أكثر يقترح ميقات هذا الوضع مرة واحدة لكل رحلة. أنت وحدك تفعّله وتوقفه.</string>
+    <string name="duration_custom">مخصص</string>
+    <string name="edit_clip">قص صوت الإشعار</string>
+    <string name="listen_sound">تشغيل %1$s</string>
+    <string name="clip_error">تعذر تشغيل التسجيل. جرّب صوتًا آخر.</string>
+    <string name="system_duration">يتحكم أندرويد في مدة نغمة النظام.</string>
+    <string name="clip_reset">إعادة ضبط</string>
+    <string name="clip_drag">اسحب المقبضين الذهبيين للقص. انقر داخل التحديد للاستماع من تلك النقطة.</string>
+    <string name="clip_rewind">العودة للبداية</string>
+    <string name="clip_pause">إيقاف مؤقت</string>
+    <string name="clip_play">تشغيل المقطع</string>
+    <string name="clip_loop">تكرار المقطع</string>
+    <string name="clip_auto">معاينة أثناء القص</string>
+    <string name="clip_auto_hint">استمع إلى أول أو آخر 3 ثوانٍ عند تحريك المقبض.</string>
+    <string name="clip_save">استخدام المقطع</string>
+    <string name="clip_full">كامل</string>
+    <string name="clip_seconds">%1$d ث</string>
+    <string name="clip_start">سماع البداية</string>
+    <string name="clip_end">سماع النهاية</string>
+    <string name="clip_zoom_in">تكبير المقطع</string>
+    <string name="clip_zoom_out">إظهار التسجيل كاملًا</string>
+    <string name="preview_loop_hint">اضغط على التشغيل للاستماع دون تغيير الصوت. تتكرر المعاينة حتى توقفها أو تغادر.</string>
 </resources>

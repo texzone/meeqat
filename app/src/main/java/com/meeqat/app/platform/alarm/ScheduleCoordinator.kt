@@ -297,7 +297,7 @@ object ScheduleCoordinator {
                         putExtra(AthanTriggerReceiver.EXTRA_NOTIF_ID, reqCode)
                         putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, sound.storageKey)
                         putExtra(AthanTriggerReceiver.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
-                        putExtra(AthanTriggerReceiver.EXTRA_DURATION_KEY, settings.playbackDuration.storageKey)
+                        putExtra(AthanTriggerReceiver.EXTRA_DURATION_KEY, settings.notificationPlaybackFor(prayer).storageKey)
                     }
                     if (cfg.repeatMinutes > 0) {
                         val window = PrayerAlarmCalculator.resolveWindow(prayer, dayTimes, nextDay, settings.ishaWindowEndMode)
@@ -533,7 +533,7 @@ object ScheduleCoordinator {
             putExtra(AthanTriggerReceiver.EXTRA_NOTIF_ID, REQ_TEST_ATHAN)
             putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, settings.notificationSound.storageKey)
             putExtra(AthanTriggerReceiver.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
-            putExtra(AthanTriggerReceiver.EXTRA_DURATION_KEY, settings.playbackDuration.storageKey)
+            putExtra(AthanTriggerReceiver.EXTRA_DURATION_KEY, settings.playbackDuration.forSound(settings.notificationSound).storageKey)
             putExtra(AthanTriggerReceiver.EXTRA_IS_TEST, true)
         }
         val pi = PendingIntent.getBroadcast(
