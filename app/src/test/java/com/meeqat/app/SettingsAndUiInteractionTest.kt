@@ -7,6 +7,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -18,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import com.meeqat.app.data.prefs.SettingsRepository
+import com.meeqat.app.domain.model.AlarmProfile
+import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.HighLatitudeOption
@@ -195,6 +204,80 @@ class SettingsAndUiInteractionTest {
             assertEquals(13, notification)
         }
         composeRule.onNodeWithText("Every 13 minutes").assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun profileFillsEditorsAndAsksBeforeReplacingCustomTimes() {
+        var rules by mutableStateOf(PrayerType.obligatoryPrayers.mapIndexed { i, prayer ->
+            PrayerAlarmRule(id = i + 1L, prayer = prayer)
+        })
+        var previous by mutableStateOf<List<PrayerAlarmRule>?>(null)
+        composeRule.setContent {
+            MeeqatTheme {
+                AlarmsScreen(
+                    settings = AppSettings(), alarmRules = rules,
+                    now = Instant.parse("2026-12-17T18:00:00Z"),
+                    pendingRepeats = emptyList(), onAcknowledge = {}, onUpdateNotification = { _, _ -> },
+                    onProfileChange = { profile ->
+                        previous = rules
+                        rules = rules.map(profile::applyTo)
+                    },
+                    canUndoProfile = previous != null,
+                    onUndoProfile = { rules = previous!!; previous = null },
+                    onUpdateSettings = {}, onMasterToggle = {}, onIshaEndChange = {}, onToggleRule = { _, _ -> },
+                    onSaveRule = { saved ->
+                        previous = null
+                        rules = if (saved.id == 0L) rules + saved.copy(id = 6L)
+                            else rules.map { if (it.id == saved.id) saved else it }
+                    },
+                    onDeleteRule = {}, onTestAlarm5s = {}, onPreviewSound = { _, _ -> }, bottomPadding = 0.dp,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Punctual").assertIsSelected()
+        composeRule.onNodeWithText("Balanced").performClick().assertIsSelected()
+        composeRule.onNodeWithText("Fajr").performClick()
+        composeRule.onNode(hasText("50%") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Increase").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("51%").assertIsDisplayed()
+        composeRule.onNodeWithText("Save alarm").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(51, rules.first().value) }
+        AlarmProfile.entries.forEach { composeRule.onNodeWithText(it.title).assertIsNotSelected() }
+        composeRule.onNodeWithText("51% elapsed", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Delayed").performClick()
+        composeRule.onNodeWithText("Replace custom profile?").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText("51% elapsed", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Delayed").performClick()
+        composeRule.onNodeWithText("Use Delayed").performClick()
+        composeRule.onNodeWithText("Delayed").assertIsSelected()
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.onNodeWithText("51% elapsed", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Delayed").assertIsNotSelected()
+
+        composeRule.onNodeWithText("Fajr").performClick()
+        composeRule.onNodeWithContentDescription("Decrease").performClick()
+        composeRule.onNodeWithText("Save alarm").performClick()
+        composeRule.onNodeWithText("Balanced").assertIsSelected()
+
+        composeRule.onNodeWithContentDescription("Qiyam alarm").assertIsOff()
+        composeRule.onNodeWithContentDescription("Add alarm").performClick()
+        val order = listOf("Sunrise", "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha", "Qiyam")
+        val menu = order.map { composeRule.onNode(hasText(it) and hasAnyAncestor(isDialog())) }
+        val positions = menu.map { it.fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(positions.zipWithNext().all { (a, b) -> a < b })
+        menu.last().performClick()
+        composeRule.onNodeWithText("Start of the last third").assertIsDisplayed()
+        composeRule.onNodeWithText("Save alarm").performClick()
+        composeRule.onNodeWithContentDescription("Qiyam alarm").assertIsOn()
+        composeRule.onNodeWithText("Balanced").assertIsSelected()
+        composeRule.onNodeWithText("Punctual").performClick().assertIsSelected()
+        composeRule.runOnIdle {
+            assertEquals(PrayerType.QIYAM, rules.last().prayer)
+            assertEquals(0, rules.last().value)
+        }
     }
 
     @Test

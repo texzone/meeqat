@@ -163,7 +163,7 @@ internal object PrayerWidgets {
             }
             removeAllViews(R.id.widget_prayers)
             if (!strip) removeAllViews(R.id.widget_evening)
-            val prayers = if (strip) PrayerType.obligatoryPrayers else PrayerType.entries
+            val prayers = if (strip) PrayerType.obligatoryPrayers else PrayerType.dailyPrayers
             prayers.forEachIndexed { index, prayer ->
                 val start = if (strip) starts.getValue(prayer) else today.timeFor(prayer)
                 val cell = RemoteViews(context.packageName, R.layout.widget_prayer).apply {

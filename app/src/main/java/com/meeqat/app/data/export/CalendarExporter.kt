@@ -43,7 +43,7 @@ object CalendarExporter {
         for (mOffset in 0 until monthCount) {
             val ym = startMonth.plusMonths(mOffset.toLong())
             sb.appendLine(ym.atDay(1).format(monthFmt))
-            val headers = listOf("Day", "Hijri") + PrayerType.entries.map(prayerNameResolver)
+            val headers = listOf("Day", "Hijri") + PrayerType.dailyPrayers.map(prayerNameResolver)
             sb.appendLine(headers.joinToString(","))
 
             for (day in 1..ym.lengthOfMonth()) {
@@ -51,7 +51,7 @@ object CalendarExporter {
                 val times = PrayerCalculationEngine.calculateDay(date, settings)
                 val hijri = HijriCalendarEngine.toHijri(date, settings.hijri.mode, settings.hijri.clampedOffset)
                 val cols = listOf(day.toString(), "${hijri.day}/${hijri.month}") +
-                    PrayerType.entries.map { p -> timeFmt.format(times.timeFor(p)) }
+                    PrayerType.dailyPrayers.map { p -> timeFmt.format(times.timeFor(p)) }
                 sb.appendLine(cols.joinToString(","))
             }
             sb.appendLine()
@@ -135,7 +135,7 @@ object CalendarExporter {
 
                 var y = 78f
                 canvas.drawRect(margin, y, pageWidth - margin, y + 22f, headerBgPaint)
-                val headers = listOf("Day") + PrayerType.entries.map(prayerNameResolver)
+                val headers = listOf("Day") + PrayerType.dailyPrayers.map(prayerNameResolver)
                 headers.forEachIndexed { idx, label -> canvas.drawText(label, colX[idx], y + 15f, headerPaint) }
                 y += 22f
 
@@ -144,7 +144,7 @@ object CalendarExporter {
                     if (day % 2 == 0) canvas.drawRect(margin, y, pageWidth - margin, y + rowHeight, altRowBgPaint)
                     val times = PrayerCalculationEngine.calculateDay(ym.atDay(day), settings)
                     canvas.drawText(day.toString(), colX[0], y + 15f, rowPaint)
-                    PrayerType.entries.forEachIndexed { idx, p ->
+                    PrayerType.dailyPrayers.forEachIndexed { idx, p ->
                         canvas.drawText(timeFmt.format(times.timeFor(p)), colX[idx + 1], y + 15f, rowPaint)
                     }
                     canvas.drawLine(margin, y + rowHeight, pageWidth - margin, y + rowHeight, linePaint)
@@ -186,7 +186,7 @@ object CalendarExporter {
 
             while (!date.isAfter(endDate)) {
                 val times = PrayerCalculationEngine.calculateDay(date, settings)
-                for (prayer in PrayerType.entries) {
+                for (prayer in PrayerType.dailyPrayers) {
                     if (prayer !in prayers) continue
                     val startMs = times.timeFor(prayer).toEpochMilli()
                     val values = ContentValues().apply {

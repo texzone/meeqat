@@ -18,6 +18,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.meeqat.app.BuildConfig
 import com.meeqat.app.data.db.AlarmRepository
+import com.meeqat.app.data.db.AlarmTimeChange
 import com.meeqat.app.data.db.MeeqatDatabase
 import com.meeqat.app.data.export.CalendarExporter
 import com.meeqat.app.data.location.DeviceLocationProvider
@@ -57,6 +58,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class ReliabilityStatus(
@@ -92,6 +95,11 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
 
     val alarmRules: StateFlow<List<PrayerAlarmRule>> = alarmRepo.observeRules()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val profileChanges = ArrayDeque<List<AlarmTimeChange>>()
+    private val profileLock = Mutex()
+    private val _canUndoProfile = MutableStateFlow(false)
+    val canUndoProfile = _canUndoProfile.asStateFlow()
 
     val pendingRepeats = RepeatScheduler.observe(appCtx)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -337,15 +345,48 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
 
     fun applyAlarmProfile(profile: AlarmProfile) {
         viewModelScope.launch {
-            alarmRepo.applyProfile(profile)
+            profileLock.withLock {
+                val changes = alarmRepo.applyProfile(profile)
+                if (changes.isEmpty()) return@launch
+                if (profileChanges.size == 5) profileChanges.removeFirst()
+                profileChanges.addLast(changes)
+                _canUndoProfile.value = true
+            }
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_profile_changed")
         }
+    }
+
+    fun undoAlarmProfile() {
+        viewModelScope.launch {
+            profileLock.withLock {
+                val changes = profileChanges.lastOrNull() ?: return@launch
+                if (!alarmRepo.undoProfile(changes)) {
+                    clearProfileHistory()
+                    showToast("Alarm times changed. Kept your latest edits.")
+                    return@launch
+                }
+                profileChanges.removeLast()
+                _canUndoProfile.value = profileChanges.isNotEmpty()
+            }
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_profile_undone")
+        }
+    }
+
+    private fun clearProfileHistory() {
+        profileChanges.clear()
+        _canUndoProfile.value = false
     }
 
     fun saveAlarmRule(rule: PrayerAlarmRule) {
         if (!rule.enabled && rule.id != 0L) ScheduleCoordinator.cancelSnoozeForRule(appCtx, rule.id)
         viewModelScope.launch {
-            alarmRepo.upsert(rule)
+            profileLock.withLock {
+                val primary = alarmRules.value.firstOrNull { it.prayer == rule.prayer }
+                alarmRepo.upsert(rule)
+                if (rule.prayer.isObligatory && primary?.id == rule.id &&
+                    (primary.value != rule.value || primary.timingMode != rule.timingMode)
+                ) clearProfileHistory()
+            }
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_rule_saved")
         }
     }
@@ -361,7 +402,14 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteAlarmRule(ruleId: Long) {
         viewModelScope.launch {
             ScheduleCoordinator.cancelSnoozeForRule(appCtx, ruleId)
-            alarmRepo.delete(ruleId)
+            profileLock.withLock {
+                val current = alarmRules.value
+                val rule = current.firstOrNull { it.id == ruleId }
+                alarmRepo.delete(ruleId)
+                if (rule != null && rule.prayer.isObligatory && current.first { it.prayer == rule.prayer }.id == ruleId) {
+                    clearProfileHistory()
+                }
+            }
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_rule_deleted")
         }
     }

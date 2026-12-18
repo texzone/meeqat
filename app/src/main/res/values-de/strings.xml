@@ -11,6 +11,7 @@
     <string name="prayer_asr">Asr</string>
     <string name="prayer_maghrib">Maghrib</string>
     <string name="prayer_isha">Ischa</string>
+    <string name="prayer_qiyam">Qiyam</string>
     <string name="settings">Einstellungen</string>
     <string name="location">Standort</string>
     <string name="prayer_alarms_title">Gebetswecker</string>

@@ -231,7 +231,7 @@ fun SettingsScreen(
                             Text("Import audio")
                         }
                         Text("Prayer notifications", style = MeeqatTypography.titleMedium, color = ChampagneGold)
-                        PrayerType.entries.forEach { p ->
+                        PrayerType.dailyPrayers.forEach { p ->
                             val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
                             val alert = cfg.notificationSummary(settings)
                             val reminder = if (cfg.reminderEnabled) "Reminder ${cfg.reminderMinutesBefore} min early" else "No reminder"
@@ -263,7 +263,7 @@ fun SettingsScreen(
                         ChoiceSetting("App language", selected, langs, { it.second }) { onSetLanguage(it.first) }
                         Text("Prayer names", style = MeeqatTypography.titleMedium, color = ChampagneGold)
                         Text("Leave a name blank to use the default.", style = MeeqatTypography.bodyMedium, color = MutedIvory)
-                        PrayerType.entries.forEach { p ->
+                        PrayerType.dailyPrayers.forEach { p ->
                             val default = stringResource(p.labelRes)
                             var editing by rememberSaveable { mutableStateOf(false) }
                             SettingLink(default, settings.customNameOrNull(p) ?: "Default") { editing = true }

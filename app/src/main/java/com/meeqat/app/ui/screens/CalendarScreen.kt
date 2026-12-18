@@ -266,7 +266,7 @@ fun CalendarScreen(
                                     .padding(vertical = 6.dp, horizontal = 4.dp),
                             ) {
                                 Text("Day", style = MeeqatTypography.labelSmall, color = ChampagneGold, modifier = Modifier.width(28.dp * scale), textAlign = TextAlign.Center)
-                                PrayerType.entries.forEach { p ->
+                                PrayerType.dailyPrayers.forEach { p ->
                                     Text(
                                         text = prayerNameResolver(p).take(4),
                                         style = MeeqatTypography.labelSmall,
@@ -303,7 +303,7 @@ fun CalendarScreen(
                                         modifier = Modifier.width(28.dp * scale),
                                         textAlign = TextAlign.Center,
                                     )
-                                    PrayerType.entries.forEach { p ->
+                                    PrayerType.dailyPrayers.forEach { p ->
                                         Text(
                                             text = shortFmt.format(times.timeFor(p)),
                                             style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum", fontSize = 11.sp),
@@ -377,7 +377,7 @@ private fun CalendarSyncSheet(
                 color = MutedIvory,
             )
 
-            PrayerType.entries.forEach { p ->
+            PrayerType.dailyPrayers.forEach { p ->
                 val checked = p in selectedPrayers
                 Row(
                     modifier = Modifier

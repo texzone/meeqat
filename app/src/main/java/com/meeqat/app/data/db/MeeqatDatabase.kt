@@ -62,6 +62,8 @@ class AlarmRepository(private val dao: AlarmRuleDao) {
 
     suspend fun applyProfile(profile: AlarmProfile) = dao.applyProfile(profile)
 
+    suspend fun undoProfile(changes: List<AlarmTimeChange>) = dao.undoProfile(changes)
+
     suspend fun setEnabled(rule: PrayerAlarmRule, enabled: Boolean) {
         if (rule.id == 0L) upsert(rule.copy(enabled = enabled)) else dao.setEnabled(rule.id, enabled)
     }

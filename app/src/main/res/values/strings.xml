@@ -11,6 +11,7 @@
     <string name="prayer_asr">Asr</string>
     <string name="prayer_maghrib">Maghrib</string>
     <string name="prayer_isha">Isha</string>
+    <string name="prayer_qiyam">Qiyam</string>
     <string name="method_mwl">Muslim World League</string>
     <string name="method_egyptian">Egyptian General Authority</string>
     <string name="method_karachi">University of Islamic Sciences, Karachi</string>

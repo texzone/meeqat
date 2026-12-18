@@ -43,7 +43,7 @@ object CelestialPalettes {
             PrayerType.DHUHR -> dhuhr
             PrayerType.ASR -> asr
             PrayerType.MAGHRIB -> maghrib
-            PrayerType.ISHA -> isha
+            PrayerType.ISHA, PrayerType.QIYAM -> isha
         }
     }
 

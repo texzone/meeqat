@@ -34,6 +34,7 @@ object PrayerAlarmCalculator {
         PrayerType.DHUHR -> PrayerWindow(dayTimes.dhuhr, dayTimes.asr)
         PrayerType.ASR -> PrayerWindow(dayTimes.asr, dayTimes.maghrib)
         PrayerType.MAGHRIB -> PrayerWindow(dayTimes.maghrib, dayTimes.isha)
+        PrayerType.QIYAM -> PrayerWindow(dayTimes.lastThirdOfTheNight, nextDayTimes.fajr)
         PrayerType.ISHA -> {
             if (ishaEndMode == IshaWindowEndMode.ISLAMIC_MIDNIGHT) {
                 val midnight = dayTimes.middleOfTheNight
@@ -88,9 +89,13 @@ object PrayerAlarmCalculator {
 
         // Very short adjusted Fajr windows can end before +15 min, or round to sunrise.
         // Bound presets to the last full minute in the window. Keep manual offsets available.
-        val bounded = if (rule.prayer == PrayerType.FAJR && AlarmProfile.entries.any { it.matches(rule) }) {
-            triggerMs.coerceIn(startMs, (endMs - 60_000L).coerceAtLeast(startMs))
-        } else triggerMs
+        val lastMinute = (endMs - 60_000L).coerceAtLeast(startMs)
+        val bounded = when {
+            rule.prayer == PrayerType.FAJR && AlarmProfile.entries.any { it.matches(rule) } ->
+                triggerMs.coerceIn(startMs, lastMinute)
+            rule.prayer == PrayerType.QIYAM -> triggerMs.coerceAtMost(lastMinute)
+            else -> triggerMs
+        }
         val triggerAt = Instant.ofEpochMilli(bounded)
         val ringLocalDate = triggerAt.atZone(zoneId).toLocalDate()
 
@@ -146,9 +151,17 @@ object PrayerAlarmCalculator {
     }
 
     fun describeRuleShort(rule: PrayerAlarmRule): String = when (rule.timingMode) {
-        AlarmTimingMode.MINUTES_BEFORE_END -> "${rule.value.coerceIn(1, 360)} min before end"
+        AlarmTimingMode.MINUTES_BEFORE_END -> {
+            val end = when (rule.prayer) {
+                PrayerType.QIYAM -> "Fajr"
+                PrayerType.FAJR -> "sunrise"
+                else -> "end"
+            }
+            "${rule.value.coerceIn(1, 360)} min before $end"
+        }
         AlarmTimingMode.PERCENT_ELAPSED -> "${rule.value.coerceIn(1, 99)}% elapsed"
         AlarmTimingMode.OFFSET_FROM_START -> when {
+            rule.value == 0 && rule.prayer == PrayerType.QIYAM -> "Start of the last third"
             rule.value == 0 -> "At prayer start"
             rule.value < 0 -> "${-rule.value} min before start"
             else -> "${rule.value} min after start"

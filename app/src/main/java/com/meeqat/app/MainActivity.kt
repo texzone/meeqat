@@ -286,6 +286,8 @@ private fun MeeqatRootApp(
                         onAcknowledge = viewModel::acknowledgeRepeat,
                         onUpdateNotification = viewModel::updatePrayerNotification,
                         onProfileChange = viewModel::applyAlarmProfile,
+                        canUndoProfile = viewModel.canUndoProfile.collectAsState().value,
+                        onUndoProfile = viewModel::undoAlarmProfile,
                         onUpdateSettings = viewModel::updateSettingsAndReschedule,
                         onMasterToggle = viewModel::setAlarmsMasterEnabled,
                         onIshaEndChange = viewModel::setIshaWindowEndMode,

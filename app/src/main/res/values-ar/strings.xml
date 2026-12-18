@@ -11,6 +11,7 @@
     <string name="prayer_asr">العصر</string>
     <string name="prayer_maghrib">المغرب</string>
     <string name="prayer_isha">العشاء</string>
+    <string name="prayer_qiyam">قيام الليل</string>
     <string name="sound_athan_classic">أذان كلاسيكي</string>
     <string name="sound_athan_aaqib">أذان — عاقب عزيز</string>
     <string name="sound_system">صوت النظام</string>

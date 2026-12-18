@@ -273,7 +273,7 @@ object ScheduleCoordinator {
                 }
             }
 
-            for (prayer in PrayerType.entries) {
+            for (prayer in PrayerType.dailyPrayers) {
                 val cfg = settings.prayerNotifications[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
                 val prayerInstant = dayTimes.timeFor(prayer)
                 val prayerLabel = settings.customNameOrNull(prayer) ?: context.getString(prayer.labelRes)

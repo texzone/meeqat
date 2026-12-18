@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -124,6 +125,8 @@ fun AlarmsScreen(
     pendingRepeats: List<PendingRepeat>,
     onAcknowledge: (String) -> Unit,
     onUpdateNotification: (PrayerType, (PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit,
+    canUndoProfile: Boolean = false,
+    onUndoProfile: () -> Unit = {},
 ) {
     val zone = settings.location.zoneId
     val timeFmt = remember(zone) {
@@ -133,7 +136,8 @@ fun AlarmsScreen(
     var notificationPrayer by rememberSaveable { mutableStateOf<PrayerType?>(null) }
     var options by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    val prayers = PrayerType.obligatoryPrayers + PrayerType.SUNRISE
+    var confirmProfile by rememberSaveable { mutableStateOf<AlarmProfile?>(null) }
+    val prayers = PrayerType.alarmOrder
     val profile = AlarmProfile.selected(alarmRules)
     val times = remember(alarmRules, settings, now.epochSecond / 60, pendingRepeats) {
         val cache = mutableMapOf<LocalDate, DailyPrayerTimes>()
@@ -173,9 +177,11 @@ fun AlarmsScreen(
             }
             Text(nextText, style = MeeqatTypography.labelLarge, color = ChampagneGold)
         }
-        item { AlarmProfilePicker(profile, onProfileChange) }
         item {
-            SettingLink("Sounds & options", "Alarm and notification defaults", Icons.Rounded.Tune) { options = true }
+            AlarmProfilePicker(profile, canUndoProfile, onUndoProfile) { selected ->
+                if (profile == null && alarmRules.any { it.prayer.isObligatory }) confirmProfile = selected
+                else onProfileChange(selected)
+            }
         }
         item {
             Column(
@@ -183,7 +189,7 @@ fun AlarmsScreen(
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Prayer & time", Modifier.weight(1f), style = MeeqatTypography.labelMedium, color = MutedIvory)
+                    Text("Custom profile", Modifier.weight(1f), style = MeeqatTypography.titleMedium, color = IvoryText)
                     Text("Notify", Modifier.width(62.dp), style = MeeqatTypography.labelMedium, color = MutedIvory, textAlign = TextAlign.Center)
                     Text("Alarm", Modifier.width(62.dp), style = MeeqatTypography.labelMedium, color = MutedIvory, textAlign = TextAlign.Center)
                 }
@@ -192,13 +198,16 @@ fun AlarmsScreen(
                     val rules = alarmRules.filter { it.prayer == prayer }
                     val cfg = settings.prayerNotifications[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
                     HorizontalDivider(color = SubtleBorder)
-                    val rows = rules.ifEmpty {
-                        listOf(PrayerAlarmRule(prayer = prayer, value = if (prayer == PrayerType.SUNRISE) 0 else 15))
-                    }
+                    val rows = rules.ifEmpty { listOf(PrayerAlarmRule(prayer = prayer)) }
                     rows.forEachIndexed { index, rule ->
                         val pending = pendingRepeats.firstOrNull { it.forRule(rule.id) }
                         val title = if (index == 0) name else rule.label.ifBlank { "$name · ${index + 1}" }
                         val time = times[rule.id]?.let(timeFmt::format)
+                        val timing = when {
+                            prayer == PrayerType.QIYAM && rule.id == 0L -> "Last third of the night"
+                            rule.id == 0L -> null
+                            else -> PrayerAlarmCalculator.describeRuleShort(rule)
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -213,13 +222,14 @@ fun AlarmsScreen(
                                 Text(
                                     listOfNotNull(
                                         time ?: if (rule.id == 0L) "Add alarm" else "Select days",
+                                        timing,
                                         if (rule.repeatMinutes > 0) "Every ${rule.repeatMinutes} min" else null,
                                     ).joinToString(" · "),
                                     style = MeeqatTypography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     color = if (rule.enabled && settings.alarmsMasterEnabled) ChampagneGold else MutedIvory,
                                 )
                             }
-                            if (index == 0) {
+                            if (index == 0 && prayer != PrayerType.QIYAM) {
                                 IconButton(onClick = { notificationPrayer = prayer }, modifier = Modifier.width(62.dp)) {
                                     val state = when {
                                         cfg.athanAlertEnabled -> "on"
@@ -259,6 +269,29 @@ fun AlarmsScreen(
                 }
             }
         }
+        item {
+            SettingLink("Sounds & options", "Alarm and notification defaults", Icons.Rounded.Tune) { options = true }
+        }
+    }
+
+    confirmProfile?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmProfile = null },
+            containerColor = ObsidianCard,
+            title = { Text("Replace custom profile?", style = MeeqatTypography.headlineSerif) },
+            text = {
+                Text("The ${target.title} profile will replace the first alarm time for each of the five prayers. Sunrise, Qiyam and extra alarms will stay unchanged.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmProfile = null
+                    onProfileChange(target)
+                }) { Text("Use ${target.title}") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmProfile = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 
     if (adding) {
@@ -327,7 +360,7 @@ fun AlarmsScreen(
     }
 
     editingRule?.let { draft ->
-        val canDelete = draft.id != 0L && (alarmRules.count { it.prayer == draft.prayer } > 1 || draft.prayer == PrayerType.SUNRISE)
+        val canDelete = draft.id != 0L && (alarmRules.count { it.prayer == draft.prayer } > 1 || !draft.prayer.isObligatory)
         AlarmRuleEditorSheet(
             initial = draft,
             settings = settings,
@@ -351,12 +384,26 @@ fun AlarmsScreen(
 }
 
 @Composable
-private fun AlarmProfilePicker(selected: AlarmProfile?, onSelect: (AlarmProfile) -> Unit) {
+private fun AlarmProfilePicker(
+    selected: AlarmProfile?,
+    canUndo: Boolean,
+    onUndo: () -> Unit,
+    onSelect: (AlarmProfile) -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth().background(ObsidianCard, RoundedCornerShape(20.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Alarm profile", style = MeeqatTypography.titleMedium, color = IvoryText)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Alarm profiles", Modifier.weight(1f), style = MeeqatTypography.titleMedium, color = IvoryText)
+            if (canUndo) {
+                TextButton(onClick = onUndo) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.undo))
+                }
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val stacked = maxWidth < 278.dp * LocalDensity.current.fontScale
             val option: @Composable (AlarmProfile, Modifier) -> Unit = { profile, modifier ->
@@ -403,7 +450,7 @@ private fun AlarmProfilePicker(selected: AlarmProfile?, onSelect: (AlarmProfile)
             AlarmProfile.PUNCTUAL -> "15 minutes after each prayer starts."
             AlarmProfile.BALANCED -> "Halfway through each prayer window."
             AlarmProfile.DELAYED -> "When 80% of each prayer window has passed."
-            null -> "Custom times. Choose a profile to set the first alarm for each prayer."
+            null -> "Custom times. Tap a time below to edit it."
         }
         Text(description, style = MeeqatTypography.labelMedium, color = MutedIvory)
     }
@@ -430,10 +477,13 @@ private fun AlarmRuleEditorSheet(
 ) {
     val context = LocalContext.current
     val zone = settings.location.zoneId
-    val today = remember(now, zone) { now.atZone(zone).toLocalDate() }
-    val todayTimes = remember(today, settings) { PrayerCalculationEngine.calculateDay(today, settings) }
-    val tomorrowTimes = remember(today, settings) { PrayerCalculationEngine.calculateDay(today.plusDays(1), settings) }
-    val dayAfterTimes = remember(today, settings) { PrayerCalculationEngine.calculateDay(today.plusDays(2), settings) }
+    val today = now.atZone(zone).toLocalDate()
+    val qiyam = initial.prayer == PrayerType.QIYAM
+    // The night ending at today's Fajr belongs to yesterday's prayer calculation.
+    val firstDate = if (qiyam) today.minusDays(1) else today
+    val todayTimes = remember(firstDate, settings) { PrayerCalculationEngine.calculateDay(firstDate, settings) }
+    val tomorrowTimes = remember(firstDate, settings) { PrayerCalculationEngine.calculateDay(firstDate.plusDays(1), settings) }
+    val dayAfterTimes = remember(firstDate, settings) { PrayerCalculationEngine.calculateDay(firstDate.plusDays(2), settings) }
     val timeFmt = remember(zone) {
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()).withZone(zone)
     }
@@ -468,6 +518,11 @@ private fun AlarmRuleEditorSheet(
     val todayPreview = PrayerAlarmCalculator.evaluateForDay(draftRule, todayTimes, tomorrowTimes, settings.ishaWindowEndMode, zone)
     val tomorrowPreview = PrayerAlarmCalculator.evaluateForDay(draftRule, tomorrowTimes, dayAfterTimes, settings.ishaWindowEndMode, zone)
     val prayerLabel = settings.customNameOrNull(initial.prayer) ?: stringResource(initial.prayer.labelRes)
+    fun dayLabel(date: LocalDate) = when (date) {
+        today -> "Today"
+        today.plusDays(1) -> "Tomorrow"
+        else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -498,17 +553,22 @@ private fun AlarmRuleEditorSheet(
             ) {
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
-                        Text("Today", style = MeeqatTypography.labelMedium, color = MutedIvory)
+                        Text(dayLabel(todayPreview.ringLocalDate), style = MeeqatTypography.labelMedium, color = MutedIvory)
                         Text(timeFmt.format(todayPreview.triggerAt), style = MeeqatTypography.tabularTime, color = ChampagneGold)
                     }
                     Column {
-                        Text("Tomorrow", style = MeeqatTypography.labelMedium, color = MutedIvory)
+                        Text(dayLabel(tomorrowPreview.ringLocalDate), style = MeeqatTypography.labelMedium, color = MutedIvory)
                         Text(timeFmt.format(tomorrowPreview.triggerAt), style = MeeqatTypography.tabularTime, color = IvoryText)
                     }
                 }
-                val endName = if (initial.prayer == PrayerType.FAJR) "Sunrise" else "End"
+                val startName = if (qiyam) "Last third" else "Start"
+                val endName = when (initial.prayer) {
+                    PrayerType.FAJR -> "Sunrise"
+                    PrayerType.QIYAM -> "Fajr"
+                    else -> "End"
+                }
                 Text(
-                    "Start ${timeFmt.format(todayPreview.windowStart)} · $endName ${timeFmt.format(todayPreview.windowEnd)}",
+                    "$startName ${timeFmt.format(todayPreview.windowStart)} · $endName ${timeFmt.format(todayPreview.windowEnd)}",
                     style = MeeqatTypography.labelMedium, color = MutedIvory,
                 )
                 if (todayPreview.wasClampedToStart) {
@@ -516,30 +576,34 @@ private fun AlarmRuleEditorSheet(
                 }
             }
 
-            val preset = AlarmProfile.entries.firstOrNull { it.matches(draftRule) }
-            val timing = when {
-                custom -> TimingChoice.CUSTOM
-                preset != null -> TimingChoice.entries.first { it.profile == preset }
-                mode == AlarmTimingMode.OFFSET_FROM_START && value == 0 -> TimingChoice.START
-                else -> TimingChoice.CUSTOM
-            }
-            ChoiceSetting("Alarm time", timing, TimingChoice.entries, { it.title }) { choice ->
-                custom = choice == TimingChoice.CUSTOM
-                if (choice.profile != null) {
-                    mode = choice.profile.mode
-                    value = choice.profile.value
-                } else if (choice == TimingChoice.START) {
-                    mode = AlarmTimingMode.OFFSET_FROM_START
-                    value = 0
+            if (!qiyam) {
+                val timing = when {
+                    custom -> TimingChoice.CUSTOM
+                    mode == AlarmTimingMode.OFFSET_FROM_START && value == 0 -> TimingChoice.START
+                    else -> TimingChoice.entries.firstOrNull { it.profile?.matches(draftRule) == true } ?: TimingChoice.CUSTOM
+                }
+                ChoiceSetting("Alarm time", timing, TimingChoice.entries, { it.title }) { choice ->
+                    custom = choice == TimingChoice.CUSTOM
+                    if (choice.profile != null) {
+                        mode = choice.profile.mode
+                        value = choice.profile.value
+                    } else if (choice == TimingChoice.START) {
+                        mode = AlarmTimingMode.OFFSET_FROM_START
+                        value = 0
+                    }
                 }
             }
-            if (timing == TimingChoice.CUSTOM) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val fajr = initial.prayer == PrayerType.FAJR
                 ChoiceSetting("Measure from", mode, AlarmTimingMode.entries, { item ->
                     when (item) {
-                        AlarmTimingMode.MINUTES_BEFORE_END -> if (fajr) "Before sunrise" else "Before the end"
+                        AlarmTimingMode.MINUTES_BEFORE_END -> when {
+                            fajr -> "Before sunrise"
+                            qiyam -> "Before Fajr"
+                            else -> "Before the end"
+                        }
                         AlarmTimingMode.PERCENT_ELAPSED -> "Percentage of prayer window"
-                        AlarmTimingMode.OFFSET_FROM_START -> "Prayer start"
+                        AlarmTimingMode.OFFSET_FROM_START -> if (qiyam) "Qiyam start" else "Prayer start"
                     }
                 }) { selected ->
                     if (mode != selected) {
@@ -564,8 +628,7 @@ private fun AlarmRuleEditorSheet(
                     valueRange = range.first.toFloat()..range.last.toFloat(),
                 )
                 Text(
-                    if (fajr && mode == AlarmTimingMode.MINUTES_BEFORE_END) "$value min before sunrise"
-                    else PrayerAlarmCalculator.describeRuleShort(draftRule),
+                    PrayerAlarmCalculator.describeRuleShort(draftRule),
                     style = MeeqatTypography.bodyMedium, color = ChampagneGold,
                 )
             }
@@ -576,7 +639,7 @@ private fun AlarmRuleEditorSheet(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 RepeatControls("Repeat alarm", repeatMinutes) { repeatMinutes = it }
                 if (repeatMinutes > 0 && todayPreview.triggerAt.plusSeconds(repeatMinutes * 60L) >= todayPreview.windowEnd) {
-                    Text("Today the window ends before the first repeat.", style = MeeqatTypography.bodyMedium, color = ChampagneGold)
+                    Text("The window ends before the first repeat.", style = MeeqatTypography.bodyMedium, color = ChampagneGold)
                 }
                 HorizontalDivider(color = SubtleBorder)
                 Text("Alarm days", style = MeeqatTypography.labelMedium, color = IvoryText)

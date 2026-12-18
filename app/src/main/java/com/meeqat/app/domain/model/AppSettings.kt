@@ -74,8 +74,9 @@ data class PerPrayerNotificationConfig(
     companion object {
         fun defaultFor(prayer: PrayerType): PerPrayerNotificationConfig =
             PerPrayerNotificationConfig(
-                athanSoundEnabled = prayer != PrayerType.SUNRISE,
-                reminderEnabled = prayer != PrayerType.FAJR && prayer != PrayerType.SUNRISE,
+                athanAlertEnabled = prayer != PrayerType.QIYAM,
+                athanSoundEnabled = prayer.isObligatory,
+                reminderEnabled = prayer.isObligatory && prayer != PrayerType.FAJR,
             )
     }
 }
@@ -148,10 +149,11 @@ data class DailyPrayerTimes(
         PrayerType.ASR -> asr
         PrayerType.MAGHRIB -> maghrib
         PrayerType.ISHA -> isha
+        PrayerType.QIYAM -> lastThirdOfTheNight
     }
 
     fun allOrdered(): List<Pair<PrayerType, Instant>> =
-        PrayerType.entries.map { it to timeFor(it) }
+        PrayerType.dailyPrayers.map { it to timeFor(it) }
 }
 
 data class ActivePrayerSnapshot(

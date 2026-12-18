@@ -29,7 +29,7 @@ Open **Settings → App updates → Check for updates** to check the GitHub rele
 
 ## Alarms and notifications
 
-Open **Alarms**. Pick a profile and turn on the switches for the prayers you want. A profile sets the time of the first alarm for each of the five prayers. Switches, extra alarms, repeat intervals, sounds, and days stay as you set them.
+Open **Alarms**. Pick a profile to fill in the first alarm time for each of the five prayers under **Custom profile**. Turn on the switches for the prayers you want. Profiles keep your switches, extra alarms, repeat intervals, sounds and days. They leave Sunrise and Qiyam unchanged.
 
 | Profile | Alarm time | Example with Fajr at 5:30 and sunrise at 7:00 |
 | --- | --- | --- |
@@ -39,7 +39,9 @@ Open **Alarms**. Pick a profile and turn on the switches for the prayers you wan
 
 New installs start with **Punctual**, all alarm switches off, and no early Fajr reminder. Upgrades keep your saved times until you choose a profile. The Fajr window ends at sunrise. For Isha, choose the end of the window in **Sounds & options**.
 
-- **Alarm** — Tap a time to edit the alarm. Select **Alarm time → Custom time** to set your own offset or a time before sunrise. Tap **Save alarm**. Use **+** for an extra alarm.
+- **Edit a profile** — Tap a time. Adjust the preset value or select **Measure from** to change how Meeqat calculates the time. Tap **Save alarm**. Meeqat highlights a preset only when all five first alarm times match it.
+- **Replace a profile** — Meeqat asks before replacing custom times. Tap **Undo** to reverse up to five recent profile changes in the current session. Editing a first alarm time clears this history.
+- **Optional alarms** — Sunrise appears above Fajr. Qiyam appears after Isha. Tap **Qiyam** to set an alarm at the start of the last third of the night, or select **Measure from → Before Fajr**. Qiyam repeats stop at Fajr. Use **+** for an extra alarm.
 - **Notification** — Tap the bell for the prayer. You can turn on a notification, an early reminder, or both. These switches work independently of the alarm.
 - **Sounds** — Open **Sounds & options** to set the default alarm and notification sounds. To override one, tap a prayer time or bell and choose a sound. Select **Use default** to follow the default again. To import audio, open **Settings → Sound & notifications**.
 - **Repeats** — Turn on **Repeat alarm** or **Repeat notification**. Enter the interval in minutes and tap **Apply**. For an alarm, also tap **Save alarm**.

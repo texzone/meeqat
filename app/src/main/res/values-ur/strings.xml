@@ -11,6 +11,7 @@
     <string name="prayer_asr">عصر</string>
     <string name="prayer_maghrib">مغرب</string>
     <string name="prayer_isha">عشاء</string>
+    <string name="prayer_qiyam">قیام اللیل</string>
     <string name="sound_athan_classic">اذان — کلاسک</string>
     <string name="settings">ترتیبات</string>
     <string name="location">مقام</string>

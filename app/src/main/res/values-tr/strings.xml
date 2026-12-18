@@ -11,6 +11,7 @@
     <string name="prayer_asr">İkindi</string>
     <string name="prayer_maghrib">Akşam</string>
     <string name="prayer_isha">Yatsı</string>
+    <string name="prayer_qiyam">Kıyam</string>
     <string name="sound_athan_classic">Ezan — Klasik</string>
     <string name="sound_athan_aaqib">Ezan — Aaqib Azeez</string>
     <string name="settings">Ayarlar</string>

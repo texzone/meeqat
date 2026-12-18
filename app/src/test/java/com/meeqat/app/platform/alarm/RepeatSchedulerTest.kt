@@ -177,6 +177,60 @@ class RepeatSchedulerTest {
     }
 
     @Test
+    fun undoRestoresCustomTimesWithoutChangingOptionalAlarmsOrLaterSwitchEdits() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, MeeqatDatabase::class.java).build()
+        try {
+            val repo = AlarmRepository(db.alarmRuleDao())
+            repo.seedDefaultsIfEmpty()
+            val primary = repo.getAllRules().first()
+            repo.upsert(primary.copy(value = -22))
+            repo.upsert(rule.copy(id = 0, prayer = PrayerType.QIYAM, value = 0))
+            val custom = repo.getAllRules()
+            assertEquals(null, AlarmProfile.selected(custom))
+            val first = repo.applyProfile(AlarmProfile.BALANCED)
+            val second = repo.applyProfile(AlarmProfile.DELAYED)
+            assertEquals(custom.last(), repo.getAllRules().last())
+            repo.setEnabled(primary, true)
+            assertTrue(repo.undoProfile(second))
+            assertEquals(AlarmProfile.BALANCED, AlarmProfile.selected(repo.getAllRules()))
+            assertTrue(repo.undoProfile(first))
+            assertEquals(custom.map { if (it.id == primary.id) it.copy(enabled = true) else it }, repo.getAllRules())
+
+            val stale = repo.applyProfile(AlarmProfile.PUNCTUAL)
+            repo.upsert(primary.copy(value = 12))
+            val edited = repo.getAllRules()
+            assertFalse(repo.undoProfile(stale))
+            assertEquals(edited, repo.getAllRules())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun qiyamIsAnOptionalNativeAlarmWithoutAthanAndSurvivesDirectBoot() {
+        val config = AppSettings()
+        val now = day.lastThirdOfTheNight.minusSeconds(10)
+        val qiyam = rule.copy(prayer = PrayerType.QIYAM)
+        val off = ScheduleCoordinator.rescheduleWithState(context, config, emptyList(), now)
+        assertEquals(0, off.scheduledAlarmCount)
+        assertFalse(config.prayerNotifications.getValue(PrayerType.QIYAM).athanAlertEnabled)
+        assertFalse(config.prayerNotifications.getValue(PrayerType.QIYAM).reminderEnabled)
+        assertFalse(config.prayerNotifications.getValue(PrayerType.QIYAM).athanSoundEnabled)
+        assertEquals(6, day.allOrdered().size)
+        DirectBootSnapshotStore.save(context, config, listOf(qiyam))
+        val snapshot = DirectBootSnapshotStore.load(context)!!
+        assertEquals(qiyam, snapshot.alarmRules.single())
+        val on = ScheduleCoordinator.rescheduleWithState(context, snapshot.settings, snapshot.alarmRules, now)
+        assertEquals(1, on.scheduledAlarmCount)
+        assertEquals(off.scheduledNotificationCount, on.scheduledNotificationCount)
+        val intent = scheduled().single { it.first == day.lastThirdOfTheNight.toEpochMilli() }.second
+        assertEquals("qiyam", intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_KEY))
+        assertEquals("Qiyam", intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_NAME))
+        val tomorrow = PrayerCalculationEngine.calculateDay(day.localDate.plusDays(1), config)
+        assertEquals(tomorrow.fajr.toEpochMilli(), RepeatSpec.from(intent)!!.endMillis)
+    }
+
+    @Test
     fun scheduledAlarmsAndNotificationsUseSeparateDefaultsAndOverrides() {
         val config = AppSettings(
             notificationSound = MeeqatSound.HIJAZ_DAWN,

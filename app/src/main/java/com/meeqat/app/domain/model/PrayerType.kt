@@ -16,11 +16,12 @@ enum class PrayerType(
     DHUHR(2, "dhuhr", R.string.prayer_dhuhr, "الظهر", true),
     ASR(3, "asr", R.string.prayer_asr, "العصر", true),
     MAGHRIB(4, "maghrib", R.string.prayer_maghrib, "المغرب", true),
-    ISHA(5, "isha", R.string.prayer_isha, "العشاء", true);
+    ISHA(5, "isha", R.string.prayer_isha, "العشاء", true),
+    QIYAM(6, "qiyam", R.string.prayer_qiyam, "قيام الليل", false);
 
-    fun next(): PrayerType = entries[(index + 1) % entries.size]
+    fun next(): PrayerType = if (this == QIYAM) FAJR else dailyPrayers[(index + 1) % dailyPrayers.size]
 
-    fun previous(): PrayerType = entries[(index - 1 + entries.size) % entries.size]
+    fun previous(): PrayerType = dailyPrayers[(index - 1 + dailyPrayers.size) % dailyPrayers.size]
 
     fun toAdhanPrayer(): Prayer = when (this) {
         FAJR -> Prayer.FAJR
@@ -29,10 +30,14 @@ enum class PrayerType(
         ASR -> Prayer.ASR
         MAGHRIB -> Prayer.MAGHRIB
         ISHA -> Prayer.ISHA
+        QIYAM -> Prayer.NONE
     }
 
     companion object {
+        // Qiyam is an optional alarm. It does not add a timetable entry or an Athan.
+        val dailyPrayers: List<PrayerType> = listOf(FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA)
         val obligatoryPrayers: List<PrayerType> = listOf(FAJR, DHUHR, ASR, MAGHRIB, ISHA)
+        val alarmOrder: List<PrayerType> = listOf(SUNRISE) + obligatoryPrayers + QIYAM
 
         fun fromStorageKey(key: String?): PrayerType =
             entries.firstOrNull { it.storageKey == key } ?: FAJR

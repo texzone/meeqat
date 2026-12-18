@@ -30,7 +30,8 @@ enum class AlarmProfile(
     BALANCED("Balanced", AlarmTimingMode.PERCENT_ELAPSED, 50),
     DELAYED("Delayed", AlarmTimingMode.PERCENT_ELAPSED, 80);
 
-    fun applyTo(rule: PrayerAlarmRule) = rule.copy(timingMode = mode, value = value)
+    fun applyTo(rule: PrayerAlarmRule) =
+        if (rule.prayer.isObligatory) rule.copy(timingMode = mode, value = value) else rule
 
     fun matches(rule: PrayerAlarmRule) = rule.timingMode == mode && rule.value == value
 
@@ -84,7 +85,7 @@ data class PrayerAlarmRule(
     val prayer: PrayerType,
     val enabled: Boolean = false,
     val timingMode: AlarmTimingMode = AlarmTimingMode.OFFSET_FROM_START,
-    val value: Int = 15,
+    val value: Int = if (prayer.isObligatory) 15 else 0,
     val weekdayMask: Int = WeekdayMask.ALL,
     val sound: MeeqatSound? = null,
     val vibrate: Boolean = true,

@@ -140,6 +140,30 @@ class PrayerAlarmCalculatorTest {
     }
 
     @Test
+    fun qiyamUsesPreviousNightsLastThirdAndRingingWeekdayUntilFajr() {
+        val friday = LocalDate.of(2026, 10, 16)
+        val night = PrayerCalculationEngine.calculateDay(friday.minusDays(1), nySettings)
+        val dawn = PrayerCalculationEngine.calculateDay(friday, nySettings)
+        val rule = PrayerAlarmRule(
+            prayer = PrayerType.QIYAM, enabled = true, value = 0,
+            weekdayMask = WeekdayMask.bitFor(DayOfWeek.FRIDAY),
+        )
+        val now = friday.atStartOfDay(nySettings.location.zoneId).toInstant()
+        for (mode in IshaWindowEndMode.entries) {
+            val settings = nySettings.copy(ishaWindowEndMode = mode)
+            val next = PrayerAlarmCalculator.findNextOccurrence(rule, settings, now)!!
+            assertEquals(friday, next.ringLocalDate)
+            assertEquals(night.lastThirdOfTheNight, next.triggerAt)
+            assertEquals(dawn.fajr, next.windowEnd)
+            val beforeFajr = rule.copy(timingMode = AlarmTimingMode.MINUTES_BEFORE_END, value = 25)
+            assertEquals(dawn.fajr.minusSeconds(25 * 60L),
+                PrayerAlarmCalculator.findNextOccurrence(beforeFajr, settings, now)!!.triggerAt)
+            assertEquals(friday.plusWeeks(1),
+                PrayerAlarmCalculator.findNextOccurrence(rule, settings, next.triggerAt)!!.ringLocalDate)
+        }
+    }
+
+    @Test
     fun multipleSimultaneousAlarmsOnSamePrayerAndWeekdayMaskWorkTogether() {
         val zone = ZoneId.of("America/New_York")
         val now = LocalDate.of(2026, 5, 11).atTime(1, 0).atZone(zone).toInstant() // Monday 1 AM

@@ -375,7 +375,7 @@ fun TodayScreen(
             }
         }
 
-        items(PrayerType.entries, key = { it.storageKey }) { prayer ->
+        items(PrayerType.dailyPrayers, key = { it.storageKey }) { prayer ->
             val highlight = TodayHighlightLogic.computeRowState(
                 prayer = prayer,
                 selectedDayOffset = selectedDayOffset,
