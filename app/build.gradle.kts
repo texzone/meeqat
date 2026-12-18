@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     val defaultGithubRepo = providers.gradleProperty("meeqatGithubRepo").orNull?.trim().orEmpty().ifBlank { "texzone/meeqat" }
-    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.9"
+    val releaseVersionName = (project.findProperty("meeqatVersionName") as String?) ?: "1.0.10"
     val releaseVersionCode = (project.findProperty("meeqatVersionCode") as String?)?.toIntOrNull() ?: 1
 
     defaultConfig {
@@ -103,6 +103,7 @@ dependencies {
     // Core AndroidX (zero GMS, zero Firebase, zero analytics)
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")

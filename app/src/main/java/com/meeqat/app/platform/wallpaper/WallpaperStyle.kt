@@ -1,0 +1,137 @@
+package com.meeqat.app.platform.wallpaper
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.net.Uri
+import android.os.Build
+import android.util.AtomicFile
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.exifinterface.media.ExifInterface
+import com.meeqat.app.R
+import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.TodayTheme
+import com.meeqat.app.ui.screens.TodayScene
+import java.io.File
+import java.io.Serializable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+internal enum class Background(val label: Int) {
+    NIGHT(R.string.wall_night), LAKE(R.string.theme_lakeside),
+    ARCHES(R.string.theme_architecture), PHOTO(R.string.wall_photo);
+
+    fun artwork(period: PrayerType): Int? = when (this) {
+        LAKE -> TodayScene(TodayTheme.LAKESIDE, period).artwork
+        ARCHES -> TodayScene(TodayTheme.ARCHITECTURE, period).artwork
+        NIGHT, PHOTO -> null
+    }
+}
+
+internal data class WallpaperStyle(
+    val background: Background = Background.NIGHT,
+    val x: Int = 3,
+    val y: Int = 34,
+    val crop: Int = 50,
+    val size: Int = 19,
+    val serif: Boolean = false,
+    val gold: Boolean = false,
+    val photoRevision: Int = 0,
+) : Serializable
+
+private val Context.wallpaperStore by preferencesDataStore("wallpaper")
+private val sceneKey = stringPreferencesKey("scene")
+private val xKey = intPreferencesKey("x")
+private val yKey = intPreferencesKey("y")
+private val cropKey = intPreferencesKey("crop")
+private val sizeKey = intPreferencesKey("size")
+private val serifKey = booleanPreferencesKey("serif")
+private val goldKey = booleanPreferencesKey("gold")
+private val revisionKey = intPreferencesKey("revision")
+private val Context.photoFile get() = AtomicFile(File(filesDir, "wallpaper.jpg"))
+
+internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
+    val defaults = WallpaperStyle()
+    WallpaperStyle(
+        Background.entries.find { it.name == prefs[sceneKey] } ?: defaults.background,
+        (prefs[xKey] ?: defaults.x).coerceIn(0, 100),
+        (prefs[yKey] ?: defaults.y).coerceIn(4, 96),
+        (prefs[cropKey] ?: defaults.crop).coerceIn(0, 100),
+        (prefs[sizeKey] ?: defaults.size).coerceIn(14, 30),
+        serif = prefs[serifKey] ?: false, gold = prefs[goldKey] ?: false,
+        photoRevision = prefs[revisionKey] ?: 0,
+    )
+}
+
+// Keep a bounded private copy. The system picker only grants temporary access.
+internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?) = withContext(Dispatchers.IO) {
+    val file = photoFile
+    if (style.background == Background.PHOTO && photo != null) {
+        val stream = file.startWrite()
+        try {
+            check(photo.compress(Bitmap.CompressFormat.JPEG, 94, stream))
+            file.finishWrite(stream)
+        } catch (error: Exception) {
+            file.failWrite(stream)
+            throw error
+        }
+    }
+    wallpaperStore.edit {
+        it[sceneKey] = style.background.name
+        it[xKey] = style.x
+        it[yKey] = style.y
+        it[cropKey] = style.crop
+        it[sizeKey] = style.size
+        it[serifKey] = style.serif
+        it[goldKey] = style.gold
+        // A replacement photo can have the same style.
+        if (style.background == Background.PHOTO && photo != null) it[revisionKey] = (it[revisionKey] ?: 0) + 1
+    }
+    if (style.background != Background.PHOTO) file.delete()
+}
+
+internal suspend fun Context.loadWallpaperImage(background: Background, artwork: Int?, uri: Uri? = null): Bitmap? =
+    withContext(Dispatchers.IO) {
+        when {
+            artwork != null -> BitmapFactory.decodeResource(resources, artwork)
+            background != Background.PHOTO -> null
+            uri == null -> photoFile.openRead().use { BitmapFactory.decodeStream(it) }
+            else -> decodePhoto(uri)
+        }
+    }
+
+private const val MAX_EDGE = 2560
+
+private fun Context.decodePhoto(uri: Uri): Bitmap {
+    require(uri.scheme == "content")
+    if (Build.VERSION.SDK_INT >= 28) {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+            val edge = maxOf(info.size.width, info.size.height)
+            if (edge > MAX_EDGE) decoder.setTargetSize(
+                (info.size.width * MAX_EDGE.toLong() / edge).toInt().coerceAtLeast(1),
+                (info.size.height * MAX_EDGE.toLong() / edge).toInt().coerceAtLeast(1),
+            )
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    fun decode() = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    decode()
+    options.inJustDecodeBounds = false
+    options.inSampleSize = 1
+    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > MAX_EDGE) options.inSampleSize *= 2
+    val bitmap = requireNotNull(decode())
+    val exif = contentResolver.openInputStream(uri)?.use { ExifInterface(it) } ?: return bitmap
+    val transform = Matrix().apply {
+        if (exif.isFlipped) setScale(-1f, 1f)
+        postRotate(exif.rotationDegrees.toFloat())
+    }
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true)
+}

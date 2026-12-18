@@ -63,6 +63,17 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 
 **Acknowledge** stops the selected series for this prayer. You can also acknowledge a pending repeat on the **Alarms** screen. **Snooze** delays the next ring. Unanswered repeating alarms ring for up to 30 seconds each time. Repeats stop at the end of the prayer window. The next scheduled prayer keeps its settings. Early reminders occur once.
 
+## Live wallpaper
+
+1. Open **Settings → Live wallpaper**. Select **Night sky**, **Lakeside**, **Architecture**, or **Choose photo**. Lakeside and Architecture change with the prayer period.
+2. For a photo, move **Photo crop** to choose the visible area. Meeqat saves a private copy on your device. Saving a built-in scene removes the copy.
+3. Tap or drag in the preview to position the prayer name and countdown. Adjust the text size, font and color.
+4. Tap **Save and preview**. In Android, tap **Set wallpaper** and choose **Lock screen** if available. Some devices only offer the home screen or both screens.
+
+If Meeqat is already your live wallpaper, saving updates it immediately. Android draws its clock and notifications over the wallpaper. If they cover the countdown, move the text and save again.
+
+The countdown follows the five daily prayers and uses your prayer time adjustments. At Fajr it switches to Dhuhr. At Isha it switches to the next Fajr. The wallpaper needs no notification or widget.
+
 ## Home screen widgets
 
 ![Prayer countdowns](app/src/main/res/drawable-nodpi/widget_strip_preview.png)

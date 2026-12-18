@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>ش</item><item>شق</item><item>ق</item><item>جق</item><item>ج</item><item>جغ</item><item>غ</item><item>شغ</item>
     </string-array>
+    <string name="wall_title">خلفية حية</string>
+    <string name="wall_service">ميقات • الصلاة التالية</string>
+    <string name="wall_summary">اعرض الصلاة التالية والوقت المتبقي على خلفيتك.</string>
+    <string name="wall_night">سماء الليل</string>
+    <string name="wall_photo">اختر صورة</string>
+    <string name="wall_drag">انقر أو اسحب في المعاينة لتحديد موضع نص الصلاة.</string>
+    <string name="wall_crop">اقتصاص الصورة</string>
+    <string name="wall_size">حجم النص</string>
+    <string name="wall_serif">خط مزخرف</string>
+    <string name="wall_gold">ذهبي</string>
+    <string name="wall_help">احفظ لتحديث الخلفية النشطة. اختر شاشة القفل في معاينة أندرويد إن توفرت. قد تغطي الإشعارات النص.</string>
+    <string name="wall_apply">حفظ ومعاينة</string>
+    <string name="wall_image_error">تعذرت قراءة الصورة. اختر صورة أخرى.</string>
+    <string name="wall_error">تعذر فتح المعاينة. تحقق من إعدادات الخلفية.</string>
 </resources>

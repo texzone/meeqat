@@ -12,15 +12,16 @@ import com.meeqat.app.domain.model.LocationConfig
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.platform.PrayerSchedule
+import java.time.Duration
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Duration
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en")
@@ -36,19 +37,19 @@ class PrayerWidgetsTest {
 
     @Test
     fun eachTimerRollsAtItsOwnStartAndRefreshesAtLocalMidnight() {
-        val before = WidgetSchedule(settings, today.fajr.minusSeconds(1))
+        val before = PrayerSchedule(settings, today.fajr.minusSeconds(1))
         assertEquals(today.fajr, before.refreshAt)
         assertEquals(PrayerType.FAJR, before.upcoming)
-        val morning = WidgetSchedule(settings, today.fajr)
+        val morning = PrayerSchedule(settings, today.fajr)
         assertEquals(tomorrow.fajr, morning.starts[PrayerType.FAJR])
         assertEquals(today.sunrise, morning.refreshAt)
         assertEquals(PrayerType.DHUHR, morning.upcoming)
         assertEquals(today.asr, morning.starts[PrayerType.ASR])
-        val evening = WidgetSchedule(settings, today.isha)
+        val evening = PrayerSchedule(settings, today.isha)
         assertEquals(date.plusDays(1).atStartOfDay(settings.location.zoneId).toInstant(), evening.refreshAt)
         assertEquals(PrayerType.obligatoryPrayers.associateWith(tomorrow::timeFor), evening.starts)
         assertTrue(Duration.between(today.fajr, tomorrow.fajr) != Duration.ofHours(24))
-        val midnight = WidgetSchedule(settings, evening.refreshAt)
+        val midnight = PrayerSchedule(settings, evening.refreshAt)
         assertEquals(evening.starts, midnight.starts)
         assertEquals(tomorrow.fajr, midnight.refreshAt)
     }
@@ -56,7 +57,7 @@ class PrayerWidgetsTest {
     @Test
     fun compactAndDailyWidgetsUseTheActivePeriodAndNextTransition() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val schedule = WidgetSchedule(settings, today.isha)
+        val schedule = PrayerSchedule(settings, today.isha)
         for (layout in listOf(R.layout.widget_small, R.layout.widget_medium)) {
             val root = PrayerWidgets.render(context, layout, schedule).apply(context, FrameLayout(context))
             assertTrue(root.findViewById<TextView>(R.id.widget_label).text.contains("Fajr"))
@@ -77,7 +78,7 @@ class PrayerWidgetsTest {
     @Test
     fun stripUsesFiveNativeCountdownsPairedWithTheirLocalStartTimes() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val schedule = WidgetSchedule(settings, today.sunrise)
+        val schedule = PrayerSchedule(settings, today.sunrise)
         val root = PrayerWidgets.render(context, R.layout.widget_strip, schedule).apply(context, FrameLayout(context))
         val row = root.findViewById<LinearLayout>(R.id.widget_prayers)
         assertEquals(5, row.childCount)

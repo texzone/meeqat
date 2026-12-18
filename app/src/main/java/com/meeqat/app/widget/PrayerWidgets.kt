@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
-import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.View
@@ -18,10 +17,9 @@ import android.widget.RemoteViews
 import com.meeqat.app.MainActivity
 import com.meeqat.app.R
 import com.meeqat.app.data.prefs.SettingsRepository
-import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.PrayerType
-import com.meeqat.app.domain.prayer.PrayerCalculationEngine
 import com.meeqat.app.localized
+import com.meeqat.app.platform.PrayerSchedule
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import java.time.Instant
 import java.time.format.DateTimeFormatter
@@ -59,26 +57,6 @@ private fun BroadcastReceiver.refreshAsync(context: Context) {
     }
 }
 
-internal class WidgetSchedule(val settings: AppSettings, val now: Instant) {
-    val elapsedAtCalculation = SystemClock.elapsedRealtime()
-    val zone = settings.location.zoneId
-    private val date = now.atZone(zone).toLocalDate()
-    private val yesterday = PrayerCalculationEngine.calculateDay(date.minusDays(1), settings)
-    val today = PrayerCalculationEngine.calculateDay(date, settings)
-    private val tomorrow = PrayerCalculationEngine.calculateDay(date.plusDays(1), settings)
-    val active = PrayerCalculationEngine.resolveActivePrayer(now, yesterday, today, tomorrow)
-
-    // Pair each clock with the very same occurrence as its timer, including after Isha.
-    private val dayAfter by lazy { PrayerCalculationEngine.calculateDay(date.plusDays(2), settings) }
-    val starts = PrayerType.obligatoryPrayers.associateWith { prayer ->
-        listOf(yesterday, today, tomorrow).firstOrNull { it.timeFor(prayer) > now }?.timeFor(prayer)
-            ?: dayAfter.timeFor(prayer)
-    }
-    val upcoming = starts.minBy { it.value }.key
-    val refreshAt = (starts.values + active.nextPrayerStart + tomorrow.localDate.atStartOfDay(zone).toInstant())
-        .filter { it > now }.min()
-}
-
 internal object PrayerWidgets {
     private val lock = Mutex()
     private val layouts = mapOf(
@@ -102,7 +80,7 @@ internal object PrayerWidgets {
                 alarms.cancel(change)
                 return@withLock
             }
-            val schedule = WidgetSchedule(SettingsRepository(context).getCurrent(), Instant.now())
+            val schedule = PrayerSchedule(SettingsRepository(context).getCurrent(), Instant.now())
             // Native chronometers tick in the launcher. Only refresh the data at a transition.
             val at = schedule.refreshAt.toEpochMilli()
             if (ScheduleCoordinator.canScheduleExactAlarms(context)) {
@@ -130,7 +108,7 @@ internal object PrayerWidgets {
     internal fun render(
         context: Context,
         layout: Int,
-        schedule: WidgetSchedule,
+        schedule: PrayerSchedule,
         aspect: Float? = null,
     ): RemoteViews = with(schedule) {
         val strip = layout == R.layout.widget_strip

@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>ش</item><item>شم</item><item>م</item><item>جم</item><item>ج</item><item>جمغ</item><item>مغ</item><item>شمغ</item>
     </string-array>
+    <string name="wall_title">لائیو وال پیپر</string>
+    <string name="wall_service">میقات • اگلی نماز</string>
+    <string name="wall_summary">وال پیپر پر اگلی نماز اور باقی وقت دیکھیں۔</string>
+    <string name="wall_night">رات کا آسمان</string>
+    <string name="wall_photo">تصویر منتخب کریں</string>
+    <string name="wall_drag">عبارت کی جگہ مقرر کرنے کے لیے پیش منظر میں ٹیپ کریں یا گھسیٹیں۔</string>
+    <string name="wall_crop">تصویر تراشیں</string>
+    <string name="wall_size">تحریر کا سائز</string>
+    <string name="wall_serif">سیرف</string>
+    <string name="wall_gold">سنہری</string>
+    <string name="wall_help">فعال وال پیپر کو اپ ڈیٹ کرنے کے لیے محفوظ کریں۔ اگر دستیاب ہو تو اینڈرائیڈ کے پیش منظر میں لاک اسکرین منتخب کریں۔ اطلاعات عبارت کو چھپا سکتی ہیں۔</string>
+    <string name="wall_apply">محفوظ کریں اور دیکھیں</string>
+    <string name="wall_image_error">تصویر پڑھی نہیں جا سکی۔ دوسری تصویر منتخب کریں۔</string>
+    <string name="wall_error">پیش منظر نہیں کھل سکا۔ وال پیپر کی ترتیبات چیک کریں۔</string>
 </resources>

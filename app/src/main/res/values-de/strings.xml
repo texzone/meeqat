@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>N</item><item>NO</item><item>O</item><item>SO</item><item>S</item><item>SW</item><item>W</item><item>NW</item>
     </string-array>
+    <string name="wall_title">Live-Hintergrund</string>
+    <string name="wall_service">Meeqat • Nächstes Gebet</string>
+    <string name="wall_summary">Nächstes Gebet und Countdown im Hintergrund anzeigen.</string>
+    <string name="wall_night">Nachthimmel</string>
+    <string name="wall_photo">Foto wählen</string>
+    <string name="wall_drag">Tippe oder ziehe in der Vorschau, um den Text zu platzieren.</string>
+    <string name="wall_crop">Bildausschnitt</string>
+    <string name="wall_size">Textgröße</string>
+    <string name="wall_serif">Serifen</string>
+    <string name="wall_gold">Gold</string>
+    <string name="wall_help">Speichern aktualisiert den aktiven Hintergrund. Wähle in der Android-Vorschau den Sperrbildschirm, falls verfügbar. Benachrichtigungen können den Text verdecken.</string>
+    <string name="wall_apply">Speichern und Vorschau</string>
+    <string name="wall_image_error">Bild nicht lesbar. Wähle ein anderes Foto.</string>
+    <string name="wall_error">Vorschau nicht verfügbar. Prüfe die Hintergrundeinstellungen.</string>
 </resources>

@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>K</item><item>KD</item><item>D</item><item>GD</item><item>G</item><item>GB</item><item>B</item><item>KB</item>
     </string-array>
+    <string name="wall_title">Canlı duvar kâğıdı</string>
+    <string name="wall_service">Meeqat • Sonraki namaz</string>
+    <string name="wall_summary">Duvar kâğıdında sonraki namazı ve kalan süreyi gösterin.</string>
+    <string name="wall_night">Gece göğü</string>
+    <string name="wall_photo">Fotoğraf seç</string>
+    <string name="wall_drag">Yazıyı yerleştirmek için önizlemeye dokunun veya sürükleyin.</string>
+    <string name="wall_crop">Kırpma</string>
+    <string name="wall_size">Yazı boyutu</string>
+    <string name="wall_serif">Serif</string>
+    <string name="wall_gold">Altın</string>
+    <string name="wall_help">Etkin duvar kâğıdını güncellemek için kaydedin. Android önizlemesinde varsa Kilit ekranı seçeneğini seçin. Bildirimler yazıyı kapatabilir.</string>
+    <string name="wall_apply">Kaydet ve önizle</string>
+    <string name="wall_image_error">Resim okunamadı. Başka bir fotoğraf seçin.</string>
+    <string name="wall_error">Önizleme açılamadı. Duvar kâğıdı ayarlarını kontrol edin.</string>
 </resources>

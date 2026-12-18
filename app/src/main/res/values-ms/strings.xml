@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>U</item><item>TL</item><item>T</item><item>TG</item><item>S</item><item>BD</item><item>B</item><item>BL</item>
     </string-array>
+    <string name="wall_title">Kertas dinding langsung</string>
+    <string name="wall_service">Meeqat • Solat seterusnya</string>
+    <string name="wall_summary">Paparkan solat seterusnya dan kira detik pada kertas dinding.</string>
+    <string name="wall_night">Langit malam</string>
+    <string name="wall_photo">Pilih foto</string>
+    <string name="wall_drag">Ketik atau seret dalam pratonton untuk meletakkan teks.</string>
+    <string name="wall_crop">Pangkas foto</string>
+    <string name="wall_size">Saiz teks</string>
+    <string name="wall_serif">Serif</string>
+    <string name="wall_gold">Emas</string>
+    <string name="wall_help">Simpan untuk mengemas kini kertas dinding aktif. Pilih skrin kunci dalam pratonton Android jika tersedia. Pemberitahuan boleh menutupi teks.</string>
+    <string name="wall_apply">Simpan dan pratonton</string>
+    <string name="wall_image_error">Imej tidak dapat dibaca. Pilih foto lain.</string>
+    <string name="wall_error">Pratonton tidak dapat dibuka. Semak tetapan kertas dinding.</string>
 </resources>

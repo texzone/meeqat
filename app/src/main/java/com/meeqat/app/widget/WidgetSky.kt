@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import com.meeqat.app.R
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.platform.PrayerSchedule
 import com.meeqat.app.ui.theme.ChampagneGold
 import kotlin.random.Random
 
@@ -46,7 +47,7 @@ internal object WidgetSky {
     private val obsidian = Sky(0xff070912.toInt(), 0xff34436a.toInt(), 0xff202d49.toInt(),
         0xff070912.toInt(), ChampagneGold.toArgb(), 100f, 34f)
 
-    fun draw(layout: Int, schedule: WidgetSchedule, aspect: Float?): Bitmap {
+    fun draw(layout: Int, schedule: PrayerSchedule, aspect: Float?): Bitmap {
         val strip = layout == R.layout.widget_strip
         val small = layout == R.layout.widget_small
         val width = if (strip) 900 else if (small) 420 else 800

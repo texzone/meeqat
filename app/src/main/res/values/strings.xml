@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>N</item><item>NE</item><item>E</item><item>SE</item><item>S</item><item>SW</item><item>W</item><item>NW</item>
     </string-array>
+    <string name="wall_title">Live wallpaper</string>
+    <string name="wall_service">Meeqat • Next prayer</string>
+    <string name="wall_summary">Show the next prayer and countdown on your wallpaper.</string>
+    <string name="wall_night">Night sky</string>
+    <string name="wall_photo">Choose photo</string>
+    <string name="wall_drag">Tap or drag in the preview to position the prayer text.</string>
+    <string name="wall_crop">Photo crop</string>
+    <string name="wall_size">Text size</string>
+    <string name="wall_serif">Serif</string>
+    <string name="wall_gold">Gold</string>
+    <string name="wall_help">Save to update an active wallpaper. In the Android preview, select Lock screen if available. Notifications can cover the text.</string>
+    <string name="wall_apply">Save and preview</string>
+    <string name="wall_image_error">Cannot read this image. Choose another photo.</string>
+    <string name="wall_error">Cannot open the wallpaper preview. Check your wallpaper settings.</string>
 </resources>

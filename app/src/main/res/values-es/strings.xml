@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>N</item><item>NE</item><item>E</item><item>SE</item><item>S</item><item>SO</item><item>O</item><item>NO</item>
     </string-array>
+    <string name="wall_title">Fondo animado</string>
+    <string name="wall_service">Meeqat • Próxima oración</string>
+    <string name="wall_summary">Muestra la próxima oración y la cuenta atrás en el fondo.</string>
+    <string name="wall_night">Cielo nocturno</string>
+    <string name="wall_photo">Elegir foto</string>
+    <string name="wall_drag">Toca o arrastra en la vista previa para colocar el texto.</string>
+    <string name="wall_crop">Recorte</string>
+    <string name="wall_size">Tamaño de texto</string>
+    <string name="wall_serif">Serifas</string>
+    <string name="wall_gold">Dorado</string>
+    <string name="wall_help">Guarda para actualizar el fondo activo. En la vista previa de Android, elige la pantalla de bloqueo si está disponible. Las notificaciones pueden cubrir el texto.</string>
+    <string name="wall_apply">Guardar y previsualizar</string>
+    <string name="wall_image_error">No se puede leer la imagen. Elige otra foto.</string>
+    <string name="wall_error">No se puede abrir la vista previa. Revisa los ajustes del fondo.</string>
 </resources>

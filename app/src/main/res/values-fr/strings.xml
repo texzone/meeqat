@@ -320,4 +320,18 @@
     <string-array name="compass_points">
         <item>N</item><item>NE</item><item>E</item><item>SE</item><item>S</item><item>SO</item><item>O</item><item>NO</item>
     </string-array>
+    <string name="wall_title">Fond animé</string>
+    <string name="wall_service">Meeqat • Prochaine prière</string>
+    <string name="wall_summary">Affichez la prochaine prière et le compte à rebours en arrière-plan.</string>
+    <string name="wall_night">Ciel nocturne</string>
+    <string name="wall_photo">Choisir une photo</string>
+    <string name="wall_drag">Touchez la zone de prévisualisation ou faites glisser le texte pour le placer.</string>
+    <string name="wall_crop">Recadrage</string>
+    <string name="wall_size">Taille du texte</string>
+    <string name="wall_serif">Empattements</string>
+    <string name="wall_gold">Doré</string>
+    <string name="wall_help">Enregistrez pour actualiser le fond actif. Dans l’aperçu Android, choisissez l’écran de verrouillage si possible. Les notifications peuvent masquer le texte.</string>
+    <string name="wall_apply">Enregistrer et prévisualiser</string>
+    <string name="wall_image_error">Image illisible. Choisissez une autre photo.</string>
+    <string name="wall_error">Aperçu indisponible. Vérifiez les paramètres du fond d’écran.</string>
 </resources>

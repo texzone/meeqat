@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -108,6 +109,7 @@ private enum class Section(val title: Int, val icon: ImageVector) {
     ALERTS(R.string.audio_notifications_title, Icons.Rounded.Notifications),
     PERMISSIONS(R.string.reliability_title, Icons.Rounded.Alarm),
     THEMES(R.string.themes_title, Icons.Rounded.Palette),
+    WALLPAPER(R.string.wall_title, Icons.Rounded.Wallpaper),
     APPEARANCE(R.string.personalization_title, Icons.Rounded.Language),
     UPDATES(R.string.updates_title, Icons.Rounded.CloudDownload),
     ABOUT(R.string.privacy_title, Icons.Rounded.Shield),
@@ -198,6 +200,7 @@ fun SettingsScreen(
                                 }
                                 Section.THEMES -> stringResource(settings.todayTheme.labelRes) + " · " +
                                     stringResource(if (settings.showSevenTimes) R.string.seven_times else R.string.swipe_up)
+                                Section.WALLPAPER -> stringResource(R.string.wall_summary)
                                 Section.APPEARANCE -> stringResource(R.string.language_names)
                                 Section.UPDATES -> settings.availableUpdateTag?.let { stringResource(R.string.available) + " · $it" } ?: "Meeqat ${BuildConfig.VERSION_NAME}"
                                 Section.ABOUT -> stringResource(R.string.credits)
@@ -255,6 +258,7 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    Section.WALLPAPER -> WallpaperEditor(settings)
                     Section.APPEARANCE -> {
                         val langs = listOf(
                             null to stringResource(R.string.system_language),
