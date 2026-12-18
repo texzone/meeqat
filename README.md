@@ -67,8 +67,12 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 
 1. Open **Settings → Live wallpaper**. Select **Night sky**, **Lakeside**, **Architecture**, or **Choose photo**. Lakeside and Architecture change with the prayer period.
 2. For a photo, move **Photo crop** to choose the visible area. Meeqat saves a private copy on your device. Saving a built-in scene removes the copy.
-3. Tap or drag in the preview to position the prayer name and countdown. Adjust the text size, font and color.
-4. Tap **Save and preview**. In Android, tap **Set wallpaper** and choose **Lock screen** if available. Some devices only offer the home screen or both screens.
+3. Adjust the text size, font and color. Tap **Position text** to open the full-screen editor.
+4. Tap to place the countdown or drag anywhere to move it. The arrows move it one pixel at a time. Tap the coordinates to enter the left and top position in pixels. The center button keeps the line centered as the countdown changes.
+5. Tap **Clock** to switch between a small clock, a large clock and no clock. Tap **Alerts** to show icons, two sample notifications or neither. The eye hides the controls. Tap the screen to show them again.
+6. Tap the check mark to keep your edits. Tap **Save and preview**. In Android, tap **Set wallpaper** and choose **Lock screen** if available. Some devices only offer the home screen or both screens.
+
+The editor estimates the system layout and uses the next alarm time when available. To check the actual layout after you set Meeqat as your lock screen wallpaper, open **Position text → Test**. Lock the phone and wake the screen. The test shows the new text position on your saved wallpaper for up to two minutes. Close the test to restore your saved position. The clock and sample notifications only appear in the editor.
 
 If Meeqat is already your live wallpaper, saving updates it immediately. Android draws its clock and notifications over the wallpaper. If they cover the countdown, move the text and save again.
 

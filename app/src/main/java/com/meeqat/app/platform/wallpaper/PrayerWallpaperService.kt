@@ -1,5 +1,6 @@
 package com.meeqat.app.platform.wallpaper
 
+import android.app.KeyguardManager
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -7,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.os.Build
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.util.Log
 import android.view.SurfaceHolder
@@ -22,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
@@ -33,7 +37,35 @@ internal fun Context.wallpaperPreviewIntent() =
         WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, PrayerWallpaperService::class.java),
     )
 
+// A test lives only in this process. Never save the draft or swap the user's photo.
+internal class PositionTrial(val style: WallpaperStyle, val until: Long) {
+    fun applyTo(saved: WallpaperStyle, now: Long): WallpaperStyle = if (now >= until) saved else saved.copy(
+        x = style.x, y = style.y, inset = style.inset, size = style.size, serif = style.serif, gold = style.gold,
+    )
+
+    companion object {
+        val current = MutableStateFlow<PositionTrial?>(null)
+    }
+}
+
+internal fun Context.hasMeeqatLockWallpaper(): Boolean {
+    // Earlier Android versions share the home wallpaper and restrict wallpaper queries.
+    if (Build.VERSION.SDK_INT < 34) {
+        val manager = WallpaperManager.getInstance(this)
+        return PrayerWallpaperService.activeEngines > 0 && manager.getWallpaperId(WallpaperManager.FLAG_LOCK) < 0
+    }
+    return runCatching {
+        WallpaperManager.getInstance(this).getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.component ==
+            ComponentName(this, PrayerWallpaperService::class.java)
+    }.getOrDefault(false)
+}
+
 class PrayerWallpaperService : WallpaperService() {
+    internal companion object {
+        var activeEngines = 0
+            private set
+    }
+
     override fun onCreateEngine(): Engine = PrayerEngine()
 
     private inner class PrayerEngine : Engine() {
@@ -43,15 +75,17 @@ class PrayerWallpaperService : WallpaperService() {
         private var image: Bitmap? = null
         private var scene: Pair<Background, Int?>? = null
         private var style = WallpaperStyle()
-        private var label = ""
+        private var label: WallpaperLabel? = null
         private val changes = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = refresh()
         }
 
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder)
+            if (!isPreview) activeEngines++
             setOffsetNotificationsEnabled(false)
             ContextCompat.registerReceiver(this@PrayerWallpaperService, changes, IntentFilter().apply {
+                addAction(Intent.ACTION_USER_PRESENT)
                 addAction(Intent.ACTION_TIME_CHANGED)
                 addAction(Intent.ACTION_TIMEZONE_CHANGED)
                 addAction(Intent.ACTION_LOCALE_CHANGED)
@@ -77,6 +111,7 @@ class PrayerWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            if (!isPreview) activeEngines--
             scope.cancel()
             unregisterReceiver(changes)
             super.onDestroy()
@@ -88,7 +123,7 @@ class PrayerWallpaperService : WallpaperService() {
             updates = scope.launch {
                 val settings = SettingsRepository(applicationContext).settingsFlow
                 try {
-                    combine(settings, wallpaperStyles(), ::Pair).collectLatest { (app, selected) ->
+                    combine(settings, wallpaperStyles(), PositionTrial.current, ::Triple).collectLatest { (app, selected, trial) ->
                         while (isActive) {
                             val schedule = withContext(Dispatchers.Default) { PrayerSchedule(app, Instant.now()) }
                             val timer = WallpaperCountdown(schedule)
@@ -106,10 +141,14 @@ class PrayerWallpaperService : WallpaperService() {
                                 }
                                 scene = key
                             }
-                            style = selected
+                            style = if (trial != null && !isPreview && showingLockScreen()) {
+                                trial.applyTo(selected, SystemClock.elapsedRealtime())
+                            } else selected
                             label = timer.label(localized())
                             draw()
-                            delay((timer.refreshAt.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1))
+                            val nextTick = timer.refreshAt.toEpochMilli() - System.currentTimeMillis()
+                            val remaining = (trial?.until ?: 0L) - SystemClock.elapsedRealtime()
+                            delay((if (remaining > 0) minOf(nextTick, remaining) else nextTick).coerceAtLeast(1))
                         }
                     }
                 } catch (cancel: CancellationException) {
@@ -118,6 +157,14 @@ class PrayerWallpaperService : WallpaperService() {
                     Log.w("MeeqatWallpaper", "Could not update wallpaper", error)
                 }
             }
+        }
+
+        private fun showingLockScreen(): Boolean {
+            if (Build.VERSION.SDK_INT >= 34) {
+                if (wallpaperFlags == WallpaperManager.FLAG_SYSTEM) return false
+                if (wallpaperFlags == WallpaperManager.FLAG_LOCK) return true
+            }
+            return getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         }
 
         private fun draw() {

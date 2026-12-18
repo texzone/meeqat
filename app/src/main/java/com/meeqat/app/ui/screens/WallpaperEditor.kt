@@ -3,15 +3,13 @@ package com.meeqat.app.ui.screens
 import android.app.WallpaperManager
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.RectF
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +22,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -33,14 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,10 +49,10 @@ import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.platform.PrayerSchedule
 import com.meeqat.app.platform.wallpaper.Background
 import com.meeqat.app.platform.wallpaper.WallpaperCountdown
+import com.meeqat.app.platform.wallpaper.WallpaperLabel
 import com.meeqat.app.platform.wallpaper.WallpaperStyle
 import com.meeqat.app.platform.wallpaper.drawWallpaper
 import com.meeqat.app.platform.wallpaper.loadWallpaperImage
-import com.meeqat.app.platform.wallpaper.place
 import com.meeqat.app.platform.wallpaper.saveWallpaper
 import com.meeqat.app.platform.wallpaper.wallpaperPreviewIntent
 import com.meeqat.app.platform.wallpaper.wallpaperStyles
@@ -121,10 +118,16 @@ internal fun WallpaperEditor(settings: AppSettings) {
         }
     }
 
-    Text(stringResource(R.string.wall_drag), style = MeeqatTypography.bodyMedium, color = MutedIvory)
+    var placing by rememberSaveable { mutableStateOf(false) }
+    if (placing) {
+        PositionEditor(style, image, label, onDismiss = { placing = false }) {
+            draft = it
+            placing = false
+        }
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        WallpaperPreview(style, image, label, Modifier.weight(1f).widthIn(max = 200.dp)) { draft = it }
+        WallpaperPreview(style, image, label, Modifier.weight(1f).widthIn(max = 200.dp)) { placing = true }
         Column(Modifier.weight(1f).selectableGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Background.entries.forEach { option ->
                 val checked = option == style.background
@@ -148,6 +151,9 @@ internal fun WallpaperEditor(settings: AppSettings) {
                 }
             }
         }
+    }
+    OutlinedButton({ placing = true }, Modifier.fillMaxWidth(), enabled = !saving) {
+        Text(stringResource(R.string.wall_position))
     }
     if (photo) Adjust(R.string.wall_crop, style.crop, 0..100) { draft = style.copy(crop = it) }
     Adjust(R.string.wall_size, style.size, 14..30) { draft = style.copy(size = it) }
@@ -197,26 +203,14 @@ private fun Adjust(title: Int, current: Int, range: IntRange, change: (Int) -> U
 
 @Composable
 private fun WallpaperPreview(
-    style: WallpaperStyle, image: Bitmap?, label: String, modifier: Modifier, move: (WallpaperStyle) -> Unit,
+    style: WallpaperStyle, image: Bitmap?, label: WallpaperLabel, modifier: Modifier, open: () -> Unit,
 ) {
-    val current by rememberUpdatedState(style)
-    val bounds = remember { RectF() }
     val metrics = LocalContext.current.resources.displayMetrics
     val ratio = minOf(metrics.widthPixels, metrics.heightPixels).toFloat() / maxOf(metrics.widthPixels, metrics.heightPixels)
     val shape = RoundedCornerShape(22.dp)
     Canvas(modifier.aspectRatio(ratio).clip(shape).border(1.dp, SubtleBorder, shape)
-        .semantics { contentDescription = label }
-        .pointerInput(Unit) {
-            detectTapGestures {
-                move(current.place(it.x, it.y, size.width.toFloat(), size.height.toFloat(), bounds.width()))
-            }
-        }
-        .pointerInput(Unit) {
-            detectDragGestures { change, _ ->
-                change.consume()
-                move(current.place(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), bounds.width()))
-            }
-        }) {
-        bounds.set(drawContext.canvas.nativeCanvas.drawWallpaper(style, image, label, size.width, size.height))
+        .semantics { contentDescription = label.text }
+        .clickable(onClickLabel = stringResource(R.string.wall_position), onClick = open)) {
+        drawContext.canvas.nativeCanvas.drawWallpaper(style, image, label, size.width, size.height)
     }
 }

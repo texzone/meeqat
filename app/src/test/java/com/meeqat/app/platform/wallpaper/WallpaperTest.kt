@@ -46,6 +46,35 @@ class WallpaperTest {
     private fun at(now: Instant) = WallpaperCountdown(PrayerSchedule(settings, now))
 
     @Test
+    fun countdownUsesFullWordsAndThePrayerIdentityEvenWithCustomNames() {
+        fun beforeFajr(minutes: Long) = at(times.fajr.minusSeconds(minutes * 60)).label(context)
+        assertEquals(WallpaperLabel(PrayerType.FAJR, "Fajr in 33 minutes"), beforeFajr(33))
+        assertEquals("Fajr in 1 minute", beforeFajr(1).text)
+        assertEquals("Fajr in 1 hour", beforeFajr(60).text)
+        val mixed = beforeFajr(121).text
+        assertTrue(mixed, mixed.contains("2 hours") && mixed.contains("1 minute"))
+        assertEquals(WallpaperLabel(PrayerType.DHUHR, "Zuhr in 33 minutes"),
+            at(times.dhuhr.minusSeconds(33 * 60)).label(context))
+    }
+
+    @Test
+    fun fiveDistinctSymbolsRenderToTheLeftAndFollowTheTextColor() {
+        val black = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+        val style = WallpaperStyle(background = Background.PHOTO, gold = true, x = 0f, y = .5f, size = 24)
+        val icons = PrayerType.obligatoryPrayers.map { prayer ->
+            val bitmap = Bitmap.createBitmap(390, 800, Bitmap.Config.ARGB_8888)
+            val label = at(times.timeFor(prayer).minusSeconds(60)).label(context)
+            val bounds = Canvas(bitmap).drawWallpaper(style, black, label)
+            val symbol = Bitmap.createBitmap(bitmap, bounds.left.toInt(), 385, 27, 30)
+            val pixels = IntArray(symbol.width * symbol.height)
+            symbol.getPixels(pixels, 0, symbol.width, 0, 0, symbol.width, symbol.height)
+            assertTrue(prayer.name, pixels.any { Color.red(it) > 200 && Color.blue(it) < 180 })
+            symbol
+        }
+        icons.forEachIndexed { i, symbol -> assertFalse(icons.take(i).any { it.sameAs(symbol) }) }
+    }
+
+    @Test
     fun countdownRoundsUpAndNeverShowsZero() {
         val before = at(times.fajr.minusMillis(60_001))
         assertEquals(2L, before.minutes)
@@ -66,7 +95,7 @@ class WallpaperTest {
             assertEquals(prayers[(index + 1) % prayers.size], at(start).prayer)
         }
         val morning = at(times.sunrise.minusSeconds(1))
-        assertTrue(morning.label(context).contains("Zuhr"))
+        assertTrue(morning.label(context).text.contains("Zuhr"))
         assertEquals(times.sunrise, morning.refreshAt)
         assertEquals(PrayerType.DHUHR, at(times.sunrise).prayer)
     }
@@ -89,19 +118,66 @@ class WallpaperTest {
             for (lang in listOf("ar", "ur", "de", "fr", "tr", "id", "es", "ms", "en")) {
                 val local = context.createConfigurationContext(Configuration().apply { setLocale(Locale(lang)) })
                 val title = countdown.label(local)
-                assertTrue(title.contains("Zuhr"))
+                assertTrue(title.text.contains("Zuhr"))
                 for (position in listOf(0f, .5f, 1f)) {
                     val base = WallpaperStyle(serif = true, gold = true, size = 30)
-                    val width = canvas.drawWallpaper(base, null, title).width()
-                    val placed = base.place(w * position, h * position, w.toFloat(), h.toFloat(), width)
+                    val rect = canvas.drawWallpaper(base, null, title)
+                    val frame = LabelPlacement(w.toFloat(), h.toFloat(), rect.width(), rect.height())
+                    val placed = frame.place(base, w * position, h * position)
                     val bounds = canvas.drawWallpaper(placed, null, title)
                     assertTrue("$lang $bounds", RectF(0f, 0f, w.toFloat(), h.toFloat()).contains(bounds))
                     if (position == .5f) assertEquals(w / 2f, bounds.centerX(), 2f)
                 }
             }
-            val long = canvas.drawWallpaper(WallpaperStyle(), null, "صلاة الفجر ".repeat(30))
+            val long = canvas.drawWallpaper(WallpaperStyle(), null, WallpaperLabel(PrayerType.FAJR, "صلاة الفجر ".repeat(30)))
             assertTrue(long.width() <= w * .91f)
         }
+    }
+
+    @Test
+    fun onePixelMovementReachesAllEdgesAndPreservesTheOtherAxis() {
+        for ((w, h) in listOf(1080f to 2400f, 1440f to 3200f, 2400f to 1080f)) {
+            val frame = LabelPlacement(w, h, 620f, 62f)
+            val saved = WallpaperStyle(x = .12f, y = .31f)
+            val before = frame.bounds(saved)
+            assertEquals(.05f * w + (w * .90f - frame.lineWidth) * saved.x, before.left, .001f)
+            val after = frame.bounds(frame.move(saved, 1f, -1f))
+            assertEquals(before.left + 1, after.left, .001f)
+            assertEquals(before.top - 1, after.top, .001f)
+            for (dx in listOf(-1f, 1f)) for (dy in listOf(-1f, 1f)) {
+                val edge = frame.move(saved, dx * w * 2, dy * h * 2)
+                val rect = frame.bounds(edge)
+                assertTrue(RectF(0f, 0f, w, h).contains(rect))
+                assertTrue((if (dx < 0) rect.left else w - rect.right) < w * .01f)
+                assertTrue((if (dy < 0) rect.top else h - rect.bottom) < h * .01f)
+                val moved = frame.bounds(frame.move(edge, -dx, 0f))
+                assertEquals(rect.left - dx, moved.left, .001f)
+                assertEquals(rect.top, moved.top, .001f)
+            }
+        }
+    }
+
+    @Test
+    fun changingCountdownWidthKeepsTheChosenEdgeOrCenterInPlace() {
+        val frame = LabelPlacement(1080f, 2400f, 460f, 56f)
+        val longer = frame.copy(lineWidth = 690f)
+        val left = frame.place(WallpaperStyle(), 312f, 500f)
+        val right = frame.place(WallpaperStyle(), 768f, 500f)
+        val centered = frame.place(WallpaperStyle(), 540f, 500f)
+        assertEquals(82f, longer.bounds(left).left, .001f)
+        assertEquals(998f, longer.bounds(right).right, .001f)
+        assertEquals(540f, longer.bounds(centered).centerX(), .001f)
+        val maxLength = frame.copy(lineWidth = 972f)
+        assertTrue(maxLength.bounds(frame.place(left, 475f, 500f)).right <= 1080f)
+    }
+
+    @Test
+    fun lockScreenTrialLeavesSavedPhotoAndCropIntactAndExpires() {
+        val saved = WallpaperStyle(background = Background.PHOTO, crop = 12)
+        val draft = WallpaperStyle(x = .932f, y = .7831f, size = 23, gold = true)
+        val trial = PositionTrial(draft, 300L)
+        assertEquals(draft.copy(background = saved.background, crop = saved.crop), trial.applyTo(saved, 299L))
+        assertEquals(saved, trial.applyTo(saved, 300L))
     }
 
     @Test
@@ -115,7 +191,7 @@ class WallpaperTest {
 
     @Test
     fun photoAndPositionSurviveReopeningAndReplacementAndClearOnPresetSave() = runBlocking {
-        val style = WallpaperStyle(Background.PHOTO, 80, 45, 68, 22, serif = true, gold = true)
+        val style = WallpaperStyle(Background.PHOTO, .80017f, .45587f, 68, 22, serif = true, gold = true)
         val photo = Bitmap.createBitmap(100, 80, Bitmap.Config.ARGB_8888)
         photo.eraseColor(Color.RED)
         context.saveWallpaper(style, photo)
@@ -147,7 +223,7 @@ class WallpaperTest {
         val colors = mutableSetOf<Int>()
         for (scene in Background.entries.filter { it != Background.PHOTO }) {
             val image = context.loadWallpaperImage(scene, scene.artwork(PrayerType.MAGHRIB))
-            canvas.drawWallpaper(WallpaperStyle(background = scene), image, "Fajr in 33 min")
+            canvas.drawWallpaper(WallpaperStyle(background = scene), image, at(times.fajr.minusSeconds(33 * 60)).label(context))
             colors.add(bitmap.getPixel(180, 200))
         }
         assertEquals(3, colors.size)

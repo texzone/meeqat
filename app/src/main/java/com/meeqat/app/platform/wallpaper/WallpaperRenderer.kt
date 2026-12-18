@@ -17,12 +17,15 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.core.graphics.withTranslation
 import com.meeqat.app.R
+import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.platform.PrayerSchedule
 import java.time.Instant
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 import kotlin.random.Random
+
+internal data class WallpaperLabel(val prayer: PrayerType, val text: String)
 
 internal class WallpaperCountdown(schedule: PrayerSchedule) {
     val prayer = schedule.upcoming
@@ -32,15 +35,16 @@ internal class WallpaperCountdown(schedule: PrayerSchedule) {
     val refreshAt: Instant = minOf(schedule.refreshAt, start.minusSeconds((minutes - 1) * 60))
     private val customName = schedule.settings.customNameOrNull(prayer)
 
-    fun label(context: Context): String {
+    fun label(context: Context): WallpaperLabel {
         val locale = context.resources.configuration.locales[0]
-        val format = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT)
+        val format = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE)
         val duration = buildList {
             if (minutes >= 60) add(Measure(minutes / 60, MeasureUnit.HOUR))
             if (minutes % 60 != 0L) add(Measure(minutes % 60, MeasureUnit.MINUTE))
         }
         val name = customName ?: context.getString(prayer.labelRes)
-        return context.getString(R.string.prayer_countdown, name, format.formatMeasures(*duration.toTypedArray()))
+        val text = context.getString(R.string.prayer_countdown, name, format.formatMeasures(*duration.toTypedArray()))
+        return WallpaperLabel(prayer, text)
     }
 }
 
@@ -53,21 +57,52 @@ internal fun cropRect(w: Float, h: Float, image: Bitmap, crop: Int): RectF {
     return RectF(x, y, x + width, y + height)
 }
 
-// Use the same coordinates for touch placement, preview and the Android wallpaper surface.
-// A horizontal bias keeps both ends of a changing label inside the screen.
-internal fun WallpaperStyle.place(touchX: Float, touchY: Float, width: Float, height: Float, labelWidth: Float): WallpaperStyle {
-    val margin = width * 0.05f
-    val travel = (width - 2 * margin - labelWidth).coerceAtLeast(1f)
-    return copy(
-        x = (100 * (touchX - margin - labelWidth / 2) / travel).roundToInt().coerceIn(0, 100),
-        y = (100 * touchY / height).roundToInt().coerceIn(4, 96),
-    )
+// The same geometry drives the service, editor, taps and one-pixel nudges.
+// Keep a small allowance for text bearings. The full label can reach every edge.
+internal data class LabelPlacement(val width: Float, val height: Float, val lineWidth: Float, val lineHeight: Float) {
+    private val padding = minOf(width, height) * .005f
+    private val minY = (lineHeight / 2 + padding).coerceAtMost(height / 2)
+
+    fun bounds(style: WallpaperStyle): RectF {
+        val margin = style.inset * width
+        val left = (margin + (width - 2 * margin - lineWidth) * style.x)
+            .coerceIn(padding, (width - lineWidth - padding).coerceAtLeast(padding))
+        val top = (height * style.y).coerceIn(minY, height - minY) - lineHeight / 2
+        return RectF(left, top, left + lineWidth, top + lineHeight)
+    }
+
+    fun place(style: WallpaperStyle, centerX: Float, centerY: Float): WallpaperStyle {
+        // Anchor the nearer edge, so changing the length of the prayer name or
+        // duration only grows the line away from that edge. Center stays centered.
+        val edge = when {
+            centerX < width / 2 - .01f -> 0f
+            centerX > width / 2 + .01f -> 1f
+            else -> .5f
+        }
+        val margin = minOf(centerX, width - centerX) - lineWidth / 2
+        return style.copy(
+            x = edge,
+            y = centerY.coerceIn(minY, height - minY) / height,
+            inset = margin.coerceAtLeast(padding) / width,
+        )
+    }
+
+    fun move(style: WallpaperStyle, dx: Float, dy: Float): WallpaperStyle {
+        val current = bounds(style)
+        val moved = place(style, current.centerX() + dx, current.centerY() + dy)
+        return if (dx == 0f) style.copy(y = moved.y) else moved
+    }
 }
 
-internal fun Canvas.drawWallpaper(style: WallpaperStyle, image: Bitmap?, label: String,
+internal fun Canvas.drawWallpaper(style: WallpaperStyle, image: Bitmap?, label: WallpaperLabel?,
     w: Float = width.toFloat(), h: Float = height.toFloat(),
 ): RectF {
-    val unit = minOf(w, h) / 390f
+    drawBackground(style, image, w, h)
+    if (label == null) return RectF()
+    return WallpaperLine(style, label, w, h).draw(this, style)
+}
+
+internal fun Canvas.drawBackground(style: WallpaperStyle, image: Bitmap?, w: Float, h: Float) {
     if (image == null) {
         drawNight(w, h)
     } else {
@@ -75,28 +110,51 @@ internal fun Canvas.drawWallpaper(style: WallpaperStyle, image: Bitmap?, label: 
         drawBitmap(image, null, cropRect(w, h, image, style.crop), Paint(Paint.FILTER_BITMAP_FLAG))
         if (style.background != Background.PHOTO) drawColor(0x40000918)
     }
+}
 
-    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create(if (style.serif) "serif" else "sans-serif-medium", Typeface.NORMAL)
-        color = if (style.gold) 0xffffdc97.toInt() else Color.WHITE
-        textSize = style.size * unit
-        setShadowLayer(3f * unit, 0f, unit, Color.BLACK)
+// Measure once per label or size change. Moving it only translates the same graphics.
+internal class WallpaperLine(style: WallpaperStyle, private val label: WallpaperLabel, w: Float, h: Float) {
+    val frame: LabelPlacement
+    private val layout: StaticLayout
+    private val symbolSize: Float
+    private val textOffset: Float
+
+    init {
+        val unit = minOf(w, h) / 390f
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(if (style.serif) "serif" else "sans-serif-medium", Typeface.NORMAL)
+            color = if (style.gold) 0xffffdc97.toInt() else Color.WHITE
+            textSize = style.size * unit
+            setShadowLayer(3f * unit, 0f, unit, Color.BLACK)
+        }
+        val text = label.text.replace('\n', ' ')
+        val maxWidth = w * 0.90f
+        // Fit, position and drag the symbol and text as one line.
+        val symbolEm = 1.08f
+        val gapEm = .32f
+        val desired = Layout.getDesiredWidth(text, paint) + paint.textSize * (symbolEm + gapEm)
+        if (desired > maxWidth) paint.textSize = maxOf(13 * unit, paint.textSize * maxWidth / desired)
+        symbolSize = paint.textSize * symbolEm
+        textOffset = symbolSize + paint.textSize * gapEm
+        val textWidth = ceil(Layout.getDesiredWidth(text, paint)).toInt()
+            .coerceAtMost((maxWidth - textOffset).toInt()).coerceAtLeast(1)
+        layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, textWidth)
+            .setIncludePad(false).setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build()
+        val lineWidth = textOffset + textWidth
+        val lineHeight = maxOf(layout.height.toFloat(), symbolSize)
+        frame = LabelPlacement(w, h, lineWidth, lineHeight)
     }
-    val text = label.replace('\n', ' ')
-    val maxWidth = w * 0.90f
-    val desired = Layout.getDesiredWidth(text, paint)
-    if (desired > maxWidth) paint.textSize = maxOf(13 * unit, paint.textSize * maxWidth / desired)
-    // Bound the layout itself. Shaping a truncated RTL string can change its width.
-    val lineWidth = ceil(Layout.getDesiredWidth(text, paint)).toInt().coerceAtMost(maxWidth.toInt()).coerceAtLeast(1)
-    val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, lineWidth)
-        .setIncludePad(false).setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build()
-    val left = w * 0.05f + (maxWidth - lineWidth) * style.x / 100
-    val top = (h * style.y / 100 - layout.height / 2f).coerceIn(0f, (h - layout.height).coerceAtLeast(0f))
-    save()
-    translate(left, top)
-    layout.draw(this)
-    restore()
-    return RectF(left, top, left + lineWidth, top + layout.height)
+
+    fun draw(canvas: Canvas, style: WallpaperStyle): RectF {
+        val bounds = frame.bounds(style)
+        canvas.withTranslation(bounds.left, bounds.centerY() - symbolSize / 2) {
+            drawPrayerSymbol(label.prayer, symbolSize, layout.paint)
+        }
+        canvas.withTranslation(bounds.left + textOffset, bounds.centerY() - layout.height / 2) {
+            layout.draw(this)
+        }
+        return bounds
+    }
 }
 
 private fun Canvas.drawNight(w: Float, h: Float) {

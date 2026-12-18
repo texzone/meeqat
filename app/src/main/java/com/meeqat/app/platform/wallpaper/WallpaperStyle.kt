@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.AtomicFile
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -37,19 +38,21 @@ internal enum class Background(val label: Int) {
 
 internal data class WallpaperStyle(
     val background: Background = Background.NIGHT,
-    val x: Int = 3,
-    val y: Int = 34,
+    val x: Float = .03f,
+    val y: Float = .34f,
     val crop: Int = 50,
     val size: Int = 19,
     val serif: Boolean = false,
     val gold: Boolean = false,
     val photoRevision: Int = 0,
+    val inset: Float = .05f,
 ) : Serializable
 
 private val Context.wallpaperStore by preferencesDataStore("wallpaper")
 private val sceneKey = stringPreferencesKey("scene")
-private val xKey = intPreferencesKey("x")
-private val yKey = intPreferencesKey("y")
+private val xKey = floatPreferencesKey("horizontal_bias")
+private val yKey = floatPreferencesKey("vertical_center")
+private val insetKey = floatPreferencesKey("horizontal_inset")
 private val cropKey = intPreferencesKey("crop")
 private val sizeKey = intPreferencesKey("size")
 private val serifKey = booleanPreferencesKey("serif")
@@ -61,12 +64,14 @@ internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
     val defaults = WallpaperStyle()
     WallpaperStyle(
         Background.entries.find { it.name == prefs[sceneKey] } ?: defaults.background,
-        (prefs[xKey] ?: defaults.x).coerceIn(0, 100),
-        (prefs[yKey] ?: defaults.y).coerceIn(4, 96),
+        // Version 1.0.10 stored integer percentages inside a five percent margin.
+        (prefs[xKey] ?: prefs[intPreferencesKey("x")]?.div(100f) ?: defaults.x).coerceIn(0f, 1f),
+        (prefs[yKey] ?: prefs[intPreferencesKey("y")]?.div(100f) ?: defaults.y).coerceIn(0f, 1f),
         (prefs[cropKey] ?: defaults.crop).coerceIn(0, 100),
         (prefs[sizeKey] ?: defaults.size).coerceIn(14, 30),
         serif = prefs[serifKey] ?: false, gold = prefs[goldKey] ?: false,
         photoRevision = prefs[revisionKey] ?: 0,
+        inset = prefs[insetKey] ?: defaults.inset,
     )
 }
 
@@ -87,6 +92,7 @@ internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?
         it[sceneKey] = style.background.name
         it[xKey] = style.x
         it[yKey] = style.y
+        it[insetKey] = style.inset
         it[cropKey] = style.crop
         it[sizeKey] = style.size
         it[serifKey] = style.serif
