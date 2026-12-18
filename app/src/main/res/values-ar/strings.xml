@@ -373,4 +373,15 @@
     <string name="sky_comet">ممر المذنب</string>
     <string name="sky_rings">زحل</string>
     <string name="sky_tide">مدّ منتصف الليل</string>
+    <string name="traveler_mode">وضع المسافر</string>
+    <string name="traveler_info">عن وضع المسافر</string>
+    <string name="traveler_suggestion">أنت على بُعد 80 كم أو أكثر من المنزل. يمكنك تفعيل وضع المسافر.</string>
+    <string name="traveler_active">الظهر والمغرب متوقفان · العصر والعشاء مفعّلان</string>
+    <string name="traveler_managed">يتحكم وضع المسافر في هذا المفتاح. تسري تعديلات المنبه أيضًا في المنزل.</string>
+    <string name="home_base">المنزل</string>
+    <string name="set_home">تحديد المنزل</string>
+    <string name="home_distance">على بُعد %1$d كم</string>
+    <string name="home_help">اختر مدينة أو أدخل الإحداثيات لتحديد المنزل دون تغيير موقع مواقيت الصلاة.</string>
+    <string name="home_use">تعيين %1$s منزلًا</string>
+    <string name="traveler_explanation">يوقف وضع المسافر جميع منبهات الظهر والمغرب ويفعّل أول منبه للعصر والعشاء. إذا لم تضبط منبه العصر فإنه يستخدم إعدادات الظهر، وإذا لم تضبط منبه العشاء فإنه يستخدم إعدادات المغرب.\n\nلا تتغيّر منبهات الفجر وبقية الصلوات أو الإشعارات أو مفتاح المنبهات الرئيسي. أوقف الوضع لاستعادة منبهاتك المعتادة.\n\nعند الابتعاد عن المنزل 80 كم أو أكثر يقترح ميقات هذا الوضع مرة واحدة لكل رحلة. أنت وحدك تفعّله وتوقفه.</string>
 </resources>

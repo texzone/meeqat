@@ -373,4 +373,15 @@
     <string name="sky_comet">Comet Pass</string>
     <string name="sky_rings">Saturn</string>
     <string name="sky_tide">Midnight Tide</string>
+    <string name="traveler_mode">Traveler mode</string>
+    <string name="traveler_info">About Traveler mode</string>
+    <string name="traveler_suggestion">You are at least 80 km from home. Tap the info button to see which alarms will change.</string>
+    <string name="traveler_active">Dhuhr and Maghrib off · Asr and Isha on</string>
+    <string name="traveler_managed">Traveler mode controls this switch. Edits to alarm settings also apply at home.</string>
+    <string name="home_base">Home base</string>
+    <string name="set_home">Set home base</string>
+    <string name="home_distance">%1$d km away</string>
+    <string name="home_help">Choose a city or enter coordinates. This sets your home base without changing your prayer location.</string>
+    <string name="home_use">Use %1$s as home</string>
+    <string name="traveler_explanation">Traveler mode silences all Dhuhr and Maghrib alarms. It turns on the first Asr and Isha alarms. If Asr is off and still has its default settings, it uses your Dhuhr settings. If Isha is off and still has its default settings, it uses your Maghrib settings.\n\nFajr, other prayers, notifications and the main alarm switch stay as you set them. Turn this mode off to restore your usual alarms.\n\nAt 80 km or more from home, Meeqat suggests this mode once per trip. Only you can switch it on or off.</string>
 </resources>

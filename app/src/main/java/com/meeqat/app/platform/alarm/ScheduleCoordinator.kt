@@ -15,7 +15,9 @@ import com.meeqat.app.data.db.MeeqatDatabase
 import com.meeqat.app.data.prefs.DirectBootSnapshotStore
 import com.meeqat.app.data.prefs.SettingsRepository
 import com.meeqat.app.domain.alarm.PrayerAlarmCalculator
+import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.TravelerAlarms
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
@@ -75,20 +77,17 @@ object ScheduleCoordinator {
             val um = appCtx.getSystemService(Context.USER_SERVICE) as? UserManager
             val isUnlocked = um?.isUserUnlocked ?: true
 
-            val (settings, rules) = if (isUnlocked) {
+            val summary = if (isUnlocked) {
                 val s = SettingsRepository(appCtx).getCurrent()
                 val repo = AlarmRepository(MeeqatDatabase.getInstance(appCtx).alarmRuleDao())
                 repo.seedDefaultsIfEmpty()
-                val r = repo.getAllRules()
-                DirectBootSnapshotStore.save(appCtx, s, r)
-                s to r
+                if (s.travelerMode) repo.ensureTravelerTargets()
+                rescheduleWithState(localized, s, repo.getAllRules(), now, repo.getDefaults(), saveSnapshot = true)
             } else {
                 val snap = DirectBootSnapshotStore.load(appCtx)
                     ?: return@withLock ScheduleSummary(0, 0)
-                snap.settings to snap.alarmRules
+                rescheduleWithState(localized, snap.settings, snap.alarmRules, now)
             }
-
-            val summary = rescheduleWithState(localized, settings, rules, now)
 
             if (isUnlocked) {
                 runCatching { RescheduleWorker.ensureScheduled(appCtx) }
@@ -103,15 +102,20 @@ object ScheduleCoordinator {
         settings: AppSettings,
         rules: List<PrayerAlarmRule>,
         now: Instant = Instant.now(),
+        defaults: AlarmDefaults = AlarmDefaults(),
+        saveSnapshot: Boolean = false,
     ): ScheduleSummary {
+        val effective = TravelerAlarms.effective(rules, defaults, settings.travelerMode)
+        // Direct boot needs the resolved alarms, never the user's home coordinates.
+        if (saveSnapshot) DirectBootSnapshotStore.save(context, settings, effective)
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             ?: return ScheduleSummary(0, 0)
 
         cancelPreviouslyScheduled(context, am, cancelSnoozes = !settings.alarmsMasterEnabled)
 
-        val alarmCount = scheduleNativePrayerAlarms(context, am, settings, rules, now)
+        val alarmCount = scheduleNativePrayerAlarms(context, am, settings, effective, now)
         val candidates = mutableMapOf<String, Intent>()
-        val athanCount = scheduleAthanAndReminders(context, am, settings, rules, now, candidates)
+        val athanCount = scheduleAthanAndReminders(context, am, settings, effective, now, candidates)
         RepeatScheduler.restore(context, candidates, now.toEpochMilli())
         scheduleDailyRollover(context, am, settings, now)
 

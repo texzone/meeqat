@@ -373,4 +373,15 @@
     <string name="sky_comet">دمدار ستارے کا راستہ</string>
     <string name="sky_rings">زحل</string>
     <string name="sky_tide">آدھی رات کی لہریں</string>
+    <string name="traveler_mode">سفر کا موڈ</string>
+    <string name="traveler_info">سفر کے موڈ کی معلومات</string>
+    <string name="traveler_suggestion">آپ گھر سے کم از کم 80 کلومیٹر دور ہیں۔ آپ سفر کا موڈ فعال کر سکتے ہیں۔</string>
+    <string name="traveler_active">ظہر اور مغرب بند · عصر اور عشاء فعال</string>
+    <string name="traveler_managed">یہ سوئچ سفر کے موڈ کے تابع ہے۔ الارم کی تبدیلیاں گھر پر بھی لاگو ہوں گی۔</string>
+    <string name="home_base">گھر کا مقام</string>
+    <string name="set_home">گھر کا مقام مقرر کریں</string>
+    <string name="home_distance">%1$d کلومیٹر دور</string>
+    <string name="home_help">شہر منتخب کریں یا مختصات درج کریں۔ نماز کے اوقات کا مقام تبدیل نہیں ہو گا۔</string>
+    <string name="home_use">%1$s کو گھر کا مقام بنائیں</string>
+    <string name="traveler_explanation">سفر کا موڈ ظہر اور مغرب کے تمام الارم بند کر دیتا ہے۔ یہ عصر اور عشاء کا پہلا الارم فعال کرتا ہے۔ اگر ترتیبات مقرر نہ ہوں تو عصر کے لیے ظہر اور عشاء کے لیے مغرب کی ترتیبات استعمال ہوں گی۔\n\nفجر اور دیگر نمازوں کے الارم، اطلاعات اور مرکزی سوئچ تبدیل نہیں ہوں گے۔ معمول کے الارم بحال کرنے کے لیے یہ موڈ بند کریں۔\n\nگھر سے 80 کلومیٹر یا زیادہ دور ہونے پر میقات ہر سفر میں ایک بار یہ تجویز دیتا ہے۔ صرف آپ اسے فعال یا بند کر سکتے ہیں۔</string>
 </resources>

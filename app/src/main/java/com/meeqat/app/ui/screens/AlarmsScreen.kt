@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -34,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -53,10 +55,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +79,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -95,6 +100,9 @@ import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.WeekdayMask
+import com.meeqat.app.domain.model.TravelerAlarms
+import com.meeqat.app.domain.model.suggestTravelerMode
+import com.meeqat.app.domain.model.awayFromHome
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
 import com.meeqat.app.platform.alarm.PendingRepeat
 import com.meeqat.app.platform.alarm.ruleDescription
@@ -137,6 +145,9 @@ fun AlarmsScreen(
     onApplyDefaults: (AlarmDefaults) -> Unit,
     canUndoProfile: Boolean = false,
     onUndoProfile: () -> Unit = {},
+    onTravelerToggle: (Boolean) -> Unit = {},
+    onTravelerPromptSeen: () -> Unit = {},
+    onEditHome: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -149,15 +160,28 @@ fun AlarmsScreen(
     var adding by rememberSaveable { mutableStateOf(false) }
     var confirmProfile by rememberSaveable { mutableStateOf<AlarmProfile?>(null) }
     val prayers = PrayerType.alarmOrder
+    val listState = rememberLazyListState()
+    var travelerInfo by remember { mutableStateOf(false) }
+    var highlighted by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.suggestTravelerMode, settings.travelerMode, settings.awayFromHome) {
+        if (settings.suggestTravelerMode) {
+            listState.scrollToItem(0)
+            highlighted = true
+            onTravelerPromptSeen()
+        } else if (settings.travelerMode || !settings.awayFromHome) highlighted = false
+    }
+    val effective = remember(settings.travelerMode, alarmRules, defaults) {
+        TravelerAlarms.effective(alarmRules, defaults, settings.travelerMode)
+    }
     val profile = AlarmProfile.selected(alarmRules)
-    val times = remember(alarmRules, settings, now.epochSecond / 60, pendingRepeats) {
+    val times = remember(effective, settings, now.epochSecond / 60, pendingRepeats) {
         val cache = mutableMapOf<LocalDate, DailyPrayerTimes>()
-        alarmRules.associate { rule ->
+        effective.associate { rule ->
             val upcoming = PrayerAlarmCalculator.findNextOccurrence(rule.copy(enabled = true), settings, now, dayTimesCache = cache)
             rule.id to (pendingRepeats.firstOrNull { it.forRule(rule.id) }?.at ?: upcoming?.triggerAt)
         }
     }
-    val next = alarmRules.filter { it.enabled && times[it.id] != null }.minByOrNull { times[it.id]!! }
+    val next = effective.filter { it.enabled && times[it.id] != null }.minByOrNull { times[it.id]!! }
     val nextText = when {
         !settings.alarmsMasterEnabled -> stringResource(R.string.alarms_paused)
         next == null -> stringResource(R.string.edit_time_hint)
@@ -170,6 +194,7 @@ fun AlarmsScreen(
         }
     }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().background(ObsidianDeep),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = bottomPadding + 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -187,6 +212,14 @@ fun AlarmsScreen(
                 )
             }
             Text(nextText, style = MeeqatTypography.labelLarge, color = ChampagneGold)
+        }
+        item {
+            TravelerCard(
+                settings, highlighted, travelerInfo,
+                showInfo = { travelerInfo = !travelerInfo; highlighted = false },
+                toggle = { highlighted = false; onTravelerToggle(it) },
+                editHome = onEditHome,
+            )
         }
         item {
             AlarmProfilePicker(profile, canUndoProfile, onUndoProfile) { selected ->
@@ -215,11 +248,12 @@ fun AlarmsScreen(
                 }
                 prayers.forEach { prayer ->
                     val name = settings.customNameOrNull(prayer) ?: stringResource(prayer.labelRes)
-                    val rules = alarmRules.filter { it.prayer == prayer }
+                    val rules = effective.filter { it.prayer == prayer }
                     val cfg = settings.prayerNotifications[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
                     HorizontalDivider(color = SubtleBorder)
                     val rows = rules.ifEmpty { listOf(defaults.newRule(prayer)) }
                     rows.forEachIndexed { index, rule ->
+                        val managed = settings.travelerMode && TravelerAlarms.controls(prayer, index == 0)
                         val pending = pendingRepeats.firstOrNull { it.forRule(rule.id) }
                         val title = if (index == 0) name else rule.label.ifBlank { "$name · ${index + 1}" }
                         val time = times[rule.id]?.let(timeFmt::format)
@@ -269,12 +303,8 @@ fun AlarmsScreen(
                                 }
                             }
                             Box(Modifier.width(62.dp), contentAlignment = Alignment.Center) {
-                                Switch(
-                                    checked = rule.enabled,
-                                    enabled = settings.alarmsMasterEnabled,
-                                    onCheckedChange = { onToggleRule(rule, it) },
-                                    modifier = Modifier.semantics { contentDescription = context.getString(R.string.alarm_for, title) },
-                                )
+                                RuleSwitch(rule.enabled, managed, settings.alarmsMasterEnabled,
+                                    context.getString(R.string.alarm_for, title)) { onToggleRule(rule, it) }
                             }
                         }
                         if (pending != null) {
@@ -395,13 +425,21 @@ fun AlarmsScreen(
 
     editingRule?.let { draft ->
         val canDelete = draft.id != 0L && (alarmRules.count { it.prayer == draft.prayer } > 1 || !draft.prayer.isObligatory)
+        val original = alarmRules.firstOrNull { it.id == draft.id }
+        val managed = settings.travelerMode && TravelerAlarms.controls(
+            draft.prayer, alarmRules.firstOrNull { it.prayer == draft.prayer }?.id == draft.id,
+        )
         AlarmRuleEditorSheet(
-            initial = draft,
+            initial = draft, managed = managed,
             settings = settings,
             now = now,
             onPreviewSound = onPreviewSound,
             onSave = { updated ->
-                onSaveRule(updated)
+                // Opening and saving a borrowed rule must not make the loan permanent.
+                if (!managed) onSaveRule(updated)
+                else if (original == null || updated != draft) {
+                    onSaveRule(updated.copy(enabled = original?.enabled ?: false))
+                }
                 editingRule = null
             },
             onDelete = if (canDelete) {
@@ -415,6 +453,31 @@ fun AlarmsScreen(
             onDismiss = { editingRule = null },
         )
     }
+}
+
+@Composable
+private fun RuleSwitch(
+    checked: Boolean, managed: Boolean, master: Boolean, title: String, toggle: (Boolean) -> Unit,
+) {
+    val travel = stringResource(R.string.traveler_mode)
+    val state = stringResource(if (checked) R.string.on_state else R.string.off_state)
+    Switch(
+        checked = checked, onCheckedChange = toggle, enabled = master && !managed,
+        modifier = Modifier.semantics {
+            contentDescription = title
+            if (managed) stateDescription = "$travel · $state"
+        },
+        thumbContent = if (managed) {
+            { Icon(Icons.Rounded.Lock, null, Modifier.size(13.dp), tint = if (checked && master) ChampagneGold else ObsidianDeep) }
+        } else null,
+        colors = if (managed && master) SwitchDefaults.colors(
+            disabledCheckedTrackColor = ChampagneGold,
+            disabledCheckedThumbColor = ObsidianDeep,
+            disabledUncheckedThumbColor = MutedIvory,
+            disabledUncheckedTrackColor = ObsidianElevated,
+            disabledUncheckedBorderColor = MutedIvory,
+        ) else SwitchDefaults.colors(),
+    )
 }
 
 @Composable
@@ -568,6 +631,7 @@ private enum class TimingChoice(val profile: AlarmProfile? = null) {
 @Composable
 private fun AlarmRuleEditorSheet(
     initial: PrayerAlarmRule,
+    managed: Boolean,
     settings: AppSettings,
     now: Instant,
     onPreviewSound: (MeeqatSound, Boolean) -> Unit,
@@ -587,7 +651,7 @@ private fun AlarmRuleEditorSheet(
     val dayAfterTimes = remember(firstDate, settings) { PrayerCalculationEngine.calculateDay(firstDate.plusDays(2), settings) }
     val timeFmt = rememberClockFormat(zone)
 
-    var enabled by rememberSaveable { mutableStateOf(initial.enabled || initial.id == 0L) }
+    var enabled by rememberSaveable { mutableStateOf(if (managed) initial.id != 0L && initial.enabled else initial.enabled || initial.id == 0L) }
     var details by rememberSaveable { mutableStateOf(false) }
     var custom by rememberSaveable { mutableStateOf(false) }
     var repeatMinutes by rememberSaveable { mutableIntStateOf(initial.repeatMinutes) }
@@ -643,9 +707,10 @@ private fun AlarmRuleEditorSheet(
                     style = MeeqatTypography.headlineSerif,
                     color = IvoryText,
                 )
-                Switch(checked = enabled, onCheckedChange = { enabled = it },
-                    modifier = Modifier.semantics { contentDescription = context.getString(R.string.enable_alarm) })
+                RuleSwitch(enabled, managed, true, stringResource(R.string.enable_alarm)) { enabled = it }
             }
+            if (managed) Text(stringResource(R.string.traveler_managed),
+                style = MeeqatTypography.bodyMedium, color = ChampagneGold)
             Column(
                 modifier = Modifier.fillMaxWidth().background(ObsidianElevated, RoundedCornerShape(16.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

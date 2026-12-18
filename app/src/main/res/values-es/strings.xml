@@ -373,4 +373,15 @@
     <string name="sky_comet">Paso del cometa</string>
     <string name="sky_rings">Saturno</string>
     <string name="sky_tide">Marea nocturna</string>
+    <string name="traveler_mode">Modo viaje</string>
+    <string name="traveler_info">Acerca del modo viaje</string>
+    <string name="traveler_suggestion">Estás a 80 km o más de casa. Puedes activar el modo viaje.</string>
+    <string name="traveler_active">Dhuhr y Maghrib desactivadas · Asr e Isha activadas</string>
+    <string name="traveler_managed">El modo viaje controla este interruptor. Los cambios de la alarma también se aplican en casa.</string>
+    <string name="home_base">Lugar de residencia</string>
+    <string name="set_home">Fijar residencia</string>
+    <string name="home_distance">A %1$d km</string>
+    <string name="home_help">Elige una ciudad o introduce coordenadas. La ubicación para las oraciones no cambia.</string>
+    <string name="home_use">Usar %1$s como residencia</string>
+    <string name="traveler_explanation">El modo viaje apaga todas las alarmas de Dhuhr y Maghrib. Activa la primera alarma de Asr y la de Isha. Si no tienen ajustes propios, Asr usa los de Dhuhr e Isha los de Maghrib.\n\nLas alarmas de Fajr y de las demás oraciones, las notificaciones y el interruptor principal no cambian. Desactiva este modo para recuperar tus alarmas habituales.\n\nA partir de 80 km de casa, Meeqat sugiere este modo una vez por viaje. Solo tú puedes activarlo y desactivarlo.</string>
 </resources>

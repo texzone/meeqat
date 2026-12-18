@@ -373,4 +373,15 @@
     <string name="sky_comet">Laluan komet</string>
     <string name="sky_rings">Zuhal</string>
     <string name="sky_tide">Ombak tengah malam</string>
+    <string name="traveler_mode">Mod musafir</string>
+    <string name="traveler_info">Tentang mod musafir</string>
+    <string name="traveler_suggestion">Anda berada sekurang-kurangnya 80 km dari rumah. Anda boleh mengaktifkan mod musafir.</string>
+    <string name="traveler_active">Zohor dan Maghrib dimatikan · Asar dan Isyak diaktifkan</string>
+    <string name="traveler_managed">Mod musafir mengawal suis ini. Perubahan penggera juga berkuat kuasa di rumah.</string>
+    <string name="home_base">Lokasi rumah</string>
+    <string name="set_home">Tetapkan lokasi rumah</string>
+    <string name="home_distance">Sejauh %1$d km</string>
+    <string name="home_help">Pilih bandar atau masukkan koordinat. Lokasi waktu solat tidak berubah.</string>
+    <string name="home_use">Gunakan %1$s sebagai rumah</string>
+    <string name="traveler_explanation">Mod musafir mematikan semua penggera Zohor dan Maghrib. Ia mengaktifkan penggera pertama Asar dan Isyak. Jika belum ditetapkan, Asar menggunakan tetapan Zohor dan Isyak menggunakan tetapan Maghrib.\n\nPenggera Subuh dan solat lain, pemberitahuan dan suis utama tidak berubah. Matikan mod ini untuk memulihkan penggera biasa.\n\nPada jarak 80 km atau lebih dari rumah, Meeqat mencadangkan mod ini sekali setiap perjalanan. Hanya anda boleh menghidupkan atau mematikannya.</string>
 </resources>

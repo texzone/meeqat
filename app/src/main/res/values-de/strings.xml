@@ -373,4 +373,15 @@
     <string name="sky_comet">Kometenpass</string>
     <string name="sky_rings">Saturn</string>
     <string name="sky_tide">Mitternachtsflut</string>
+    <string name="traveler_mode">Reisemodus</string>
+    <string name="traveler_info">Über den Reisemodus</string>
+    <string name="traveler_suggestion">Du bist mindestens 80 km von zu Hause entfernt. Du kannst den Reisemodus einschalten.</string>
+    <string name="traveler_active">Dhuhr und Maghrib aus · Asr und Ischa an</string>
+    <string name="traveler_managed">Der Reisemodus steuert diesen Schalter. Änderungen am Wecker gelten auch zu Hause.</string>
+    <string name="home_base">Heimatort</string>
+    <string name="set_home">Heimatort festlegen</string>
+    <string name="home_distance">%1$d km entfernt</string>
+    <string name="home_help">Wähle eine Stadt oder gib Koordinaten ein. Der Ort für die Gebetszeiten bleibt gleich.</string>
+    <string name="home_use">%1$s als Heimatort</string>
+    <string name="traveler_explanation">Der Reisemodus schaltet alle Wecker für Dhuhr und Maghrib aus. Er aktiviert den ersten Wecker für Asr und Ischa. Ohne eigene Einstellungen übernimmt Asr die von Dhuhr und Ischa die von Maghrib.\n\nDie Wecker für Fajr und andere Gebete, die Benachrichtigungen und der Hauptschalter bleiben unverändert. Schalte den Modus aus, um die üblichen Wecker wiederherzustellen.\n\nAb 80 km Entfernung vom Heimatort schlägt Meeqat den Modus einmal pro Reise vor. Nur du schaltest ihn ein oder aus.</string>
 </resources>

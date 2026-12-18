@@ -52,13 +52,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meeqat.app.domain.model.TravelerAlarms
+import com.meeqat.app.domain.model.suggestTravelerMode
 import com.meeqat.app.ui.MeeqatViewModel
+import com.meeqat.app.ui.screens.travelerPulse
 import com.meeqat.app.ui.screens.AlarmsScreen
 import com.meeqat.app.ui.screens.CalendarScreen
 import com.meeqat.app.ui.screens.LocationScreen
@@ -147,6 +153,10 @@ private fun MeeqatRootApp(
 ) {
     val settings by viewModel.settings.collectAsState()
     val alarmRules by viewModel.alarmRules.collectAsState()
+    val defaults by viewModel.alarmDefaults.collectAsState()
+    val effectiveRules = remember(settings.travelerMode, alarmRules, defaults) {
+        TravelerAlarms.effective(alarmRules, defaults, settings.travelerMode)
+    }
     val now by viewModel.now.collectAsState()
     val compassReading by viewModel.compassReading.collectAsState()
     val isAthanPlaying by viewModel.isAthanPlaying.collectAsState()
@@ -162,6 +172,7 @@ private fun MeeqatRootApp(
     var showTimetable by rememberSaveable { mutableStateOf(false) }
     var focusUpdates by rememberSaveable { mutableStateOf(false) }
     var showLocation by rememberSaveable { mutableStateOf(false) }
+    var choosingHome by rememberSaveable { mutableStateOf(false) }
     val setup = settings.needsLocationSetup && currentTab == MeeqatTab.TODAY && !showTimetable
     val updateAvailable = !settings.availableUpdateTag.isNullOrBlank()
     val closeLocation = {
@@ -172,6 +183,7 @@ private fun MeeqatRootApp(
     LaunchedEffect(deepLink) {
         if (deepLink == DeepLinkTarget.NONE) return@LaunchedEffect
         showLocation = false
+        choosingHome = false
         showTimetable = false
         focusUpdates = deepLink == DeepLinkTarget.OPEN_UPDATES
         currentTab = if (focusUpdates) MeeqatTab.SETTINGS else MeeqatTab.ALARMS
@@ -179,6 +191,7 @@ private fun MeeqatRootApp(
     }
 
     BackHandler(enabled = showLocation || setup, onBack = closeLocation)
+    BackHandler(enabled = choosingHome) { choosingHome = false }
     BackHandler(enabled = showTimetable) { showTimetable = false }
     BackHandler(enabled = !showLocation && currentTab == MeeqatTab.SETTINGS) {
         currentTab = MeeqatTab.TODAY
@@ -208,6 +221,22 @@ private fun MeeqatRootApp(
             .then(if (onToday) Modifier else Modifier.statusBarsPadding()),
     ) {
         when {
+            choosingHome -> LocationScreen(
+                currentLocation = settings.location,
+                homePicker = true,
+                homeBase = settings.homeBase,
+                cityResults = cityResults,
+                isLocating = false,
+                onSearchQuery = viewModel::searchCities,
+                onSelectCity = { viewModel.setHomeBase(it.toLocationConfig(useCurrentLocation = false)) },
+                onSubmitCoordinates = viewModel::setHomeCoordinates,
+                onUseCurrentGps = {},
+                onUsePrayerLocation = {
+                    viewModel.setHomeBase(settings.location)
+                    choosingHome = false
+                },
+                onClose = { choosingHome = false },
+            )
             showLocation || setup -> LocationScreen(
                 isSetup = setup,
                 currentLocation = settings.location,
@@ -233,7 +262,7 @@ private fun MeeqatRootApp(
                 when (currentTab) {
                     MeeqatTab.TODAY -> TodayScreen(
                         settings = settings,
-                        alarmRules = alarmRules,
+                        alarmRules = effectiveRules,
                         now = now,
                         compassReading = compassReading,
                         isAthanPlaying = isAthanPlaying,
@@ -265,7 +294,10 @@ private fun MeeqatRootApp(
                         onAcknowledge = viewModel::acknowledgeRepeat,
                         onUpdateNotification = viewModel::updatePrayerNotification,
                         onProfileChange = viewModel::applyAlarmProfile,
-                        defaults = viewModel.alarmDefaults.collectAsState().value,
+                        defaults = defaults,
+                        onTravelerToggle = viewModel::setTravelerMode,
+                        onTravelerPromptSeen = viewModel::markTravelerPromptSeen,
+                        onEditHome = { choosingHome = true },
                         onApplyDefaults = viewModel::applyAlarmDefaults,
                         canUndoProfile = viewModel.canUndoProfile.collectAsState().value,
                         onUndoProfile = viewModel::undoAlarmProfile,
@@ -313,6 +345,7 @@ private fun MeeqatRootApp(
 
                 MeeqatNavBar(
                     selected = currentTab,
+                    suggestTravel = settings.suggestTravelerMode,
                     updateAvailable = updateAvailable,
                     onSelect = { tab ->
                         if (tab != currentTab) {
@@ -341,6 +374,7 @@ private fun MeeqatRootApp(
 @Composable
 private fun MeeqatNavBar(
     selected: MeeqatTab,
+    suggestTravel: Boolean,
     updateAvailable: Boolean,
     onSelect: (MeeqatTab) -> Unit,
     modifier: Modifier = Modifier,
@@ -357,13 +391,20 @@ private fun MeeqatNavBar(
         MeeqatTab.entries.forEach { tab ->
             val isSelected = tab == selected
             val label = stringResource(tab.labelRes)
+            val suggesting = tab == MeeqatTab.ALARMS && suggestTravel && !isSelected
+            val pulse = travelerPulse(suggesting)
             val tint = when {
+                suggesting -> lerp(IvoryText, ChampagneGold, pulse)
                 onToday && isSelected -> ChampagneGold
                 onToday -> IvoryText
                 isSelected -> ObsidianDeep
                 else -> MutedIvory
             }
-            val button = Modifier.selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
+            val hint = stringResource(R.string.traveler_suggestion)
+            val button = Modifier.then(if (suggesting) {
+                Modifier.background(ChampagneGold.copy(alpha = .32f * pulse), CircleShape)
+                    .semantics { stateDescription = hint }
+            } else Modifier).selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
             val icon: @Composable () -> Unit = {
                 Box {
                     Icon(
@@ -372,7 +413,7 @@ private fun MeeqatNavBar(
                         tint = tint,
                         modifier = Modifier.size(if (onToday) 25.dp else 20.dp),
                     )
-                    if (tab == MeeqatTab.SETTINGS && updateAvailable) {
+                    if (suggesting || (tab == MeeqatTab.SETTINGS && updateAvailable)) {
                         Box(
                             Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(8.dp)
                                 .background(if (isSelected) ObsidianDeep else ChampagneGold, CircleShape),

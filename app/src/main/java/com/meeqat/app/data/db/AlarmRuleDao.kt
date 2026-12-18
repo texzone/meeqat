@@ -9,6 +9,7 @@ import androidx.room.Update
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.TravelerAlarms
 import kotlinx.coroutines.flow.Flow
 
 data class AlarmTimeChange(val before: AlarmRuleEntity?, val after: AlarmRuleEntity)
@@ -65,6 +66,17 @@ interface AlarmRuleDao {
                 // Installing or upgrading must never turn an alarm on.
                 AlarmRuleEntity.fromDomain(defaults.newRule(prayer))
             })
+        }
+    }
+
+    // A partial legacy database may lack one of the two destination rules.
+    // Allocate real IDs for the scheduler, but never persist a forced enabled state.
+    @Transaction
+    suspend fun ensureTravelerTargets() {
+        val present = getAll().map { it.prayerKey }.toSet()
+        val defaults = getDefaults() ?: AlarmDefaults()
+        for (prayer in TravelerAlarms.sources.keys) {
+            if (prayer.storageKey !in present) insert(AlarmRuleEntity.fromDomain(defaults.newRule(prayer)))
         }
     }
 

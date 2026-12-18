@@ -45,6 +45,11 @@ import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
+import com.meeqat.app.domain.model.TravelerAlarms
+import com.meeqat.app.domain.model.shouldRefreshLocation
+import com.meeqat.app.domain.model.suggestTravelerMode
+import com.meeqat.app.domain.model.withHomeBase
+import com.meeqat.app.domain.model.withPrayerLocation
 import com.meeqat.app.localized
 import com.meeqat.app.locationLabel
 import com.meeqat.app.platform.alarm.RepeatScheduler
@@ -183,18 +188,14 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
      * so travel across cities/timezones updates automatically without clobbering same-country method choices.
      */
     fun refreshGpsIfTrackingEnabled() {
-        val current = settings.value
-        if (!current.location.useCurrentLocation || !locationProvider.hasLocationPermission() || _isLocating.value) return
-        if (locationJob?.isActive == true) return
+        if (!locationProvider.hasLocationPermission() || _isLocating.value || locationJob?.isActive == true) return
         locationJob = viewModelScope.launch {
+            // On a cold start the settings StateFlow can still contain its placeholder.
+            val current = settingsRepo.getCurrent()
+            if (!current.location.useCurrentLocation) return@launch
             val fix = locationProvider.getSingleFix(timeoutMillis = 6_000L) ?: return@launch
-            val movedMeters = CalculationMethodOption.haversineMeters(
-                current.location.latitude,
-                current.location.longitude,
-                fix.latitude,
-                fix.longitude,
-            )
-            if (movedMeters > 3_000.0) {
+            val coordinates = current.location.copy(latitude = fix.latitude, longitude = fix.longitude)
+            if (current.shouldRefreshLocation(coordinates)) {
                 val loc = cityDb.resolveCoordinateToLocation(fix.latitude, fix.longitude, useCurrentLocation = true)
                 applyNewLocation(loc)
             }
@@ -283,9 +284,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 handled = cc
             }
-            curr.copy(
-                location = newLoc,
-                needsLocationSetup = false,
+            curr.withPrayerLocation(newLoc).copy(
                 calculationMethod = method,
                 highLatitudeRule = HighLatitudeOption.recommendedFor(newLoc.latitude),
                 handledAutoMethodCountry = handled,
@@ -293,6 +292,47 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         ScheduleCoordinator.rescheduleAll(appCtx, reason = "location_changed")
+    }
+
+    fun setHomeBase(place: LocationConfig) {
+        viewModelScope.launch { settingsRepo.update { it.withHomeBase(place) } }
+    }
+
+    fun setHomeCoordinates(text: String): Boolean {
+        val (latitude, longitude) = cityDb.parseCoordinates(text) ?: return false
+        viewModelScope.launch {
+            val home = cityDb.resolveCoordinateToLocation(latitude, longitude, useCurrentLocation = false)
+            settingsRepo.update { it.withHomeBase(home) }
+        }
+        return true
+    }
+
+    fun markTravelerPromptSeen() {
+        viewModelScope.launch {
+            settingsRepo.update { if (it.suggestTravelerMode) it.copy(travelPromptSeen = true) else it }
+        }
+    }
+
+    fun setTravelerMode(enabled: Boolean) {
+        viewModelScope.launch {
+            profileLock.withLock {
+                val before = settingsRepo.getCurrent()
+                if (before.travelerMode == enabled) return@launch
+                if (enabled) {
+                    alarmRepo.seedDefaultsIfEmpty()
+                    alarmRepo.ensureTravelerTargets()
+                }
+                val rules = alarmRepo.getAllRules()
+                val defaults = alarmRepo.getDefaults()
+                val previous = TravelerAlarms.effective(rules, defaults, before.travelerMode)
+                val current = TravelerAlarms.effective(rules, defaults, enabled)
+                settingsRepo.update { it.copy(travelerMode = enabled, travelPromptSeen = true) }
+                previous.zip(current).forEach { (old, new) ->
+                    if (old.enabled && !new.enabled) ScheduleCoordinator.cancelSnoozeForRule(appCtx, old.id)
+                }
+            }
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "traveler_mode")
+        }
     }
 
     fun undoMethodUpdate() {

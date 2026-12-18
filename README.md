@@ -63,6 +63,25 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 
 **Acknowledge** stops the selected series for this prayer. You can also acknowledge a pending repeat on the **Alarms** screen. **Snooze** delays the next ring. Unanswered repeating alarms ring for up to 30 seconds each time. Repeats stop at the end of the prayer window. The next scheduled prayer keeps its settings. Early reminders occur once.
 
+## Traveler mode
+
+In **Alarms**, use the **Traveler mode** switch. Tap the info button for details. Leaving Alarms closes the explanation.
+
+| Alarm | While Traveler mode is on |
+| --- | --- |
+| Dhuhr and Maghrib | Meeqat pauses all alarms for these prayers, including extra alarms. |
+| Asr | Meeqat turns on the first alarm. If it is blank, it uses the first Dhuhr alarm’s settings. |
+| Isha | Meeqat turns on the first alarm. If it is blank, it uses the first Maghrib alarm’s settings. |
+| Fajr, Sunrise, Qiyam and extra Asr and Isha alarms | No change. |
+
+A blank alarm is off with its initial settings, or has no selected days. Meeqat keeps custom settings even for a disabled alarm. It calculates borrowed times in the new prayer window. For example, 15 minutes after Dhuhr starts becomes 15 minutes after Asr starts.
+
+A lock marks switches controlled by Traveler mode. Turn the mode off to restore your usual alarms. If you edit a time or apply a profile, that edit also applies at home. The main alarm switch, Athan notifications and reminders stay independent.
+
+**Home base** starts with your first selected prayer location. On upgrade, Meeqat uses your saved location when available. Tap **Alarms → Home base** to use your prayer location, choose a city or enter coordinates. This leaves your prayer location unchanged.
+
+At least 80 km from home, the Alarms tab pulses. Open it to see the highlighted switch. Meeqat suggests the mode once per trip and resets the suggestion when you return within 80 km. You always turn the mode on and off yourself. The distance uses your selected prayer location. If you use GPS, Meeqat checks it when you open the app.
+
 ## Live wallpaper
 
 1. Open **Settings → Live wallpaper**. Select **Crescent**, **Lakeside**, **Architecture**, **Choose photo** or **Night Skies**. Lakeside and Architecture change with the prayer period.

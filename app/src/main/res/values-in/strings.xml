@@ -373,4 +373,15 @@
     <string name="sky_comet">Lintasan komet</string>
     <string name="sky_rings">Saturnus</string>
     <string name="sky_tide">Ombak tengah malam</string>
+    <string name="traveler_mode">Mode musafir</string>
+    <string name="traveler_info">Tentang mode musafir</string>
+    <string name="traveler_suggestion">Anda berada setidaknya 80 km dari rumah. Anda dapat mengaktifkan mode musafir.</string>
+    <string name="traveler_active">Zuhur dan Magrib mati · Asar dan Isya aktif</string>
+    <string name="traveler_managed">Mode musafir mengontrol sakelar ini. Perubahan alarm juga berlaku di rumah.</string>
+    <string name="home_base">Lokasi rumah</string>
+    <string name="set_home">Atur lokasi rumah</string>
+    <string name="home_distance">Berjarak %1$d km</string>
+    <string name="home_help">Pilih kota atau masukkan koordinat. Lokasi untuk waktu salat tidak berubah.</string>
+    <string name="home_use">Gunakan %1$s sebagai rumah</string>
+    <string name="traveler_explanation">Mode musafir mematikan semua alarm Zuhur dan Magrib. Mode ini mengaktifkan alarm pertama Asar dan Isya. Jika belum diatur, Asar memakai pengaturan Zuhur dan Isya memakai pengaturan Magrib.\n\nAlarm Subuh dan salat lainnya, notifikasi, serta sakelar utama tidak berubah. Matikan mode ini untuk memulihkan alarm biasa.\n\nMulai 80 km dari rumah, Meeqat menyarankan mode ini sekali per perjalanan. Hanya Anda yang dapat mengaktifkan atau mematikannya.</string>
 </resources>

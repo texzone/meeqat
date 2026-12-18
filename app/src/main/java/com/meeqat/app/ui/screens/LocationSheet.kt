@@ -72,6 +72,9 @@ fun LocationScreen(
     onUseCurrentGps: () -> Unit,
     onClose: () -> Unit,
     isSetup: Boolean = false,
+    homePicker: Boolean = false,
+    homeBase: LocationConfig? = null,
+    onUsePrayerLocation: () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var coordError by rememberSaveable { mutableStateOf(false) }
@@ -91,6 +94,7 @@ fun LocationScreen(
         requested = true
         locPermLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
     }
+    LaunchedEffect(Unit) { onSearchQuery(query) }
     LaunchedEffect(isSetup) {
         if (isSetup && !requested && !isLocating) requestLocation()
     }
@@ -107,9 +111,13 @@ fun LocationScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.location), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
+                    Text(stringResource(if (homePicker) R.string.home_base else R.string.location), style = MeeqatTypography.displaySerif, fontSize = 34.sp, color = IvoryText)
                     Text(
-                        text = if (isSetup) stringResource(R.string.location_keep, LocalContext.current.locationLabel(currentLocation)) else "${LocalContext.current.locationLabel(currentLocation)} (${"%.2f".format(currentLocation.latitude)}, ${"%.2f".format(currentLocation.longitude)})",
+                        text = when {
+                            homePicker -> homeBase?.let { LocalContext.current.locationLabel(it) } ?: stringResource(R.string.set_home)
+                            isSetup -> stringResource(R.string.location_keep, LocalContext.current.locationLabel(currentLocation))
+                            else -> "${LocalContext.current.locationLabel(currentLocation)} (${"%.2f".format(currentLocation.latitude)}, ${"%.2f".format(currentLocation.longitude)})"
+                        },
                         style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = ChampagneGold,
                     )
@@ -121,15 +129,18 @@ fun LocationScreen(
         }
         item {
             Text(
-                text = if (denied) stringResource(R.string.location_denied) else
-                    stringResource(R.string.location_help),
+                text = stringResource(when {
+                    homePicker -> R.string.home_help
+                    denied -> R.string.location_denied
+                    else -> R.string.location_help
+                }),
                 style = MeeqatTypography.bodyMedium,
                 color = MutedIvory,
             )
         }
         item {
             Button(
-                onClick = ::requestLocation,
+                onClick = if (homePicker) onUsePrayerLocation else ::requestLocation,
                 enabled = !isLocating,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 shape = CircleShape,
@@ -142,7 +153,8 @@ fun LocationScreen(
                 } else {
                     Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.use_location), fontWeight = FontWeight.Bold)
+                    Text(if (homePicker) stringResource(R.string.home_use, LocalContext.current.locationLabel(currentLocation))
+                        else stringResource(R.string.use_location), fontWeight = FontWeight.Bold)
                 }
             }
         }

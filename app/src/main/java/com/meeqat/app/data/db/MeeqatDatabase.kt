@@ -70,6 +70,10 @@ class AlarmRepository(private val dao: AlarmRuleDao) {
 
     suspend fun seedDefaultsIfEmpty() = dao.seedDefaultsIfEmpty()
 
+    suspend fun ensureTravelerTargets() = dao.ensureTravelerTargets()
+
+    suspend fun getDefaults() = dao.getDefaults() ?: AlarmDefaults()
+
     suspend fun applyProfile(profile: AlarmProfile) = dao.applyProfile(profile)
 
     suspend fun undoProfile(changes: List<AlarmTimeChange>) = dao.undoProfile(changes)

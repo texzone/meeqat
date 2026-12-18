@@ -373,4 +373,15 @@
     <string name="sky_comet">Col de la comète</string>
     <string name="sky_rings">Saturne</string>
     <string name="sky_tide">Marée de minuit</string>
+    <string name="traveler_mode">Mode voyage</string>
+    <string name="traveler_info">À propos du mode voyage</string>
+    <string name="traveler_suggestion">Vous êtes à au moins 80 km du domicile. Vous pouvez activer le mode voyage.</string>
+    <string name="traveler_active">Dhuhr et Maghrib désactivés · Asr et Isha activés</string>
+    <string name="traveler_managed">Le mode voyage contrôle cet interrupteur. Les modifications de l’alarme s’appliquent aussi au domicile.</string>
+    <string name="home_base">Domicile</string>
+    <string name="set_home">Définir le domicile</string>
+    <string name="home_distance">À %1$d km</string>
+    <string name="home_help">Choisissez une ville ou indiquez des coordonnées. Le lieu utilisé pour les prières reste inchangé.</string>
+    <string name="home_use">Définir %1$s comme domicile</string>
+    <string name="traveler_explanation">Le mode voyage désactive toutes les alarmes de Dhuhr et de Maghrib. Il active la première alarme d’Asr et celle d’Isha. En l’absence de réglages personnalisés, Asr reprend ceux de Dhuhr et Isha ceux de Maghrib.\n\nLes alarmes de Fajr et des autres prières, les notifications et l’interrupteur principal restent inchangés. Désactivez ce mode pour retrouver vos alarmes habituelles.\n\nÀ 80 km ou plus du domicile, Meeqat propose ce mode une fois par voyage. Vous seul pouvez l’activer ou le désactiver.</string>
 </resources>

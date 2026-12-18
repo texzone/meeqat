@@ -373,4 +373,15 @@
     <string name="sky_comet">Kuyruklu yıldız geçidi</string>
     <string name="sky_rings">Satürn</string>
     <string name="sky_tide">Gece yarısı dalgası</string>
+    <string name="traveler_mode">Yolculuk modu</string>
+    <string name="traveler_info">Yolculuk modu hakkında</string>
+    <string name="traveler_suggestion">Evden en az 80 km uzaktasınız. Yolculuk modunu açabilirsiniz.</string>
+    <string name="traveler_active">Öğle ve akşam kapalı · İkindi ve yatsı açık</string>
+    <string name="traveler_managed">Bu anahtarı yolculuk modu yönetir. Alarm değişiklikleri evde de geçerlidir.</string>
+    <string name="home_base">Ev konumu</string>
+    <string name="set_home">Ev konumunu ayarla</string>
+    <string name="home_distance">%1$d km uzakta</string>
+    <string name="home_help">Şehir seçin veya koordinat girin. Namaz vakitleri için kullanılan konum değişmez.</string>
+    <string name="home_use">%1$s konumunu ev olarak ayarla</string>
+    <string name="traveler_explanation">Yolculuk modu tüm öğle ve akşam alarmlarını kapatır. İlk ikindi ve yatsı alarmlarını açar. Özel ayar yoksa ikindi için öğle, yatsı için akşam ayarlarını kullanır.\n\nSabah ve diğer namaz alarmları, bildirimler ve ana alarm düğmesi değişmez. Normal alarmlarınıza dönmek için bu modu kapatın.\n\nEvden 80 km veya daha fazla uzaklaştığınızda Meeqat bu modu her yolculukta bir kez önerir. Modu yalnızca siz açıp kapatabilirsiniz.</string>
 </resources>

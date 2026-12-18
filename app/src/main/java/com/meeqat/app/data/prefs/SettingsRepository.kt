@@ -25,6 +25,7 @@ import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
+import com.meeqat.app.domain.model.awayFromHome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -59,6 +60,13 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val HIJRI_MODE = stringPreferencesKey("hijri_mode")
         val HIJRI_OFFSET = intPreferencesKey("hijri_offset")
 
+        val TRAVELER = booleanPreferencesKey("traveler_mode")
+        val TRAVEL_SEEN = booleanPreferencesKey("travel_prompt_seen")
+        val HOME_NAME = stringPreferencesKey("home_name")
+        val HOME_LAT = doublePreferencesKey("home_lat")
+        val HOME_LON = doublePreferencesKey("home_lon")
+        val HOME_TZ = stringPreferencesKey("home_tz")
+        val HOME_COUNTRY = stringPreferencesKey("home_country")
         val ALARMS_MASTER = booleanPreferencesKey("alarms_master")
         val ISHA_END_MODE = stringPreferencesKey("isha_end_mode")
 
@@ -98,6 +106,21 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 timeZoneId = prefs[Keys.LOC_TZ] ?: "Asia/Riyadh",
                 useCurrentLocation = prefs[Keys.LOC_GPS] ?: false,
                 countryCode = prefs[Keys.LOC_COUNTRY]?.ifBlank { null },
+            )
+        }
+
+        val needsSetup = prefs[Keys.NEEDS_LOCATION_SETUP] ?: isFreshInstall
+        val homeName = prefs[Keys.HOME_NAME]
+        val home = when {
+            // Old versions kept only the latest location. Never promote the setup fallback.
+            homeName == null && !needsSetup && loc != LocationConfig() -> loc.copy(useCurrentLocation = false)
+            homeName.isNullOrBlank() -> null
+            else -> LocationConfig(
+                name = homeName,
+                latitude = prefs[Keys.HOME_LAT] ?: loc.latitude,
+                longitude = prefs[Keys.HOME_LON] ?: loc.longitude,
+                timeZoneId = prefs[Keys.HOME_TZ] ?: loc.timeZoneId,
+                countryCode = prefs[Keys.HOME_COUNTRY]?.ifBlank { null },
             )
         }
 
@@ -173,7 +196,10 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(prefs[Keys.ISHA_END_MODE]),
             handledAutoMethodCountry = resolvedHandledCountry,
             pendingMethodBanner = banner,
-            needsLocationSetup = prefs[Keys.NEEDS_LOCATION_SETUP] ?: isFreshInstall,
+            needsLocationSetup = needsSetup,
+            homeBase = home,
+            travelerMode = prefs[Keys.TRAVELER] ?: false,
+            travelPromptSeen = prefs[Keys.TRAVEL_SEEN] ?: false,
             updateCheckInterval = UpdateCheckInterval.fromStorageKey(prefs[Keys.UPDATE_INTERVAL]),
             updateWifiOnly = prefs[Keys.UPDATE_WIFI_ONLY] ?: true,
             availableUpdateTag = prefs[Keys.AVAILABLE_UPDATE_TAG]?.ifBlank { null },
@@ -184,7 +210,26 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
 
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings {
         val updated = store.edit { prefs ->
-            val settings = transform(readSettings(prefs))
+            val previous = readSettings(prefs)
+            val changed = transform(previous)
+            val settings = if (changed.homeBase == null && changed.location != previous.location) {
+                changed.copy(homeBase = changed.location.copy(useCurrentLocation = false))
+            } else changed
+            prefs[Keys.TRAVELER] = settings.travelerMode
+            prefs[Keys.TRAVEL_SEEN] = settings.awayFromHome && settings.travelPromptSeen
+            val home = settings.homeBase
+            prefs[Keys.HOME_NAME] = home?.name.orEmpty()
+            if (home != null) {
+                prefs[Keys.HOME_LAT] = home.latitude
+                prefs[Keys.HOME_LON] = home.longitude
+                prefs[Keys.HOME_TZ] = home.timeZoneId
+                prefs[Keys.HOME_COUNTRY] = home.countryCode.orEmpty()
+            } else {
+                prefs.remove(Keys.HOME_LAT)
+                prefs.remove(Keys.HOME_LON)
+                prefs.remove(Keys.HOME_TZ)
+                prefs.remove(Keys.HOME_COUNTRY)
+            }
             prefs[Keys.LOC_NAME] = settings.location.name
             prefs[Keys.LOC_LAT] = settings.location.latitude
             prefs[Keys.LOC_LON] = settings.location.longitude
