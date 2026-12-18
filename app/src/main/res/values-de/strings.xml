@@ -27,4 +27,5 @@
     <string name="widget_next">Danach · %s</string>
     <string name="widget_now">Jetzt · %s</string>
     <string name="widget_in">in %s</string>
+    <string name="acknowledge">Bestätigen</string>
 </resources>

@@ -1,8 +1,10 @@
 package com.meeqat.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.meeqat.app.domain.model.AlarmTimingMode
+import com.meeqat.app.domain.model.MAX_REPEAT_MINUTES
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
@@ -20,6 +22,7 @@ data class AlarmRuleEntity(
     val crescendo: Boolean,
     val snoozeMinutes: Int,
     val label: String,
+    @ColumnInfo(defaultValue = "0") val repeatMinutes: Int = 0,
 ) {
     fun toDomain(): PrayerAlarmRule = PrayerAlarmRule(
         id = id,
@@ -28,11 +31,12 @@ data class AlarmRuleEntity(
         timingMode = AlarmTimingMode.fromStorageKey(timingModeKey),
         value = value,
         weekdayMask = weekdayMask,
-        sound = MeeqatSound.fromStorageKey(soundKey),
+        sound = MeeqatSound.overrideFromKey(soundKey),
         vibrate = vibrate,
         crescendo = crescendo,
         snoozeMinutes = snoozeMinutes.coerceIn(1, 30),
         label = label,
+        repeatMinutes = repeatMinutes.coerceIn(0, MAX_REPEAT_MINUTES),
     )
 
     companion object {
@@ -43,11 +47,12 @@ data class AlarmRuleEntity(
             timingModeKey = rule.timingMode.storageKey,
             value = rule.value,
             weekdayMask = rule.weekdayMask,
-            soundKey = rule.sound.storageKey,
+            soundKey = rule.sound?.storageKey.orEmpty(),
             vibrate = rule.vibrate,
             crescendo = rule.crescendo,
             snoozeMinutes = rule.snoozeMinutes.coerceIn(1, 30),
             label = rule.label,
+            repeatMinutes = rule.repeatMinutes.coerceIn(0, MAX_REPEAT_MINUTES),
         )
     }
 }

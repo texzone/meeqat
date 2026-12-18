@@ -123,7 +123,7 @@ fun SettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onUpdatePrayerNotification: (PrayerType, (PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit,
     onToggleSilentMode: (Boolean) -> Unit,
-    onPreviewSound: (MeeqatSound) -> Unit,
+    onPreviewSound: (MeeqatSound, Boolean) -> Unit,
     onImportCustomAudio: (Uri) -> Unit,
     onSetLanguage: (String?) -> Unit,
     onTestAlarm5s: () -> Unit,
@@ -213,24 +213,14 @@ fun SettingsScreen(
                     }
                     Section.ALERTS -> if (selectedPrayer != null) {
                         val cfg = settings.prayerNotifications[selectedPrayer] ?: PerPrayerNotificationConfig.defaultFor(selectedPrayer)
-                        PrayerControls(cfg) { change -> onUpdatePrayerNotification(selectedPrayer, change) }
+                        PrayerControls(settings, cfg, onPreviewSound) { change -> onUpdatePrayerNotification(selectedPrayer, change) }
                     } else {
+                        Text("Default sounds", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                        DefaultSounds(settings, onUpdateSettings, onPreviewSound)
                         SettingsPanel {
-                            ToggleSetting("Silent mode", settings.isSilentMode, "Show alerts without sound", onToggleSilentMode)
-                            ToggleSetting("Use alarm priority", settings.highReliabilityAthan, "Use if Athan alerts arrive late") { enabled ->
+                            ToggleSetting("Mute notification audio", settings.isSilentMode, "Alarm sounds stay on", onToggleSilentMode)
+                            ToggleSetting("Use exact alarm timing", settings.highReliabilityAthan, "For late notifications. This does not play an alarm.") { enabled ->
                                 onUpdateSettings { it.copy(highReliabilityAthan = enabled) }
-                            }
-                        }
-                        ChoiceSetting("Alert sound", settings.selectedSound, MeeqatSound.entries, { sound ->
-                            if (sound == MeeqatSound.CUSTOM_IMPORTED && !settings.customAudioDisplayName.isNullOrBlank()) {
-                                settings.customAudioDisplayName
-                            } else stringResource(sound.labelRes)
-                        }) { sound ->
-                            if (sound == MeeqatSound.CUSTOM_IMPORTED && settings.customAudioFilePath.isNullOrBlank()) {
-                                audioPickerLauncher.launch(arrayOf("audio/*"))
-                            } else {
-                                onUpdateSettings { it.copy(selectedSound = sound) }
-                                onPreviewSound(sound)
                             }
                         }
                         ChoiceSetting("Playback duration", settings.playbackDuration, AudioPlaybackDuration.entries,
@@ -240,11 +230,11 @@ fun SettingsScreen(
                             Spacer(Modifier.width(8.dp))
                             Text("Import audio")
                         }
-                        Text("Alerts and time offsets", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                        Text("Prayer notifications", style = MeeqatTypography.titleMedium, color = ChampagneGold)
                         PrayerType.entries.forEach { p ->
                             val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
-                            val alert = if (cfg.athanAlertEnabled) "Alert on" else "Alert off"
-                            val reminder = if (cfg.reminderEnabled) "${cfg.reminderMinutesBefore} min early" else "No reminder"
+                            val alert = cfg.notificationSummary(settings)
+                            val reminder = if (cfg.reminderEnabled) "Reminder ${cfg.reminderMinutesBefore} min early" else "No reminder"
                             val offset = if (cfg.timeAdjustmentMinutes != 0) " · ${offsetText(cfg)}" else ""
                             SettingLink(settings.customNameOrNull(p) ?: stringResource(p.labelRes), "$alert · $reminder$offset") { prayer = p }
                         }
@@ -374,10 +364,29 @@ private fun offsetText(cfg: PerPrayerNotificationConfig): String =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PrayerControls(cfg: PerPrayerNotificationConfig, change: ((PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit) {
+internal fun PrayerNotificationControls(
+    settings: AppSettings,
+    cfg: PerPrayerNotificationConfig,
+    preview: (MeeqatSound, Boolean) -> Unit,
+    change: ((PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit,
+) {
     SettingsPanel {
-        ToggleSetting("Prayer alert", cfg.athanAlertEnabled) { on -> change { it.copy(athanAlertEnabled = on) } }
-        ToggleSetting("Early reminder", cfg.reminderEnabled) { on -> change { it.copy(reminderEnabled = on) } }
+        ToggleSetting("Prayer notification", cfg.athanAlertEnabled, "Independent of your alarms") { on ->
+            change { it.copy(athanAlertEnabled = on) }
+        }
+        if (cfg.athanAlertEnabled) {
+            SoundPicker(
+                settings, alarm = false, selected = cfg.soundOverride, allowDefault = true,
+                muted = !cfg.athanSoundEnabled, preview = preview,
+            ) { sound, muted ->
+                change { it.copy(athanSoundEnabled = !muted, soundOverride = if (muted) it.soundOverride else sound) }
+            }
+            RepeatControls("Repeat notification", cfg.repeatMinutes) { minutes ->
+                change { it.copy(repeatMinutes = minutes) }
+            }
+        }
+        HorizontalDivider(color = SubtleBorder)
+        ToggleSetting("Early reminder", cfg.reminderEnabled, "One notification before prayer") { on -> change { it.copy(reminderEnabled = on) } }
         if (cfg.reminderEnabled) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 10, 15, 30).forEach { minutes ->
@@ -391,6 +400,16 @@ private fun PrayerControls(cfg: PerPrayerNotificationConfig, change: ((PerPrayer
             }
         }
     }
+}
+
+@Composable
+private fun PrayerControls(
+    settings: AppSettings,
+    cfg: PerPrayerNotificationConfig,
+    preview: (MeeqatSound, Boolean) -> Unit,
+    change: ((PerPrayerNotificationConfig) -> PerPrayerNotificationConfig) -> Unit,
+) {
+    PrayerNotificationControls(settings, cfg, preview, change)
     SettingsPanel {
         Text("Time offset", style = MeeqatTypography.titleMedium, color = IvoryText)
         Text("Each tap changes the time by 1 minute.", style = MeeqatTypography.bodyMedium, color = MutedIvory)

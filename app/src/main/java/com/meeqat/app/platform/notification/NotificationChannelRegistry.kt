@@ -6,6 +6,7 @@ import android.content.Context
 
 object NotificationChannelRegistry {
     const val CHANNEL_PRAYER_ALARM = "meeqat_prayer_alarm_v1"
+    const val CHANNEL_SYSTEM_ALERT = "meeqat_system_alert_v1"
     const val CHANNEL_ATHAN_ALERT = "meeqat_athan_alert_v1"
     const val CHANNEL_PRAYER_REMINDER = "meeqat_prayer_reminder_v1"
     const val CHANNEL_PLAYBACK_ONGOING = "meeqat_playback_ongoing_v1"
@@ -37,6 +38,14 @@ object NotificationChannelRegistry {
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
 
+        val systemChannel = NotificationChannel(
+            CHANNEL_SYSTEM_ALERT,
+            "Standard prayer notifications",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Prayer notifications with the Android notification sound."
+        }
+
         val reminderChannel = NotificationChannel(
             CHANNEL_PRAYER_REMINDER,
             "Pre-Prayer Reminders",
@@ -64,7 +73,7 @@ object NotificationChannelRegistry {
         }
 
         nm.createNotificationChannels(
-            listOf(alarmChannel, athanChannel, reminderChannel, playbackChannel, updatesChannel),
+            listOf(alarmChannel, athanChannel, systemChannel, reminderChannel, playbackChannel, updatesChannel),
         )
     }
 }

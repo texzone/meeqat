@@ -6,18 +6,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import com.meeqat.app.data.prefs.SettingsRepository
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.HighLatitudeOption
 import com.meeqat.app.domain.model.MadhabOption
+import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.UpdateCheckInterval
 import com.meeqat.app.platform.sensors.CompassReading
@@ -27,18 +32,25 @@ import com.meeqat.app.ui.screens.AlarmsScreen
 import com.meeqat.app.ui.screens.CalendarScreen
 import com.meeqat.app.ui.screens.LocationScreen
 import com.meeqat.app.ui.screens.QiblaScreen
+import com.meeqat.app.ui.screens.IntervalEditor
+import com.meeqat.app.ui.screens.RepeatControls
 import com.meeqat.app.ui.screens.SettingsScreen
 import com.meeqat.app.ui.screens.TodayScreen
 import com.meeqat.app.ui.theme.MeeqatTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -51,9 +63,17 @@ class SettingsAndUiInteractionTest {
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()
 
+    private val settingsScope = CoroutineScope(Dispatchers.IO)
+
+    @After
+    fun closeTestStore() = settingsScope.cancel()
+
     @Test
     fun settingsScreenInteractiveControlsPersistViaRealDataStoreWithoutCrashing() {
-        val repo = SettingsRepository(context)
+        // Keep simulated settings edits out of the app-wide DataStore used by fresh-install tests.
+        val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = settingsScope) {
+            context.cacheDir.resolve("interaction.preferences_pb")
+        })
         val pendingUpdates = ArrayDeque<(AppSettings) -> AppSettings>()
         var locationOpened = false
         var checked = false
@@ -83,7 +103,7 @@ class SettingsAndUiInteractionTest {
                         }
                     },
                     onToggleSilentMode = {},
-                    onPreviewSound = {},
+                    onPreviewSound = { _, _ -> },
                     onImportCustomAudio = {},
                     onSetLanguage = {},
                     onTestAlarm5s = {},
@@ -123,6 +143,7 @@ class SettingsAndUiInteractionTest {
         composeRule.onNodeWithContentDescription("Back").performClick()
         tapSetting("Sound & notifications")
         tapSetting("Fajr")
+        saveAfterTap("Early reminder")
         saveAfterTap("30 min")
         composeRule.onNodeWithContentDescription("Increase").performClick()
         val change = composeRule.runOnIdle { pendingUpdates.removeFirst() }
@@ -131,6 +152,49 @@ class SettingsAndUiInteractionTest {
         assertEquals(1, adjusted.timeAdjustmentMinutes)
         saveAfterTap("Reset offset")
         assertEquals(0, runBlocking { repo.getCurrent() }.adjustmentFor(PrayerType.FAJR))
+
+        tapSetting("Notification sound")
+        saveAfterTap("Android notification sound")
+        val updated = runBlocking { repo.getCurrent() }
+        assertEquals(MeeqatSound.SYSTEM_DEFAULT, updated.prayerNotifications.getValue(PrayerType.FAJR).soundOverride)
+        assertTrue(updated.alarmsMasterEnabled)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun intervalEditorRejectsInvalidMinutesAndAppliesCustomValues() {
+        var saved = 0
+        composeRule.setContent {
+            MeeqatTheme { IntervalEditor("Repeat alarm", 0, onCancel = {}) { saved = it } }
+        }
+        val input = composeRule.onNode(hasSetTextAction())
+        input.performTextReplacement("0")
+        composeRule.onNodeWithText("Apply").assertIsNotEnabled()
+        input.performTextReplacement("1441")
+        composeRule.onNodeWithText("Apply").assertIsNotEnabled()
+        input.performTextReplacement("13")
+        composeRule.onNodeWithText("Apply").performClick()
+        composeRule.runOnIdle { assertEquals(13, saved) }
+    }
+
+    @Test
+    fun turningOffAlarmRepeatsKeepsNotificationInterval() {
+        var alarm by mutableStateOf(7)
+        var notification by mutableStateOf(13)
+        composeRule.setContent {
+            MeeqatTheme {
+                androidx.compose.foundation.layout.Column {
+                    RepeatControls("Repeat notification", notification) { notification = it }
+                    RepeatControls("Repeat alarm", alarm) { alarm = it }
+                }
+            }
+        }
+        composeRule.onNodeWithText("Repeat alarm").performClick()
+        composeRule.runOnIdle {
+            assertEquals(0, alarm)
+            assertEquals(13, notification)
+        }
+        composeRule.onNodeWithText("Every 13 minutes").assertIsDisplayed()
     }
 
     @Test
@@ -163,13 +227,18 @@ class SettingsAndUiInteractionTest {
                         settings = settings,
                         alarmRules = emptyList(),
                         now = now,
+                        pendingRepeats = emptyList(),
+                        onAcknowledge = {},
+                        onUpdateNotification = { _, _ -> },
+                        onProfileChange = {},
+                        onUpdateSettings = {},
                         onMasterToggle = {},
                         onIshaEndChange = {},
                         onToggleRule = { _, _ -> },
                         onSaveRule = {},
                         onDeleteRule = {},
                         onTestAlarm5s = {},
-                        onPreviewSound = {},
+                        onPreviewSound = { _, _ -> },
                         bottomPadding = 80.dp,
                     )
                     2 -> QiblaScreen(settings = settings, compassReading = CompassReading(), bottomPadding = 80.dp)

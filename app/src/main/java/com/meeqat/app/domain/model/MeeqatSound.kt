@@ -21,6 +21,9 @@ enum class MeeqatSound(
     CUSTOM_IMPORTED("custom_imported", R.string.sound_custom, null);
 
     companion object {
+        // Empty means inherit. A specific choice stays fixed when the default changes.
+        fun overrideFromKey(key: String?): MeeqatSound? = entries.firstOrNull { it.storageKey == key }
+
         fun fromStorageKey(key: String?): MeeqatSound =
             entries.firstOrNull { it.storageKey == key } ?: ATHAN_CLASSIC
     }

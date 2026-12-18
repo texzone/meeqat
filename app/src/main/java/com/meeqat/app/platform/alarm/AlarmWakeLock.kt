@@ -40,8 +40,12 @@ object AlarmWakeLock {
 class AlarmActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
+            ACTION_ACKNOWLEDGE -> {
+                val spec = RepeatSpec.from(intent) ?: return
+                RepeatScheduler.acknowledge(context, spec.key)
+            }
             ACTION_DISMISS_ALARM -> {
-                AlarmRingingService.stopActive(context)
+                AlarmRingingService.dismiss(context)
             }
             ACTION_SNOOZE_ALARM -> {
                 val payload = AlarmRingingService.activePayload.value ?: ActiveAlarmPayload(
@@ -68,6 +72,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
                     vibrate = payload.vibrate,
                     crescendo = payload.crescendo,
                     snoozeMinutes = payload.snoozeMinutes,
+                    repeat = payload.repeat,
                 )
                 AlarmRingingService.stopActive(context)
             }
@@ -78,6 +83,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val ACTION_ACKNOWLEDGE = "com.meeqat.app.broadcast.ACKNOWLEDGE"
         const val ACTION_DISMISS_ALARM = "com.meeqat.app.broadcast.DISMISS_ALARM"
         const val ACTION_SNOOZE_ALARM = "com.meeqat.app.broadcast.SNOOZE_ALARM"
         const val ACTION_STOP_ATHAN = "com.meeqat.app.broadcast.STOP_ATHAN"

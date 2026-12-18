@@ -14,9 +14,12 @@ import com.meeqat.app.data.prefs.DirectBootSnapshotStore
 import com.meeqat.app.data.prefs.SettingsRepository
 import com.meeqat.app.domain.alarm.PrayerAlarmCalculator
 import com.meeqat.app.domain.model.AppSettings
+import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.ResolvedAlarmOccurrence
+import com.meeqat.app.domain.model.WeekdayMask
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
 import com.meeqat.app.platform.notification.AthanTriggerReceiver
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
@@ -104,7 +107,9 @@ object ScheduleCoordinator {
         cancelPreviouslyScheduled(context, am, cancelSnoozes = !settings.alarmsMasterEnabled)
 
         val alarmCount = scheduleNativePrayerAlarms(context, am, settings, rules, now)
-        val athanCount = scheduleAthanAndReminders(context, am, settings, now)
+        val candidates = mutableMapOf<String, Intent>()
+        val athanCount = scheduleAthanAndReminders(context, am, settings, rules, now, candidates)
+        RepeatScheduler.restore(context, candidates, now.toEpochMilli())
         scheduleDailyRollover(context, am, settings, now)
 
         return ScheduleSummary(
@@ -181,23 +186,7 @@ object ScheduleCoordinator {
         for (occ in occurrences) {
             // Strictly keep native alarm request codes in 10_000..19_998
             val reqCode = 10_000 + ((occ.rule.id.coerceAtLeast(0L) % 9_999L).toInt())
-            val prayerLabel = settings.customNameOrNull(occ.rule.prayer)
-                ?: context.getString(occ.rule.prayer.labelRes)
-            val ruleDesc = occ.rule.label.ifBlank { PrayerAlarmCalculator.describeRuleShort(occ.rule) }
-            val windowEndText = timeFmt.format(occ.windowEnd)
-
-            val triggerIntent = Intent(context, AlarmTriggerReceiver::class.java).apply {
-                putExtra(AlarmRingingService.EXTRA_RULE_ID, occ.rule.id)
-                putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, occ.rule.prayer.storageKey)
-                putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, prayerLabel)
-                putExtra(AlarmRingingService.EXTRA_RULE_DESC, ruleDesc)
-                putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, windowEndText)
-                putExtra(AlarmRingingService.EXTRA_SOUND_KEY, occ.rule.sound.storageKey)
-                putExtra(AlarmRingingService.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
-                putExtra(AlarmRingingService.EXTRA_VIBRATE, occ.rule.vibrate)
-                putExtra(AlarmRingingService.EXTRA_CRESCENDO, occ.rule.crescendo)
-                putExtra(AlarmRingingService.EXTRA_SNOOZE_MIN, occ.rule.snoozeMinutes)
-            }
+            val triggerIntent = alarmIntent(context, settings, occ, timeFmt)
             val triggerPi = PendingIntent.getBroadcast(
                 context,
                 reqCode,
@@ -221,11 +210,41 @@ object ScheduleCoordinator {
         return newCodes.size
     }
 
+    private fun alarmIntent(
+        context: Context,
+        settings: AppSettings,
+        occ: ResolvedAlarmOccurrence,
+        timeFmt: DateTimeFormatter,
+    ): Intent {
+        val prayerLabel = settings.customNameOrNull(occ.rule.prayer)
+            ?: context.getString(occ.rule.prayer.labelRes)
+        val ruleDesc = occ.rule.label.ifBlank { PrayerAlarmCalculator.describeRuleShort(occ.rule) }
+        val windowEndText = timeFmt.format(occ.windowEnd)
+
+        return Intent(context, AlarmTriggerReceiver::class.java).apply {
+            RepeatScheduler.attach(this, RepeatSpec.alarm(
+                occ.rule.id, occ.triggerAt, occ.rule.repeatMinutes, occ.windowEnd,
+            ))
+            putExtra(AlarmRingingService.EXTRA_RULE_ID, occ.rule.id)
+            putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, occ.rule.prayer.storageKey)
+            putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, prayerLabel)
+            putExtra(AlarmRingingService.EXTRA_RULE_DESC, ruleDesc)
+            putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, windowEndText)
+            putExtra(AlarmRingingService.EXTRA_SOUND_KEY, settings.alarmSoundFor(occ.rule).storageKey)
+            putExtra(AlarmRingingService.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
+            putExtra(AlarmRingingService.EXTRA_VIBRATE, occ.rule.vibrate)
+            putExtra(AlarmRingingService.EXTRA_CRESCENDO, occ.rule.crescendo)
+            putExtra(AlarmRingingService.EXTRA_SNOOZE_MIN, occ.rule.snoozeMinutes)
+        }
+    }
+
     private fun scheduleAthanAndReminders(
         context: Context,
         am: AlarmManager,
         settings: AppSettings,
+        rules: List<PrayerAlarmRule>,
         now: Instant,
+        candidates: MutableMap<String, Intent>,
     ): Int {
         if (!settings.location.isConfigured) {
             codePrefs(context).edit().putStringSet(KEY_ATHAN_CODES, emptySet()).apply()
@@ -240,9 +259,19 @@ object ScheduleCoordinator {
         val newCodes = mutableSetOf<String>()
         val canExact = canScheduleExactAlarms(context)
 
-        for (dayOffset in 0..1) {
-            val date = today.plusDays(dayOffset.toLong())
-            val dayTimes = PrayerCalculationEngine.calculateDay(date, settings)
+        // Include yesterday for Isha after midnight and tomorrow for alarms before Fajr.
+        val days = (-1..2).associateWith { PrayerCalculationEngine.calculateDay(today.plusDays(it.toLong()), settings) }
+        val repeatingRules = rules.filter { settings.alarmsMasterEnabled && it.enabled && it.repeatMinutes > 0 }
+        for (dayOffset in -1..1) {
+            val dayTimes = days.getValue(dayOffset)
+            val nextDay = days.getValue(dayOffset + 1)
+            for (rule in repeatingRules) {
+                val occ = PrayerAlarmCalculator.evaluateForDay(rule, dayTimes, nextDay, settings.ishaWindowEndMode)
+                if (now < occ.windowEnd && WeekdayMask.isEnabled(rule.weekdayMask, occ.ringLocalDate.dayOfWeek)) {
+                    val trigger = alarmIntent(context, settings, occ, timeFmt)
+                    RepeatSpec.from(trigger)?.let { candidates[it.key] = trigger }
+                }
+            }
 
             for (prayer in PrayerType.entries) {
                 val cfg = settings.prayerNotifications[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
@@ -250,29 +279,36 @@ object ScheduleCoordinator {
                 val prayerLabel = settings.customNameOrNull(prayer) ?: context.getString(prayer.labelRes)
                 val timeStr = timeFmt.format(prayerInstant)
 
-                if (cfg.athanAlertEnabled && prayerInstant.isAfter(now)) {
+                if (cfg.athanAlertEnabled && (prayerInstant > now || cfg.repeatMinutes > 0)) {
+                    val sound = settings.notificationSoundFor(prayer)
                     val reqCode = 20_000 + dayOffset * 100 + prayer.index
                     val intent = Intent(context, AthanTriggerReceiver::class.java).apply {
                         putExtra(AthanTriggerReceiver.EXTRA_IS_REMINDER, false)
-                        putExtra(AthanTriggerReceiver.EXTRA_PLAY_AUDIO, cfg.athanSoundEnabled)
+                        putExtra(AthanTriggerReceiver.EXTRA_PLAY_AUDIO, cfg.athanSoundEnabled && sound != MeeqatSound.SYSTEM_DEFAULT)
+                        putExtra(AthanTriggerReceiver.EXTRA_SYSTEM_SOUND, cfg.athanSoundEnabled && sound == MeeqatSound.SYSTEM_DEFAULT)
                         putExtra(AthanTriggerReceiver.EXTRA_TITLE, context.getString(R.string.notif_athan_title, prayerLabel))
                         putExtra(
                             AthanTriggerReceiver.EXTRA_BODY,
                             context.getString(R.string.notif_athan_body, prayerLabel, settings.location.name, timeStr),
                         )
                         putExtra(AthanTriggerReceiver.EXTRA_NOTIF_ID, reqCode)
-                        putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, settings.selectedSound.storageKey)
+                        putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, sound.storageKey)
                         putExtra(AthanTriggerReceiver.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
                         putExtra(AthanTriggerReceiver.EXTRA_DURATION_KEY, settings.playbackDuration.storageKey)
                     }
-                    val pi = PendingIntent.getBroadcast(
-                        context,
-                        reqCode,
-                        intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    )
-                    scheduleExactOrClock(context, am, prayerInstant.toEpochMilli(), pi, settings.highReliabilityAthan, canExact)
-                    newCodes.add(reqCode.toString())
+                    if (cfg.repeatMinutes > 0) {
+                        val window = PrayerAlarmCalculator.resolveWindow(prayer, dayTimes, nextDay, settings.ishaWindowEndMode)
+                        val spec = RepeatSpec.notification(prayer, prayerInstant, cfg.repeatMinutes, window.end)
+                        RepeatScheduler.attach(intent, spec, settings.highReliabilityAthan)
+                        candidates[spec.key] = intent
+                    }
+                    if (prayerInstant > now) {
+                        val pi = PendingIntent.getBroadcast(
+                            context, reqCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        )
+                        scheduleExactOrClock(context, am, prayerInstant.toEpochMilli(), pi, settings.highReliabilityAthan, canExact)
+                        newCodes.add(reqCode.toString())
+                    }
                 }
 
                 if (cfg.reminderEnabled) {
@@ -363,7 +399,7 @@ object ScheduleCoordinator {
         }.getOrDefault(false)
     }
 
-    private fun scheduleExactOrClock(
+    internal fun scheduleExactOrClock(
         context: Context,
         am: AlarmManager,
         triggerAtMillis: Long,
@@ -402,6 +438,7 @@ object ScheduleCoordinator {
         vibrate: Boolean,
         crescendo: Boolean,
         snoozeMinutes: Int,
+        repeat: RepeatSpec? = null,
     ): Boolean {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
         val triggerMs = System.currentTimeMillis() + snoozeMinutes.coerceIn(1, 30) * 60_000L
@@ -421,6 +458,7 @@ object ScheduleCoordinator {
             putExtra(AlarmRingingService.EXTRA_SNOOZE_MIN, snoozeMinutes)
             putExtra(AlarmRingingService.EXTRA_IS_TEST, true)
         }
+        if (repeat != null) return RepeatScheduler.snooze(context, intent, repeat, triggerMs)
         val triggerPi = PendingIntent.getBroadcast(
             context,
             reqCode,
@@ -456,7 +494,7 @@ object ScheduleCoordinator {
             putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, "Fajr (Test Alarm)")
             putExtra(AlarmRingingService.EXTRA_RULE_DESC, "70% Elapsed · Native Alarm Test")
             putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, "End-to-end verified")
-            putExtra(AlarmRingingService.EXTRA_SOUND_KEY, settings.selectedSound.storageKey)
+            putExtra(AlarmRingingService.EXTRA_SOUND_KEY, settings.alarmSound.storageKey)
             putExtra(AlarmRingingService.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
             putExtra(AlarmRingingService.EXTRA_VIBRATE, true)
             putExtra(AlarmRingingService.EXTRA_CRESCENDO, true)
@@ -484,11 +522,12 @@ object ScheduleCoordinator {
         val triggerMs = System.currentTimeMillis() + 5_000L
         val intent = Intent(context, AthanTriggerReceiver::class.java).apply {
             putExtra(AthanTriggerReceiver.EXTRA_IS_REMINDER, false)
-            putExtra(AthanTriggerReceiver.EXTRA_PLAY_AUDIO, true)
+            putExtra(AthanTriggerReceiver.EXTRA_PLAY_AUDIO, settings.notificationSound != MeeqatSound.SYSTEM_DEFAULT)
+            putExtra(AthanTriggerReceiver.EXTRA_SYSTEM_SOUND, settings.notificationSound == MeeqatSound.SYSTEM_DEFAULT)
             putExtra(AthanTriggerReceiver.EXTRA_TITLE, "Meeqat Test Athan")
             putExtra(AthanTriggerReceiver.EXTRA_BODY, "Testing background notification & audio delivery.")
             putExtra(AthanTriggerReceiver.EXTRA_NOTIF_ID, REQ_TEST_ATHAN)
-            putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, settings.selectedSound.storageKey)
+            putExtra(AthanTriggerReceiver.EXTRA_SOUND_KEY, settings.notificationSound.storageKey)
             putExtra(AthanTriggerReceiver.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
             putExtra(AthanTriggerReceiver.EXTRA_DURATION_KEY, settings.playbackDuration.storageKey)
             putExtra(AthanTriggerReceiver.EXTRA_IS_TEST, true)

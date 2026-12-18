@@ -1,5 +1,6 @@
 package com.meeqat.app.domain.alarm
 
+import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AlarmTimingMode
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.DailyPrayerTimes
@@ -85,7 +86,12 @@ object PrayerAlarmCalculator {
             }
         }
 
-        val triggerAt = Instant.ofEpochMilli(triggerMs)
+        // Very short adjusted Fajr windows can end before +15 min, or round to sunrise.
+        // Bound presets to the last full minute in the window. Keep manual offsets available.
+        val bounded = if (rule.prayer == PrayerType.FAJR && AlarmProfile.entries.any { it.matches(rule) }) {
+            triggerMs.coerceIn(startMs, (endMs - 60_000L).coerceAtLeast(startMs))
+        } else triggerMs
+        val triggerAt = Instant.ofEpochMilli(bounded)
         val ringLocalDate = triggerAt.atZone(zoneId).toLocalDate()
 
         return ResolvedAlarmOccurrence(

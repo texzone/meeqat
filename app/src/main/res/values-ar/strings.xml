@@ -58,4 +58,5 @@
     <string name="widget_next">التالية · %s</string>
     <string name="widget_now">الآن · %s</string>
     <string name="widget_in">بعد %s</string>
+    <string name="acknowledge">تم</string>
 </resources>

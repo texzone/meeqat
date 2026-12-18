@@ -270,7 +270,7 @@ private fun MeeqatRootApp(
                         },
                         onTogglePrayerAlert = { p, on ->
                             viewModel.updatePrayerNotification(p) {
-                                it.copy(athanAlertEnabled = on, athanSoundEnabled = if (!on) false else it.athanSoundEnabled)
+                                it.copy(athanAlertEnabled = on)
                             }
                         },
                         onUndoAutoMethod = viewModel::undoMethodUpdate,
@@ -282,6 +282,11 @@ private fun MeeqatRootApp(
                         settings = settings,
                         alarmRules = alarmRules,
                         now = now,
+                        pendingRepeats = viewModel.pendingRepeats.collectAsState().value,
+                        onAcknowledge = viewModel::acknowledgeRepeat,
+                        onUpdateNotification = viewModel::updatePrayerNotification,
+                        onProfileChange = viewModel::applyAlarmProfile,
+                        onUpdateSettings = viewModel::updateSettingsAndReschedule,
                         onMasterToggle = viewModel::setAlarmsMasterEnabled,
                         onIshaEndChange = viewModel::setIshaWindowEndMode,
                         onToggleRule = viewModel::toggleAlarmRule,

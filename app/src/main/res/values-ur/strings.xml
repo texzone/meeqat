@@ -29,4 +29,5 @@
     <string name="widget_next">اگلی · %s</string>
     <string name="widget_now">ابھی · %s</string>
     <string name="widget_in">%s بعد</string>
+    <string name="acknowledge">تصدیق کریں</string>
 </resources>

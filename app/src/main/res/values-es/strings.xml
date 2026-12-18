@@ -27,4 +27,5 @@
     <string name="widget_next">Próxima · %s</string>
     <string name="widget_now">Ahora · %s</string>
     <string name="widget_in">en %s</string>
+    <string name="acknowledge">Confirmar</string>
 </resources>

@@ -18,6 +18,7 @@ import com.meeqat.app.domain.model.HijriConfig
 import com.meeqat.app.domain.model.IshaWindowEndMode
 import com.meeqat.app.domain.model.LocationConfig
 import com.meeqat.app.domain.model.MadhabOption
+import com.meeqat.app.domain.model.MAX_REPEAT_MINUTES
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.MethodUpdateBanner
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
@@ -29,7 +30,8 @@ import kotlinx.coroutines.flow.map
 
 private val Context.meeqatDataStore: DataStore<Preferences> by preferencesDataStore(name = "meeqat_settings")
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.meeqatDataStore)
 
     private object Keys {
         val LOC_NAME = stringPreferencesKey("loc_name")
@@ -43,6 +45,7 @@ class SettingsRepository(private val context: Context) {
         val MADHAB = stringPreferencesKey("madhab")
         val HIGH_LAT = stringPreferencesKey("high_lat")
 
+        val ALARM_SOUND = stringPreferencesKey("alarm_sound")
         val SOUND = stringPreferencesKey("selected_sound")
         val CUSTOM_AUDIO_NAME = stringPreferencesKey("custom_audio_name")
         val CUSTOM_AUDIO_PATH = stringPreferencesKey("custom_audio_path")
@@ -68,13 +71,16 @@ class SettingsRepository(private val context: Context) {
 
         fun customName(p: PrayerType) = stringPreferencesKey("custom_name_${p.storageKey}")
         fun alertEnabled(p: PrayerType) = booleanPreferencesKey("alert_${p.storageKey}")
+        fun notificationOverride(p: PrayerType) = stringPreferencesKey("notification_override_${p.storageKey}")
+        fun systemSound(p: PrayerType) = booleanPreferencesKey("system_sound_${p.storageKey}")
         fun soundEnabled(p: PrayerType) = booleanPreferencesKey("sound_${p.storageKey}")
         fun reminderEnabled(p: PrayerType) = booleanPreferencesKey("rem_${p.storageKey}")
+        fun repeatMin(p: PrayerType) = intPreferencesKey("repeat_min_${p.storageKey}")
         fun reminderMin(p: PrayerType) = intPreferencesKey("rem_min_${p.storageKey}")
         fun adjMin(p: PrayerType) = intPreferencesKey("adj_min_${p.storageKey}")
     }
 
-    val settingsFlow: Flow<AppSettings> = context.meeqatDataStore.data.map(::readSettings)
+    val settingsFlow: Flow<AppSettings> = store.data.map(::readSettings)
 
     private fun readSettings(prefs: Preferences): AppSettings {
         val storedLocName = prefs[Keys.LOC_NAME]?.trim().orEmpty()
@@ -103,8 +109,11 @@ class SettingsRepository(private val context: Context) {
             val def = PerPrayerNotificationConfig.defaultFor(p)
             PerPrayerNotificationConfig(
                 athanAlertEnabled = prefs[Keys.alertEnabled(p)] ?: def.athanAlertEnabled,
+                soundOverride = MeeqatSound.overrideFromKey(prefs[Keys.notificationOverride(p)])
+                    ?: MeeqatSound.SYSTEM_DEFAULT.takeIf { prefs[Keys.systemSound(p)] == true },
                 athanSoundEnabled = prefs[Keys.soundEnabled(p)] ?: def.athanSoundEnabled,
                 reminderEnabled = prefs[Keys.reminderEnabled(p)] ?: def.reminderEnabled,
+                repeatMinutes = (prefs[Keys.repeatMin(p)] ?: 0).coerceIn(0, MAX_REPEAT_MINUTES),
                 reminderMinutesBefore = (prefs[Keys.reminderMin(p)] ?: def.reminderMinutesBefore).coerceIn(1, 120),
                 timeAdjustmentMinutes = (prefs[Keys.adjMin(p)] ?: def.timeAdjustmentMinutes).coerceIn(-190, 190),
             )
@@ -141,7 +150,8 @@ class SettingsRepository(private val context: Context) {
             madhab = MadhabOption.fromStorageKey(prefs[Keys.MADHAB]),
             highLatitudeRule = HighLatitudeOption.fromStorageKey(prefs[Keys.HIGH_LAT]),
             customNames = customNames,
-            selectedSound = MeeqatSound.fromStorageKey(prefs[Keys.SOUND]),
+            notificationSound = MeeqatSound.fromStorageKey(prefs[Keys.SOUND]),
+            alarmSound = MeeqatSound.overrideFromKey(prefs[Keys.ALARM_SOUND]) ?: MeeqatSound.FAJR_HORIZON,
             customAudioDisplayName = prefs[Keys.CUSTOM_AUDIO_NAME]?.ifBlank { null },
             customAudioFilePath = prefs[Keys.CUSTOM_AUDIO_PATH]?.ifBlank { null },
             playbackDuration = AudioPlaybackDuration.fromStorageKey(prefs[Keys.PLAYBACK_DURATION]),
@@ -166,7 +176,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun getCurrent(): AppSettings = settingsFlow.first()
 
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings {
-        val updated = context.meeqatDataStore.edit { prefs ->
+        val updated = store.edit { prefs ->
             val settings = transform(readSettings(prefs))
             prefs[Keys.LOC_NAME] = settings.location.name
             prefs[Keys.LOC_LAT] = settings.location.latitude
@@ -179,7 +189,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.MADHAB] = settings.madhab.storageKey
             prefs[Keys.HIGH_LAT] = settings.highLatitudeRule.storageKey
 
-            prefs[Keys.SOUND] = settings.selectedSound.storageKey
+            prefs[Keys.SOUND] = settings.notificationSound.storageKey
+            prefs[Keys.ALARM_SOUND] = settings.alarmSound.storageKey
             if (settings.customAudioDisplayName != null) {
                 prefs[Keys.CUSTOM_AUDIO_NAME] = settings.customAudioDisplayName
             } else {
@@ -227,8 +238,13 @@ class SettingsRepository(private val context: Context) {
 
                 val notif = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)
                 prefs[Keys.alertEnabled(p)] = notif.athanAlertEnabled
+                prefs.remove(Keys.systemSound(p))
+                val overrideKey = Keys.notificationOverride(p)
+                if (notif.soundOverride != null) prefs[overrideKey] = notif.soundOverride.storageKey
+                else prefs.remove(overrideKey)
                 prefs[Keys.soundEnabled(p)] = notif.athanSoundEnabled
                 prefs[Keys.reminderEnabled(p)] = notif.reminderEnabled
+                prefs[Keys.repeatMin(p)] = notif.repeatMinutes.coerceIn(0, MAX_REPEAT_MINUTES)
                 prefs[Keys.reminderMin(p)] = notif.reminderMinutesBefore.coerceIn(1, 120)
                 prefs[Keys.adjMin(p)] = notif.timeAdjustmentMinutes.coerceIn(-190, 190)
             }

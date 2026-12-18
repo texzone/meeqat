@@ -29,6 +29,7 @@ import com.meeqat.app.data.updater.GitHubReleaseInfo
 import com.meeqat.app.data.updater.SecureTokenStore
 import com.meeqat.app.data.updater.UpdateCheckOutcome
 import com.meeqat.app.data.updater.UpdateCheckWorker
+import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.HighLatitudeOption
@@ -40,6 +41,7 @@ import com.meeqat.app.domain.model.MethodUpdateBanner
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.platform.alarm.RepeatScheduler
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import com.meeqat.app.platform.notification.AthanPlaybackService
 import com.meeqat.app.platform.sensors.CompassReading
@@ -90,6 +92,11 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
 
     val alarmRules: StateFlow<List<PrayerAlarmRule>> = alarmRepo.observeRules()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val pendingRepeats = RepeatScheduler.observe(appCtx)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun acknowledgeRepeat(key: String) = RepeatScheduler.acknowledge(appCtx, key)
 
     val compassReading: StateFlow<CompassReading> = compassManager.reading
     val isAthanPlaying: StateFlow<Boolean> = AthanPlaybackService.isPlaying
@@ -328,7 +335,15 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun applyAlarmProfile(profile: AlarmProfile) {
+        viewModelScope.launch {
+            alarmRepo.applyProfile(profile)
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_profile_changed")
+        }
+    }
+
     fun saveAlarmRule(rule: PrayerAlarmRule) {
+        if (!rule.enabled && rule.id != 0L) ScheduleCoordinator.cancelSnoozeForRule(appCtx, rule.id)
         viewModelScope.launch {
             alarmRepo.upsert(rule)
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_rule_saved")
@@ -337,7 +352,10 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleAlarmRule(rule: PrayerAlarmRule, enabled: Boolean) {
         if (!enabled) ScheduleCoordinator.cancelSnoozeForRule(appCtx, rule.id)
-        saveAlarmRule(rule.copy(enabled = enabled))
+        viewModelScope.launch {
+            alarmRepo.setEnabled(rule, enabled)
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "alarm_toggled")
+        }
     }
 
     fun deleteAlarmRule(ruleId: Long) {
@@ -375,7 +393,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         stopPreviewAudio()
     }
 
-    fun previewSound(sound: MeeqatSound) {
+    fun previewSound(sound: MeeqatSound, alarm: Boolean) {
         stopPreviewAudio()
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -390,7 +408,8 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                         setDataSource(customPath)
                     }
                     sound == MeeqatSound.SYSTEM_DEFAULT -> {
-                        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+                        val type = if (alarm) RingtoneManager.TYPE_ALARM else RingtoneManager.TYPE_NOTIFICATION
+                        val uri = RingtoneManager.getDefaultUri(type) ?: return
                         setDataSource(appCtx, uri)
                     }
                     sound.rawResId != null -> {
@@ -405,6 +424,11 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                 start()
             }
         }.getOrNull()
+        val preview = previewPlayer ?: return
+        viewModelScope.launch {
+            delay(4_000L)
+            if (previewPlayer === preview) stopPreviewAudio()
+        }
     }
 
     fun stopPreviewAudio() {
@@ -441,7 +465,6 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
             result.onSuccess { (name, path) ->
                 updateSettingsAndReschedule {
                     it.copy(
-                        selectedSound = MeeqatSound.CUSTOM_IMPORTED,
                         customAudioDisplayName = name,
                         customAudioFilePath = path,
                     )

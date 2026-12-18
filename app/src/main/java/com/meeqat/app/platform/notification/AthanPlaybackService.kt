@@ -27,6 +27,8 @@ import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.platform.alarm.AlarmActionReceiver
 import com.meeqat.app.platform.alarm.AlarmRingingService
+import com.meeqat.app.platform.alarm.RepeatScheduler
+import com.meeqat.app.platform.alarm.RepeatSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +46,7 @@ class AthanPlaybackService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastTitle: String = ""
     private var lastBody: String = ""
+    private var repeat: RepeatSpec? = null
 
     private val autoStopRunnable = Runnable { finishNaturallyAndPostSummary() }
 
@@ -54,6 +57,9 @@ class AthanPlaybackService : Service() {
 
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: getString(R.string.app_name)
         val body = intent?.getStringExtra(EXTRA_BODY).orEmpty()
+        repeat = intent?.let(RepeatSpec::from)
+        activeRepeatKey = repeat?.key
+        repeat?.let { NotificationManagerCompat.from(this).cancel(it.key, RepeatScheduler.NOTIFICATION_ID) }
         lastTitle = title
         lastBody = body
 
@@ -111,6 +117,7 @@ class AthanPlaybackService : Service() {
             .setContentIntent(openPi)
             .setAutoCancel(true)
 
+        repeat?.let { RepeatScheduler.addAction(this, builder, it) }
         if (includeStopAction) {
             val stopPi = PendingIntent.getBroadcast(
                 this,
@@ -122,12 +129,16 @@ class AthanPlaybackService : Service() {
             )
             builder.addAction(0, getString(R.string.stop_audio), stopPi)
         }
+        if (!includeStopAction) builder.setSilent(true)
         return builder.build()
     }
 
     private fun startAudio(sound: MeeqatSound, customPath: String?, duration: AudioPlaybackDuration) {
         releasePlayer()
-        val maxMs = duration.maxMillis ?: 5 * 60_000L
+        val normalDuration = duration.maxMillis ?: 5 * 60_000L
+        val maxMs = repeat?.let {
+            minOf(normalDuration, it.minutes * 60_000L - 1000L, (it.endMillis - System.currentTimeMillis()).coerceAtLeast(1L))
+        } ?: normalDuration
         acquireWakeLock(maxMs + 15_000L)
 
         val attrs = AudioAttributes.Builder()
@@ -240,7 +251,14 @@ class AthanPlaybackService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (lastTitle.isNotBlank() && canPostNotifications()) {
             val clean = buildNotification(lastTitle, lastBody, includeStopAction = false)
-            NotificationManagerCompat.from(this).notify(SUMMARY_NOTIF_ID, clean)
+            val manager = NotificationManagerCompat.from(this)
+            val spec = repeat
+            try {
+                if (spec != null) manager.notify(spec.key, RepeatScheduler.NOTIFICATION_ID, clean)
+                else manager.notify(SUMMARY_NOTIF_ID, clean)
+            } catch (_: SecurityException) {
+                // The user can revoke permission while audio is playing.
+            }
         }
         stopSelf()
     }
@@ -260,6 +278,8 @@ class AthanPlaybackService : Service() {
         }
 
     override fun onDestroy() {
+        activeRepeatKey = null
+        mainHandler.removeCallbacks(autoStopRunnable)
         releasePlayer()
         super.onDestroy()
     }
@@ -275,6 +295,8 @@ class AthanPlaybackService : Service() {
         private const val NOTIF_ID = 5201
         private const val SUMMARY_NOTIF_ID = 5202
 
+        var activeRepeatKey: String? = null
+            private set
         private val _isPlaying = MutableStateFlow(false)
         val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
@@ -288,9 +310,11 @@ class AthanPlaybackService : Service() {
             sound: MeeqatSound,
             customAudioPath: String?,
             duration: AudioPlaybackDuration,
+            repeat: RepeatSpec? = null,
         ): Boolean {
             val intent = Intent(context, AthanPlaybackService::class.java).apply {
                 action = ACTION_PLAY
+                repeat?.putInto(this)
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_BODY, body)
                 putExtra(EXTRA_SOUND_KEY, sound.storageKey)

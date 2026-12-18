@@ -15,6 +15,8 @@ import com.meeqat.app.R
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.platform.alarm.AlarmRingingService
+import com.meeqat.app.platform.alarm.RepeatScheduler
+import com.meeqat.app.platform.alarm.RepeatSpec
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +25,8 @@ import kotlinx.coroutines.launch
 class AthanTriggerReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val pendingResult = goAsync()
+        if (!RepeatScheduler.onDelivery(context, intent)) return
+        val repeat = RepeatSpec.from(intent)
         val isReminder = intent.getBooleanExtra(EXTRA_IS_REMINDER, false)
         val playAudio = intent.getBooleanExtra(EXTRA_PLAY_AUDIO, true)
         val title = intent.getStringExtra(EXTRA_TITLE) ?: context.getString(R.string.app_name)
@@ -45,20 +48,21 @@ class AthanTriggerReceiver : BroadcastReceiver() {
                 sound = sound,
                 customAudioPath = customPath,
                 duration = duration,
+                repeat = repeat,
             )
         } else {
             false
         }
 
         if (!startedFgs) {
-            postSimpleNotification(context, isReminder, title, body, notifId)
+            postSimpleNotification(context, isReminder, title, body, notifId, repeat, intent.getBooleanExtra(EXTRA_SYSTEM_SOUND, false))
         }
 
+        if (isTest || RepeatScheduler.isFollowUp(intent)) return
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (!isTest) {
-                    ScheduleCoordinator.rescheduleAll(context.applicationContext, reason = "athan_fired")
-                }
+                ScheduleCoordinator.rescheduleAll(context.applicationContext, reason = "athan_fired")
             } finally {
                 pendingResult.finish()
             }
@@ -71,6 +75,8 @@ class AthanTriggerReceiver : BroadcastReceiver() {
         title: String,
         body: String,
         notifId: Int,
+        repeat: RepeatSpec?,
+        systemSound: Boolean,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -78,10 +84,10 @@ class AthanTriggerReceiver : BroadcastReceiver() {
         ) {
             return
         }
-        val channel = if (isReminder) {
-            NotificationChannelRegistry.CHANNEL_PRAYER_REMINDER
-        } else {
-            NotificationChannelRegistry.CHANNEL_ATHAN_ALERT
+        val channel = when {
+            isReminder -> NotificationChannelRegistry.CHANNEL_PRAYER_REMINDER
+            systemSound -> NotificationChannelRegistry.CHANNEL_SYSTEM_ALERT
+            else -> NotificationChannelRegistry.CHANNEL_ATHAN_ALERT
         }
         val openPi = PendingIntent.getActivity(
             context,
@@ -98,12 +104,18 @@ class AthanTriggerReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setContentIntent(openPi)
             .setPriority(if (isReminder) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
-            .build()
-        NotificationManagerCompat.from(context).notify(notifId, notif)
+        val manager = NotificationManagerCompat.from(context)
+        if (repeat != null) {
+            RepeatScheduler.addAction(context, notif, repeat)
+            manager.notify(repeat.key, RepeatScheduler.NOTIFICATION_ID, notif.build())
+        } else {
+            manager.notify(notifId, notif.build())
+        }
     }
 
     companion object {
         const val EXTRA_IS_REMINDER = "extra_is_reminder"
+        const val EXTRA_SYSTEM_SOUND = "extra_system_sound"
         const val EXTRA_PLAY_AUDIO = "extra_play_audio"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_BODY = "extra_body"

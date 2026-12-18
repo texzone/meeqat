@@ -20,6 +20,30 @@ enum class AlarmTimingMode(
     }
 }
 
+/** A profile is a preset for the first alarm of each obligatory prayer. */
+enum class AlarmProfile(
+    val title: String,
+    val mode: AlarmTimingMode,
+    val value: Int,
+) {
+    PUNCTUAL("Punctual", AlarmTimingMode.OFFSET_FROM_START, 15),
+    BALANCED("Balanced", AlarmTimingMode.PERCENT_ELAPSED, 50),
+    DELAYED("Delayed", AlarmTimingMode.PERCENT_ELAPSED, 80);
+
+    fun applyTo(rule: PrayerAlarmRule) = rule.copy(timingMode = mode, value = value)
+
+    fun matches(rule: PrayerAlarmRule) = rule.timingMode == mode && rule.value == value
+
+    companion object {
+        fun selected(rules: List<PrayerAlarmRule>): AlarmProfile? {
+            val primary = PrayerType.obligatoryPrayers.map { prayer ->
+                rules.firstOrNull { it.prayer == prayer } ?: return null
+            }
+            return entries.firstOrNull { profile -> primary.all(profile::matches) }
+        }
+    }
+}
+
 enum class IshaWindowEndMode(
     val storageKey: String,
     @StringRes val labelRes: Int,
@@ -51,18 +75,23 @@ object WeekdayMask {
         if (sundayZeroIndex in 0..6) mask xor (1 shl sundayZeroIndex) else mask
 }
 
+// Zero preserves one delivery per scheduled occurrence, including for existing installs.
+const val DEFAULT_REPEAT_MINUTES = 5
+const val MAX_REPEAT_MINUTES = 1440
+
 data class PrayerAlarmRule(
     val id: Long = 0L,
     val prayer: PrayerType,
     val enabled: Boolean = false,
-    val timingMode: AlarmTimingMode = AlarmTimingMode.MINUTES_BEFORE_END,
+    val timingMode: AlarmTimingMode = AlarmTimingMode.OFFSET_FROM_START,
     val value: Int = 15,
     val weekdayMask: Int = WeekdayMask.ALL,
-    val sound: MeeqatSound = MeeqatSound.FAJR_HORIZON,
+    val sound: MeeqatSound? = null,
     val vibrate: Boolean = true,
     val crescendo: Boolean = true,
     val snoozeMinutes: Int = 5,
     val label: String = "",
+    val repeatMinutes: Int = 0,
 )
 
 data class ResolvedAlarmOccurrence(

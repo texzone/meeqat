@@ -397,7 +397,7 @@ fun TodayScreen(
                 notifConfig = notifCfg,
                 activeAlarmCount = if (settings.alarmsMasterEnabled) activeAlarmsForPrayer.size else 0,
                 firstAlarmSummary = activeAlarmsForPrayer.firstOrNull()?.let { PrayerAlarmCalculator.describeRuleShort(it) },
-                onToggleSound = { onTogglePrayerSound(prayer, !notifCfg.athanSoundEnabled) },
+                onToggleSound = { onTogglePrayerSound(prayer, !notifCfg.athanAlertEnabled || !notifCfg.athanSoundEnabled) },
                 onToggleAlert = { onTogglePrayerAlert(prayer, !notifCfg.athanAlertEnabled) },
                 onClickAlarms = onOpenAlarms,
             )

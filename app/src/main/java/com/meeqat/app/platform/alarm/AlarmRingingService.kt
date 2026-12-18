@@ -40,6 +40,7 @@ data class ActiveAlarmPayload(
     val vibrate: Boolean,
     val crescendo: Boolean,
     val snoozeMinutes: Int,
+    val repeat: RepeatSpec? = null,
 )
 
 class AlarmRingingService : Service() {
@@ -77,6 +78,7 @@ class AlarmRingingService : Service() {
 
         when (intent.action) {
             ACTION_DISMISS -> {
+                currentPayload?.repeat?.let { RepeatScheduler.acknowledge(this, it.key) }
                 stopAlarmAndSelf()
                 return START_NOT_STICKY
             }
@@ -94,6 +96,7 @@ class AlarmRingingService : Service() {
                         vibrate = p.vibrate,
                         crescendo = p.crescendo,
                         snoozeMinutes = p.snoozeMinutes,
+                        repeat = p.repeat,
                     )
                 }
                 stopAlarmAndSelf()
@@ -115,6 +118,7 @@ class AlarmRingingService : Service() {
             vibrate = intent.getBooleanExtra(EXTRA_VIBRATE, true),
             crescendo = intent.getBooleanExtra(EXTRA_CRESCENDO, true),
             snoozeMinutes = intent.getIntExtra(EXTRA_SNOOZE_MIN, 5).coerceIn(1, 30),
+            repeat = RepeatSpec.from(intent),
         )
         currentPayload = payload
         _activePayload.value = payload
@@ -151,6 +155,7 @@ class AlarmRingingService : Service() {
             7102,
             Intent(this, AlarmActionReceiver::class.java).apply {
                 action = AlarmActionReceiver.ACTION_SNOOZE_ALARM
+                payload.repeat?.putInto(this)
                 putExtra(EXTRA_RULE_ID, payload.ruleId)
                 putExtra(EXTRA_PRAYER_KEY, payload.prayerKey)
                 putExtra(EXTRA_PRAYER_NAME, payload.prayerName)
@@ -174,8 +179,14 @@ class AlarmRingingService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setFullScreenIntent(fullScreenPi, true)
-            .addAction(0, getString(R.string.dismiss), dismissPi)
-            .addAction(0, "${getString(R.string.snooze)} (${payload.snoozeMinutes}m)", snoozePi)
+            .setContentIntent(fullScreenPi)
+            .apply {
+                if (payload.repeat != null) RepeatScheduler.addAction(this@AlarmRingingService, this, payload.repeat)
+                else addAction(0, getString(R.string.dismiss), dismissPi)
+                if (payload.repeat == null || System.currentTimeMillis() + payload.snoozeMinutes * 60_000L < payload.repeat.endMillis) {
+                    addAction(0, "${getString(R.string.snooze)} (${payload.snoozeMinutes}m)", snoozePi)
+                }
+            }
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -195,7 +206,11 @@ class AlarmRingingService : Service() {
         if (payload.vibrate) startVibration()
 
         mainHandler.removeCallbacks(safetyTimeoutRunnable)
-        mainHandler.postDelayed(safetyTimeoutRunnable, 8 * 60_000L)
+        // Leave a quiet gap between unattended rings. A timeout is not an acknowledgement.
+        val timeout = payload.repeat?.let {
+            minOf(30_000L, (it.endMillis - System.currentTimeMillis()).takeIf { left -> left > 0 } ?: 30_000L)
+        } ?: 8 * 60_000L
+        mainHandler.postDelayed(safetyTimeoutRunnable, timeout)
 
         return START_NOT_STICKY
     }
@@ -367,7 +382,8 @@ class AlarmRingingService : Service() {
         }
 
         fun dismiss(context: Context) {
-            stopActive(context)
+            val spec = _activePayload.value?.repeat
+            if (spec != null) RepeatScheduler.acknowledge(context, spec.key) else stopActive(context)
         }
 
         fun snooze(context: Context) {
@@ -385,6 +401,7 @@ class AlarmRingingService : Service() {
                     vibrate = payload.vibrate,
                     crescendo = payload.crescendo,
                     snoozeMinutes = payload.snoozeMinutes,
+                    repeat = payload.repeat,
                 )
             }
             stopActive(context)

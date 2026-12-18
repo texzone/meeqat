@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -52,7 +53,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.meeqat.app.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -105,6 +108,7 @@ class AlarmRingingActivity : ComponentActivity() {
                     ruleDesc = ruleDesc,
                     windowEndText = windowEnd,
                     snoozeMinutes = snoozeMin,
+                    repeat = livePayload?.repeat,
                     onDismiss = {
                         AlarmRingingService.dismiss(this)
                         finish()
@@ -125,6 +129,8 @@ class AlarmRingingActivity : ComponentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            val payload = AlarmRingingService.activePayload.value
+            if (payload?.repeat != null && System.currentTimeMillis() + payload.snoozeMinutes * 60_000L >= payload.repeat.endMillis) return true
             AlarmRingingService.snooze(this)
             finish()
             return true
@@ -155,6 +161,7 @@ private fun AlarmRingingScreen(
     ruleDesc: String,
     windowEndText: String,
     snoozeMinutes: Int,
+    repeat: RepeatSpec?,
     onDismiss: () -> Unit,
     onSnooze: () -> Unit,
 ) {
@@ -174,10 +181,12 @@ private fun AlarmRingingScreen(
         label = "pulse",
     )
 
+    var canSnooze by remember(repeat) { mutableStateOf(true) }
     var nowText by remember { mutableStateOf(LocalTime.now().format(timePattern)) }
     var amPm by remember { mutableStateOf(if (is24h) "" else LocalTime.now().format(amPmPattern)) }
-    LaunchedEffect(is24h) {
+    LaunchedEffect(is24h, repeat, snoozeMinutes) {
         while (true) {
+            canSnooze = repeat == null || System.currentTimeMillis() + snoozeMinutes * 60_000L < repeat.endMillis
             val t = LocalTime.now()
             nowText = t.format(timePattern)
             amPm = if (is24h) "" else t.format(amPmPattern)
@@ -304,7 +313,7 @@ private fun AlarmRingingScreen(
                     onClick = onDismiss,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(62.dp),
+                        .heightIn(min = 62.dp),
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ChampagneGold,
@@ -312,7 +321,7 @@ private fun AlarmRingingScreen(
                     ),
                 ) {
                     Text(
-                        text = "DISMISS ALARM",
+                        text = if (repeat != null) stringResource(R.string.acknowledge) else "Dismiss alarm",
                         style = MeeqatTypography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
@@ -321,14 +330,15 @@ private fun AlarmRingingScreen(
 
                 OutlinedButton(
                     onClick = onSnooze,
+                    enabled = canSnooze,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp),
+                        .heightIn(min = 54.dp),
                     shape = CircleShape,
                     border = androidx.compose.foundation.BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.45f)),
                 ) {
                     Text(
-                        text = "Snooze · $snoozeMinutes min  (or press Volume)",
+                        text = if (canSnooze) "Snooze · $snoozeMinutes min" else "Snooze exceeds window",
                         style = MeeqatTypography.labelLarge,
                         color = Color.White,
                     )

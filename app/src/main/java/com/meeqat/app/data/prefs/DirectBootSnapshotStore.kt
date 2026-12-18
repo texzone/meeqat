@@ -9,6 +9,7 @@ import com.meeqat.app.domain.model.HighLatitudeOption
 import com.meeqat.app.domain.model.IshaWindowEndMode
 import com.meeqat.app.domain.model.LocationConfig
 import com.meeqat.app.domain.model.MadhabOption
+import com.meeqat.app.domain.model.MAX_REPEAT_MINUTES
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
@@ -41,7 +42,8 @@ object DirectBootSnapshotStore {
             put("method", settings.calculationMethod.storageKey)
             put("madhab", settings.madhab.storageKey)
             put("high_lat", settings.highLatitudeRule.storageKey)
-            put("sound", settings.selectedSound.storageKey)
+            put("sound", settings.notificationSound.storageKey)
+            put("alarm_sound", settings.alarmSound.storageKey)
             put("custom_audio_path", settings.customAudioFilePath.orEmpty())
             put("duration", settings.playbackDuration.storageKey)
             put("high_rel_athan", settings.highReliabilityAthan)
@@ -59,7 +61,9 @@ object DirectBootSnapshotStore {
                     p.storageKey,
                     JSONObject().apply {
                         put("alert", cfg.athanAlertEnabled)
+                        put("repeat_min", cfg.repeatMinutes)
                         put("sound", cfg.athanSoundEnabled)
+                        put("sound_override", cfg.soundOverride?.storageKey)
                         put("rem", cfg.reminderEnabled)
                         put("rem_min", cfg.reminderMinutesBefore)
                         put("adj_min", cfg.timeAdjustmentMinutes)
@@ -78,10 +82,11 @@ object DirectBootSnapshotStore {
                         put("mode", r.timingMode.storageKey)
                         put("value", r.value)
                         put("weekdays", r.weekdayMask)
-                        put("sound", r.sound.storageKey)
+                        put("sound", r.sound?.storageKey.orEmpty())
                         put("vibrate", r.vibrate)
                         put("crescendo", r.crescendo)
                         put("snooze", r.snoozeMinutes)
+                        put("repeat_min", r.repeatMinutes)
                         put("label", r.label)
                     },
                 )
@@ -116,7 +121,10 @@ object DirectBootSnapshotStore {
                 val def = PerPrayerNotificationConfig.defaultFor(p)
                 val o = notifObj?.optJSONObject(p.storageKey)
                 notifs[p] = if (o == null) def else PerPrayerNotificationConfig(
+                    repeatMinutes = o.optInt("repeat_min", 0).coerceIn(0, MAX_REPEAT_MINUTES),
                     athanAlertEnabled = o.optBoolean("alert", def.athanAlertEnabled),
+                    soundOverride = MeeqatSound.overrideFromKey(o.optString("sound_override"))
+                        ?: MeeqatSound.SYSTEM_DEFAULT.takeIf { o.optBoolean("system_sound", false) },
                     athanSoundEnabled = o.optBoolean("sound", def.athanSoundEnabled),
                     reminderEnabled = o.optBoolean("rem", def.reminderEnabled),
                     reminderMinutesBefore = o.optInt("rem_min", def.reminderMinutesBefore),
@@ -129,7 +137,8 @@ object DirectBootSnapshotStore {
                 madhab = MadhabOption.fromStorageKey(root.optString("madhab")),
                 highLatitudeRule = HighLatitudeOption.fromStorageKey(root.optString("high_lat")),
                 customNames = customNames,
-                selectedSound = MeeqatSound.fromStorageKey(root.optString("sound")),
+                notificationSound = MeeqatSound.fromStorageKey(root.optString("sound")),
+                alarmSound = MeeqatSound.overrideFromKey(root.optString("alarm_sound")) ?: MeeqatSound.FAJR_HORIZON,
                 customAudioFilePath = root.optString("custom_audio_path", "").ifBlank { null },
                 playbackDuration = AudioPlaybackDuration.fromStorageKey(root.optString("duration")),
                 highReliabilityAthan = root.optBoolean("high_rel_athan", false),
@@ -149,9 +158,10 @@ object DirectBootSnapshotStore {
                         timingMode = AlarmTimingMode.fromStorageKey(o.optString("mode")),
                         value = o.optInt("value", 15),
                         weekdayMask = o.optInt("weekdays", 0b1111111),
-                        sound = MeeqatSound.fromStorageKey(o.optString("sound")),
+                        sound = MeeqatSound.overrideFromKey(o.optString("sound")),
                         vibrate = o.optBoolean("vibrate", true),
                         crescendo = o.optBoolean("crescendo", true),
+                        repeatMinutes = o.optInt("repeat_min", 0).coerceIn(0, MAX_REPEAT_MINUTES),
                         snoozeMinutes = o.optInt("snooze", 5),
                         label = o.optString("label", ""),
                     ),

@@ -27,6 +27,25 @@ Open **Settings → App updates → Check for updates** to check the GitHub rele
 
 [Today at Maghrib](docs/screenshots/meeqat-today-maghrib.png) · [Today at Isha](docs/screenshots/meeqat-today-isha.png) · [Alarms](docs/screenshots/meeqat-alarms.png) · [Alarm editor](docs/screenshots/meeqat-rule-editor.png) · [Qibla](docs/screenshots/meeqat-qibla.png) · [Timetable](docs/screenshots/meeqat-calendar.png) · [Lock screen alarm](docs/screenshots/meeqat-alarm-ringing.png)
 
+## Alarms and notifications
+
+Open **Alarms**. Pick a profile and turn on the switches for the prayers you want. A profile sets the time of the first alarm for each of the five prayers. Switches, extra alarms, repeat intervals, sounds, and days stay as you set them.
+
+| Profile | Alarm time | Example with Fajr at 5:30 and sunrise at 7:00 |
+| --- | --- | --- |
+| Punctual | 15 minutes after the prayer starts | 5:45 |
+| Balanced | Halfway through the prayer window | 6:15 |
+| Delayed | After 80% of the window | 6:42 |
+
+New installs start with **Punctual**, all alarm switches off, and no early Fajr reminder. Upgrades keep your saved times until you choose a profile. The Fajr window ends at sunrise. For Isha, choose the end of the window in **Sounds & options**.
+
+- **Alarm** — Tap a time to edit the alarm. Select **Alarm time → Custom time** to set your own offset or a time before sunrise. Tap **Save alarm**. Use **+** for an extra alarm.
+- **Notification** — Tap the bell for the prayer. You can turn on a notification, an early reminder, or both. These switches work independently of the alarm.
+- **Sounds** — Open **Sounds & options** to set the default alarm and notification sounds. To override one, tap a prayer time or bell and choose a sound. Select **Use default** to follow the default again. To import audio, open **Settings → Sound & notifications**.
+- **Repeats** — Turn on **Repeat alarm** or **Repeat notification**. Enter the interval in minutes and tap **Apply**. For an alarm, also tap **Save alarm**.
+
+**Acknowledge** stops the selected series for this prayer. You can also acknowledge a pending repeat on the **Alarms** screen. **Snooze** delays the next ring. Unanswered repeating alarms ring for up to 30 seconds each time. Repeats stop at the end of the prayer window. The next scheduled prayer keeps its settings. Early reminders occur once.
+
 ## Home screen widgets
 
 ![Prayer countdowns](app/src/main/res/drawable-nodpi/widget_strip_preview.png)

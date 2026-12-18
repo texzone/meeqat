@@ -68,20 +68,15 @@ data class PerPrayerNotificationConfig(
     val reminderEnabled: Boolean = true,
     val reminderMinutesBefore: Int = 15,
     val timeAdjustmentMinutes: Int = 0,
+    val repeatMinutes: Int = 0,
+    val soundOverride: MeeqatSound? = null,
 ) {
     companion object {
         fun defaultFor(prayer: PrayerType): PerPrayerNotificationConfig =
-            if (prayer == PrayerType.SUNRISE) {
-                PerPrayerNotificationConfig(
-                    athanAlertEnabled = true,
-                    athanSoundEnabled = false,
-                    reminderEnabled = false,
-                    reminderMinutesBefore = 15,
-                    timeAdjustmentMinutes = 0,
-                )
-            } else {
-                PerPrayerNotificationConfig()
-            }
+            PerPrayerNotificationConfig(
+                athanSoundEnabled = prayer != PrayerType.SUNRISE,
+                reminderEnabled = prayer != PrayerType.FAJR && prayer != PrayerType.SUNRISE,
+            )
     }
 }
 
@@ -98,7 +93,8 @@ data class AppSettings(
     val madhab: MadhabOption = MadhabOption.SHAFI,
     val highLatitudeRule: HighLatitudeOption = HighLatitudeOption.MIDDLE_OF_THE_NIGHT,
     val customNames: Map<PrayerType, String> = emptyMap(),
-    val selectedSound: MeeqatSound = MeeqatSound.ATHAN_CLASSIC,
+    val notificationSound: MeeqatSound = MeeqatSound.ATHAN_CLASSIC,
+    val alarmSound: MeeqatSound = MeeqatSound.FAJR_HORIZON,
     val customAudioDisplayName: String? = null,
     val customAudioFilePath: String? = null,
     val playbackDuration: AudioPlaybackDuration = AudioPlaybackDuration.FULL,
@@ -120,6 +116,11 @@ data class AppSettings(
         get() = PrayerType.obligatoryPrayers.none { prayer ->
             prayerNotifications[prayer]?.athanSoundEnabled ?: true
         }
+
+    fun notificationSoundFor(prayer: PrayerType): MeeqatSound =
+        prayerNotifications[prayer]?.soundOverride ?: notificationSound
+
+    fun alarmSoundFor(rule: PrayerAlarmRule): MeeqatSound = rule.sound ?: alarmSound
 
     fun adjustmentFor(prayer: PrayerType): Int =
         (prayerNotifications[prayer]?.timeAdjustmentMinutes ?: 0).coerceIn(-190, 190)

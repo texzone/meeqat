@@ -33,4 +33,5 @@
     <string name="widget_next">Sırada · %s</string>
     <string name="widget_now">Şimdi · %s</string>
     <string name="widget_in">%s sonra</string>
+    <string name="acknowledge">Onayla</string>
 </resources>

@@ -4,23 +4,35 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import com.meeqat.app.domain.model.AlarmTimingMode
-import com.meeqat.app.domain.model.MeeqatSound
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.PrayerAlarmRule
-import com.meeqat.app.domain.model.PrayerType
-import com.meeqat.app.domain.model.WeekdayMask
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @Database(
     entities = [AlarmRuleEntity::class],
-    version = 1,
+    version = 3,
     exportSchema = false,
 )
 abstract class MeeqatDatabase : RoomDatabase() {
     abstract fun alarmRuleDao(): AlarmRuleDao
 
     companion object {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE alarm_rules ADD COLUMN repeatMinutes INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Earlier versions stored the default as a concrete sound on every alarm.
+                db.execSQL("UPDATE alarm_rules SET soundKey = '' WHERE soundKey = 'fajr_horizon'")
+            }
+        }
+
         @Volatile
         private var INSTANCE: MeeqatDatabase? = null
 
@@ -30,7 +42,7 @@ abstract class MeeqatDatabase : RoomDatabase() {
                     context.applicationContext,
                     MeeqatDatabase::class.java,
                     "meeqat.db",
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }
@@ -46,29 +58,12 @@ class AlarmRepository(private val dao: AlarmRuleDao) {
     suspend fun getRule(id: Long): PrayerAlarmRule? =
         dao.getById(id)?.toDomain()
 
-    suspend fun seedDefaultsIfEmpty() {
-        if (dao.count() > 0) return
-        val defaults = PrayerType.obligatoryPrayers.map { prayer ->
-            AlarmRuleEntity.fromDomain(
-                PrayerAlarmRule(
-                    prayer = prayer,
-                    enabled = false,
-                    timingMode = if (prayer == PrayerType.FAJR) {
-                        AlarmTimingMode.MINUTES_BEFORE_END
-                    } else {
-                        AlarmTimingMode.PERCENT_ELAPSED
-                    },
-                    value = if (prayer == PrayerType.FAJR) 20 else 70,
-                    weekdayMask = WeekdayMask.ALL,
-                    sound = MeeqatSound.FAJR_HORIZON,
-                    vibrate = true,
-                    crescendo = true,
-                    snoozeMinutes = 5,
-                    label = "",
-                ),
-            )
-        }
-        dao.insertAll(defaults)
+    suspend fun seedDefaultsIfEmpty() = dao.seedDefaultsIfEmpty()
+
+    suspend fun applyProfile(profile: AlarmProfile) = dao.applyProfile(profile)
+
+    suspend fun setEnabled(rule: PrayerAlarmRule, enabled: Boolean) {
+        if (rule.id == 0L) upsert(rule.copy(enabled = enabled)) else dao.setEnabled(rule.id, enabled)
     }
 
     suspend fun upsert(rule: PrayerAlarmRule): Long {

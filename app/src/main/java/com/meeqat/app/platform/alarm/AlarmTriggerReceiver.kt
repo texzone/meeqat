@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 class AlarmTriggerReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val pendingResult = goAsync()
+        if (!RepeatScheduler.onDelivery(context, intent)) return
         val isTest = intent.getBooleanExtra(AlarmRingingService.EXTRA_IS_TEST, false)
 
         // Hold short CPU WakeLock across BroadcastReceiver -> ForegroundService handoff
@@ -29,11 +29,11 @@ class AlarmTriggerReceiver : BroadcastReceiver() {
             AlarmWakeLock.releaseHandoff()
         }
 
+        if (isTest || RepeatScheduler.isFollowUp(intent)) return
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (!isTest) {
-                    ScheduleCoordinator.rescheduleAll(context.applicationContext, reason = "alarm_fired")
-                }
+                ScheduleCoordinator.rescheduleAll(context.applicationContext, reason = "alarm_fired")
             } finally {
                 pendingResult.finish()
             }

@@ -26,4 +26,5 @@
     <string name="widget_next">Selepas ini · %s</string>
     <string name="widget_now">Kini · %s</string>
     <string name="widget_in">dalam %s</string>
+    <string name="acknowledge">Sahkan</string>
 </resources>
