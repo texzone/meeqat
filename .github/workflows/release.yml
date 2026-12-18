@@ -53,6 +53,26 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
           fi
 
+      # Robolectric 4.14.1 resolves its Android jars outside the Gradle cache.
+      - name: Fetch verified Robolectric SDKs for API 34 and 35
+        run: |
+          fetch_android_sdk() {
+            local version="$1" digest="$2"
+            local path="org/robolectric/android-all-instrumented/$version/android-all-instrumented-$version.jar"
+            local target="$HOME/.m2/repository/$path"
+            mkdir -p "$(dirname "$target")"
+            for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+              if curl -fsSL --retry 2 --max-time 120 "$repo/$path" -o "$target.tmp" &&
+                echo "$digest  $target.tmp" | sha256sum --check; then
+                mv "$target.tmp" "$target"
+                return 0
+              fi
+            done
+            return 1
+          }
+          fetch_android_sdk 14-robolectric-10818077-i7 3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701
+          fetch_android_sdk 15-robolectric-12650502-i7 33c2d7cc4186d4605269d5d411fa1818972c5b30a9f70bfbbd3d430b076af52f
+
       - name: Run unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug
 
