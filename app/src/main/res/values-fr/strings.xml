@@ -225,6 +225,7 @@
     <string name="calendar_reminder">Rappel du calendrier</string>
     <string name="add_calendar">Ajouter au calendrier</string>
     <string name="remove_calendar">Supprimer le calendrier Meeqat</string>
+    <string name="hijri_day">Hégire</string>
     <string name="hijri_calendar">Calendrier hégirien</string>
     <string name="hijri_adjust">Correction du jour hégirien</string>
     <string name="moon_adjust">Selon l’observation locale (±2 jours)</string>

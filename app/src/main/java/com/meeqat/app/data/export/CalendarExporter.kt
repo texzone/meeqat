@@ -12,8 +12,9 @@ import android.provider.CalendarContract
 import com.meeqat.app.R
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.PrayerType
-import com.meeqat.app.domain.prayer.HijriCalendarEngine
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.domain.prayer.TIMETABLE_MONTHS
+import com.meeqat.app.domain.prayer.timetableDays
 import com.meeqat.app.locationLabel
 import java.io.File
 import java.time.LocalDate
@@ -33,7 +34,7 @@ object CalendarExporter {
         settings: AppSettings,
         prayerNameResolver: (PrayerType) -> String,
         startMonth: YearMonth = YearMonth.now(settings.location.zoneId),
-        monthCount: Int = 13,
+        monthCount: Int = TIMETABLE_MONTHS,
         locale: Locale = Locale.getDefault(),
         title: String = "Meeqat Prayer Timetable - ${settings.location.name}",
         dayLabel: String = "Day",
@@ -51,12 +52,9 @@ object CalendarExporter {
             val headers = listOf(dayLabel, hijriLabel) + PrayerType.dailyPrayers.map(prayerNameResolver)
             sb.appendLine(headers.joinToString(","))
 
-            for (day in 1..ym.lengthOfMonth()) {
-                val date = ym.atDay(day)
-                val times = PrayerCalculationEngine.calculateDay(date, settings)
-                val hijri = HijriCalendarEngine.toHijri(date, settings.hijri.mode, settings.hijri.clampedOffset)
-                val cols = listOf(day.toString(), "${hijri.day}/${hijri.month}") +
-                    PrayerType.dailyPrayers.map { p -> timeFmt.format(times.timeFor(p)) }
+            for (day in timetableDays(ym, settings, locale)) {
+                val cols = listOf(day.date.dayOfMonth.toString(), "${day.hijri.day}/${day.hijri.month}") +
+                    PrayerType.dailyPrayers.map { p -> timeFmt.format(day.times.timeFor(p)) }
                 sb.appendLine(cols.joinToString(","))
             }
             sb.appendLine()
@@ -86,7 +84,7 @@ object CalendarExporter {
         settings: AppSettings,
         prayerNameResolver: (PrayerType) -> String,
         startMonth: YearMonth = YearMonth.now(settings.location.zoneId),
-        monthCount: Int = 12,
+        monthCount: Int = TIMETABLE_MONTHS,
         locale: Locale = context.resources.configuration.locales[0],
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
@@ -125,7 +123,7 @@ object CalendarExporter {
         }
 
         val margin = 36f
-        val colX = floatArrayOf(margin + 6f, 88f, 172f, 256f, 340f, 424f, 508f)
+        val colX = floatArrayOf(margin + 6f, 78f, 124f, 197f, 270f, 343f, 416f, 489f)
 
         try {
             for (mOffset in 0 until monthCount) {
@@ -135,10 +133,9 @@ object CalendarExporter {
                 val canvas = page.canvas
 
                 val monthTitle = ym.atDay(1).format(monthFmt)
-                val hijriHeader = HijriCalendarEngine.formatHijriMonthHeader(ym.atDay(15), settings.hijri, locale)
                 canvas.drawText(monthTitle, margin, 46f, titlePaint)
                 canvas.drawText(
-                    "$hijriHeader  •  ${settings.location.name}  •  Meeqat",
+                    "${settings.location.name}  •  Meeqat",
                     margin,
                     62f,
                     subtitlePaint,
@@ -146,17 +143,24 @@ object CalendarExporter {
 
                 var y = 78f
                 canvas.drawRect(margin, y, pageWidth - margin, y + 22f, headerBgPaint)
-                val headers = listOf(context.getString(R.string.day)) + PrayerType.dailyPrayers.map(prayerNameResolver)
+                val headers = listOf(context.getString(R.string.day), context.getString(R.string.hijri_day)) +
+                    PrayerType.dailyPrayers.map(prayerNameResolver)
                 headers.forEachIndexed { idx, label -> canvas.drawText(label, colX[idx], y + 15f, headerPaint) }
                 y += 22f
 
-                val rowHeight = 22f
-                for (day in 1..ym.lengthOfMonth()) {
-                    if (day % 2 == 0) canvas.drawRect(margin, y, pageWidth - margin, y + rowHeight, altRowBgPaint)
-                    val times = PrayerCalculationEngine.calculateDay(ym.atDay(day), settings)
-                    canvas.drawText(day.toString(), colX[0], y + 15f, rowPaint)
+                // Leave room for 31 days and up to three Hijri headings on one page.
+                val rowHeight = 21f
+                for (day in timetableDays(ym, settings, locale)) {
+                    day.hijriHeading?.let { heading ->
+                        canvas.drawText(heading, colX[0], y + 13f, subtitlePaint)
+                        y += 18f
+                    }
+                    val number = day.date.dayOfMonth
+                    if (number % 2 == 0) canvas.drawRect(margin, y, pageWidth - margin, y + rowHeight, altRowBgPaint)
+                    canvas.drawText(number.toString(), colX[0], y + 15f, rowPaint)
+                    canvas.drawText(day.hijri.day.toString(), colX[1], y + 15f, rowPaint)
                     PrayerType.dailyPrayers.forEachIndexed { idx, p ->
-                        canvas.drawText(timeFmt.format(times.timeFor(p)), colX[idx + 1], y + 15f, rowPaint)
+                        canvas.drawText(timeFmt.format(day.times.timeFor(p)), colX[idx + 2], y + 15f, rowPaint)
                     }
                     canvas.drawLine(margin, y + rowHeight, pageWidth - margin, y + rowHeight, linePaint)
                     y += rowHeight

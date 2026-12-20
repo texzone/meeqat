@@ -105,18 +105,8 @@ object HijriCalendarEngine {
         return "%d %s %d %s".format(locale, ymd.day, monthName, ymd.year, era)
     }
 
-    fun formatHijriMonthHeader(
-        gregorianDate: LocalDate,
-        config: HijriConfig,
-        locale: Locale = Locale.getDefault(),
-    ): String {
-        val ymd = toHijri(gregorianDate, config.mode, config.clampedOffset)
-        val monthName = monthName(ymd.month, locale)
-        return "%s %d".format(locale, monthName, ymd.year)
-    }
-
-    fun isRamadan(gregorianDate: LocalDate, config: HijriConfig): Boolean =
-        toHijri(gregorianDate, config.mode, config.clampedOffset).month == 9
+    fun formatHijriMonthHeader(ymd: HijriYmd, locale: Locale): String =
+        "%s %d".format(locale, monthName(ymd.month, locale), ymd.year)
 
     fun formatGregorian(date: LocalDate, locale: Locale = Locale.getDefault()): String =
         date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale))

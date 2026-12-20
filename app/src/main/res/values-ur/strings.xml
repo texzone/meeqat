@@ -228,6 +228,7 @@
     <string name="calendar_reminder">کیلنڈر یاد دہانی</string>
     <string name="add_calendar">کیلنڈر میں شامل کریں</string>
     <string name="remove_calendar">میقات کیلنڈر ہٹائیں</string>
+    <string name="hijri_day">ہجری</string>
     <string name="hijri_calendar">ہجری کیلنڈر</string>
     <string name="hijri_adjust">ہجری دن کی درستگی</string>
     <string name="moon_adjust">مقامی رویت ہلال کے مطابق (±۲ دن)</string>

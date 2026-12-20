@@ -256,6 +256,7 @@
     <string name="calendar_reminder">تذكير التقويم</string>
     <string name="add_calendar">إضافة إلى التقويم</string>
     <string name="remove_calendar">إزالة تقويم ميقات</string>
+    <string name="hijri_day">هجري</string>
     <string name="hijri_calendar">التقويم الهجري</string>
     <string name="hijri_adjust">تصحيح اليوم الهجري</string>
     <string name="moon_adjust">مطابقة رؤية الهلال المحلية (± يومين)</string>

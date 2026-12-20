@@ -225,6 +225,7 @@
     <string name="calendar_reminder">Aviso de calendario</string>
     <string name="add_calendar">Añadir al calendario</string>
     <string name="remove_calendar">Eliminar calendario de Meeqat</string>
+    <string name="hijri_day">Hégira</string>
     <string name="hijri_calendar">Calendario islámico</string>
     <string name="hijri_adjust">Corrección del día islámico</string>
     <string name="moon_adjust">Según la luna local (±2 días)</string>

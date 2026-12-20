@@ -225,6 +225,7 @@
     <string name="calendar_reminder">Peringatan kalendar</string>
     <string name="add_calendar">Tambah ke kalendar</string>
     <string name="remove_calendar">Buang kalendar Meeqat</string>
+    <string name="hijri_day">Hijrah</string>
     <string name="hijri_calendar">Kalendar Hijrah</string>
     <string name="hijri_adjust">Pelarasan hari Hijrah</string>
     <string name="moon_adjust">Ikut cerapan anak bulan tempatan (±2 hari)</string>

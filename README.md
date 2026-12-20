@@ -13,7 +13,7 @@ Meeqat calculates prayer times on your Android device and schedules alarms that 
 3. Open Meeqat. Allow location access, search for a city offline, or enter coordinates. If you close setup without a selection, Meeqat uses Makkah.
 4. Tap **Settings** in the bottom bar. Open **Alarm permissions** to set the permissions for alarms and notifications.
 
-To open the 13-month timetable, tap the calendar icon at the top of **Today**. Tap **Back** to return to **Today**.
+To open the 13-month timetable, tap the calendar icon at the top of **Today**. Each row shows the Gregorian day and the Hijri day. A gold heading marks each Hijri month. The timetable and its PDF and CSV exports use your Hijri calendar method and day correction. Tap **Back** to return to **Today**.
 
 Open **Settings → App updates → Check for updates** to check the GitHub releases for `texzone/meeqat`.
 

@@ -55,6 +55,11 @@ class NavigationTest {
         assertEquals(bottom, settings.fetchSemanticsNode().boundsInRoot.center.y, 1f)
         timetable.performClick()
         compose.onNodeWithText("Timetable").assertIsDisplayed()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Hijri")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasText("Day"))[0].assertIsDisplayed()
+        compose.onAllNodes(hasText("Hijri"))[0].assertIsDisplayed()
         settings.assertDoesNotExist()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settings.performClick().assertIsSelected()

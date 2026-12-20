@@ -77,10 +77,10 @@ import androidx.core.content.FileProvider
 import com.meeqat.app.R
 import com.meeqat.app.data.export.CalendarExporter
 import com.meeqat.app.domain.model.AppSettings
-import com.meeqat.app.domain.model.DailyPrayerTimes
 import com.meeqat.app.domain.model.PrayerType
-import com.meeqat.app.domain.prayer.HijriCalendarEngine
-import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.domain.prayer.TIMETABLE_MONTHS
+import com.meeqat.app.domain.prayer.TimetableDay
+import com.meeqat.app.domain.prayer.timetableDays
 import com.meeqat.app.locationLabel
 import com.meeqat.app.ui.theme.ChampagneGold
 import com.meeqat.app.ui.theme.IvoryText
@@ -100,9 +100,8 @@ import kotlinx.coroutines.withContext
 private data class MonthScheduleBlock(
     val ym: YearMonth,
     val title: String,
-    val hijriTitle: String,
     val hasRamadan: Boolean,
-    val rows: List<Triple<LocalDate, DailyPrayerTimes, Boolean>>,
+    val rows: List<TimetableDay>,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -134,17 +133,13 @@ fun CalendarScreen(
     LaunchedEffect(startMonth, settings, locale) {
         monthBlocks = withContext(Dispatchers.Default) {
             val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
-            (0L until 13L).map { mOffset ->
-                val ym = startMonth.plusMonths(mOffset)
-                val rows = (1..ym.lengthOfMonth()).map { day ->
-                    val d = ym.atDay(day)
-                    Triple(d, PrayerCalculationEngine.calculateDay(d, settings), HijriCalendarEngine.isRamadan(d, settings.hijri))
-                }
+            List(TIMETABLE_MONTHS) { mOffset ->
+                val ym = startMonth.plusMonths(mOffset.toLong())
+                val rows = timetableDays(ym, settings, locale)
                 MonthScheduleBlock(
                     ym = ym,
                     title = ym.atDay(1).format(monthFmt),
-                    hijriTitle = HijriCalendarEngine.formatHijriMonthHeader(ym.atDay(15), settings.hijri, locale),
-                    hasRamadan = rows.any { it.third },
+                    hasRamadan = rows.any { it.isRamadan },
                     rows = rows,
                 )
             }
@@ -252,10 +247,8 @@ fun CalendarScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(block.title, style = MeeqatTypography.headlineSerif, fontSize = 22.sp, color = IvoryText)
-                            Text(block.hijriTitle, style = MeeqatTypography.labelSmall, color = ChampagneGold)
-                        }
+                        Text(block.title, Modifier.weight(1f), style = MeeqatTypography.headlineSerif,
+                            fontSize = 22.sp, color = IvoryText)
                         if (block.hasRamadan) {
                             Box(
                                 modifier = Modifier
@@ -272,7 +265,10 @@ fun CalendarScreen(
 
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                        val tableWidth = maxOf(maxWidth, 274.dp * scale)
+                        val dayWidth = 29.dp * scale
+                        val hijriWidth = 39.dp * scale
+                        val tableWidth = maxOf(maxWidth, 298.dp * scale)
+                        val numberStyle = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum", letterSpacing = 0.sp)
                         Column(Modifier.horizontalScroll(rememberScrollState()).width(tableWidth)) {
                             Row(
                                 modifier = Modifier
@@ -281,11 +277,14 @@ fun CalendarScreen(
                                     .background(ObsidianElevated)
                                     .padding(vertical = 6.dp, horizontal = 4.dp),
                             ) {
-                                Text(stringResource(R.string.day), style = MeeqatTypography.labelSmall, color = ChampagneGold, modifier = Modifier.width(28.dp * scale), textAlign = TextAlign.Center)
+                                Text(stringResource(R.string.day), style = numberStyle, color = MutedIvory,
+                                    modifier = Modifier.width(dayWidth), textAlign = TextAlign.Center)
+                                Text(stringResource(R.string.hijri_day), style = numberStyle, color = ChampagneGold,
+                                    modifier = Modifier.width(hijriWidth), textAlign = TextAlign.Center)
                                 PrayerType.dailyPrayers.forEach { p ->
                                     Text(
                                         text = prayerNameResolver(p).take(4),
-                                        style = MeeqatTypography.labelSmall,
+                                        style = numberStyle,
                                         color = MutedIvory,
                                         modifier = Modifier.weight(1f),
                                         textAlign = TextAlign.Center,
@@ -295,8 +294,18 @@ fun CalendarScreen(
 
                             Spacer(Modifier.height(4.dp))
 
-                            block.rows.forEach { (date, times, isRamadanDay) ->
-                                val isToday = date == today
+                            block.rows.forEach { day ->
+                                day.hijriHeading?.let { heading ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(heading, style = MeeqatTypography.labelSmall, color = ChampagneGold)
+                                        HorizontalDivider(Modifier.weight(1f), color = ChampagneGold.copy(alpha = 0.3f))
+                                    }
+                                }
+                                val isToday = day.date == today
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -304,7 +313,7 @@ fun CalendarScreen(
                                         .background(
                                             when {
                                                 isToday -> ChampagneGold.copy(alpha = 0.18f)
-                                                isRamadanDay -> Color(0x12DFC086)
+                                                day.isRamadan -> Color(0x12DFC086)
                                                 else -> Color.Transparent
                                             },
                                         )
@@ -312,17 +321,25 @@ fun CalendarScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = date.dayOfMonth.toString(),
-                                        style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        text = day.date.dayOfMonth.toString(),
+                                        style = numberStyle,
                                         color = if (isToday) ChampagneGold else MutedIvory,
                                         fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                                        modifier = Modifier.width(28.dp * scale),
+                                        modifier = Modifier.width(dayWidth),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = day.hijri.day.toString(),
+                                        style = numberStyle,
+                                        color = ChampagneGold,
+                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.width(hijriWidth),
                                         textAlign = TextAlign.Center,
                                     )
                                     PrayerType.dailyPrayers.forEach { p ->
                                         Text(
-                                            text = shortFmt.format(times.timeFor(p)),
-                                            style = MeeqatTypography.labelSmall.copy(fontFeatureSettings = "tnum", fontSize = 11.sp),
+                                            text = shortFmt.format(day.times.timeFor(p)),
+                                            style = numberStyle,
                                             color = if (isToday) ChampagneGold else IvoryText.copy(alpha = 0.88f),
                                             modifier = Modifier.weight(1f),
                                             textAlign = TextAlign.Center,

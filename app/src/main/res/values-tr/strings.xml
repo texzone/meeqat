@@ -231,6 +231,7 @@
     <string name="calendar_reminder">Takvim hatırlatması</string>
     <string name="add_calendar">Takvime ekle</string>
     <string name="remove_calendar">Meeqat takvimini kaldır</string>
+    <string name="hijri_day">Hicri</string>
     <string name="hijri_calendar">Hicri takvim</string>
     <string name="hijri_adjust">Hicri gün düzeltmesi</string>
     <string name="moon_adjust">Yerel hilal gözlemine göre (±2 gün)</string>

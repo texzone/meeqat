@@ -290,6 +290,7 @@
     <string name="calendar_reminder">Calendar reminder</string>
     <string name="add_calendar">Add to calendar</string>
     <string name="remove_calendar">Remove Meeqat Calendar</string>
+    <string name="hijri_day">Hijri</string>
     <string name="hijri_calendar">Hijri Calendar</string>
     <string name="hijri_adjust">Hijri Day Correction</string>
     <string name="moon_adjust">Align with local crescent sighting (±2 days)</string>

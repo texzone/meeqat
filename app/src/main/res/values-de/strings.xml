@@ -225,6 +225,7 @@
     <string name="calendar_reminder">Kalendererinnerung</string>
     <string name="add_calendar">Zum Kalender hinzufügen</string>
     <string name="remove_calendar">Meeqat-Kalender entfernen</string>
+    <string name="hijri_day">Hidsch.</string>
     <string name="hijri_calendar">Islamischer Kalender</string>
     <string name="hijri_adjust">Datumskorrektur</string>
     <string name="moon_adjust">Nach örtlicher Mondsichtung (±2 Tage)</string>
