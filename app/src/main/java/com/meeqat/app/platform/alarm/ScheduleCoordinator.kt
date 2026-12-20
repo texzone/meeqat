@@ -17,12 +17,13 @@ import com.meeqat.app.data.prefs.SettingsRepository
 import com.meeqat.app.domain.alarm.PrayerAlarmCalculator
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AppSettings
-import com.meeqat.app.domain.model.TravelerAlarms
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.ResolvedAlarmOccurrence
+import com.meeqat.app.domain.model.SnoozeKind
+import com.meeqat.app.domain.model.TravelerAlarms
 import com.meeqat.app.domain.model.WeekdayMask
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
 import com.meeqat.app.localized
@@ -31,7 +32,6 @@ import com.meeqat.app.platform.notification.AthanTriggerReceiver
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
 import com.meeqat.app.widget.PrayerWidgets
 import java.time.Instant
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,6 +44,8 @@ import kotlinx.coroutines.withContext
 object ScheduleCoordinator {
 
     private const val PREFS_NAME = "meeqat_scheduled_codes"
+    private const val KEY_SKIPS = "skipped_occurrences"
+    private const val EXTRA_OCCURRENCE = "occurrence_date"
     private const val KEY_ALARM_CODES = "alarm_codes"
     private const val KEY_ATHAN_CODES = "athan_codes"
     private const val KEY_SNOOZE_CODES = "snooze_codes"
@@ -111,12 +113,17 @@ object ScheduleCoordinator {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             ?: return ScheduleSummary(0, 0)
 
+        // Cancellation alone cannot retract a broadcast already queued for delivery.
+        val skips = settings.skippedAlarmDates.map { (id, date) -> "$id/$date" }.toSet()
+        codePrefs(context).edit().putStringSet(KEY_SKIPS, skips).apply()
         cancelPreviouslyScheduled(context, am, cancelSnoozes = !settings.alarmsMasterEnabled)
 
         val alarmCount = scheduleNativePrayerAlarms(context, am, settings, effective, now)
         val candidates = mutableMapOf<String, Intent>()
         val athanCount = scheduleAthanAndReminders(context, am, settings, effective, now, candidates)
-        RepeatScheduler.restore(context, candidates, now.toEpochMilli())
+        RepeatScheduler.restore(context, candidates, now.toEpochMilli()) { trigger ->
+            if (settings.alarmsMasterEnabled) testAlarmIntent(context, settings, trigger) else null
+        }
         scheduleDailyRollover(context, am, settings, now)
 
         return ScheduleSummary(
@@ -125,7 +132,14 @@ object ScheduleCoordinator {
         )
     }
 
+    internal fun isSkipped(context: Context, intent: Intent): Boolean {
+        val occurrence = intent.getStringExtra(EXTRA_OCCURRENCE) ?: return false
+        return occurrence in codePrefs(context).getStringSet(KEY_SKIPS, emptySet()).orEmpty()
+    }
+
     fun cancelSnoozeForRule(context: Context, ruleId: Long) {
+        RepeatScheduler.cancelForRule(context, ruleId)
+        // Also cancel any legacy snooze scheduled before the app update.
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val reqCode = REQ_SNOOZE_BASE + ((ruleId.coerceAtLeast(0L) % 3_999L).toInt())
         cancelBroadcastIntent(context, am, reqCode, AlarmTriggerReceiver::class.java)
@@ -185,13 +199,12 @@ object ScheduleCoordinator {
 
         val occurrences = PrayerAlarmCalculator.findNextOccurrences(rules, settings, now)
         val newCodes = mutableSetOf<String>()
-        val timeFmt = clockFormat(settings.location.zoneId, context.resources.configuration.locales[0], DateFormat.is24HourFormat(context))
         val canExact = canScheduleExactAlarms(context)
 
         for (occ in occurrences) {
             // Strictly keep native alarm request codes in 10_000..19_998
             val reqCode = 10_000 + ((occ.rule.id.coerceAtLeast(0L) % 9_999L).toInt())
-            val triggerIntent = alarmIntent(context, settings, occ, timeFmt)
+            val triggerIntent = alarmIntent(context, settings, occ)
             val triggerPi = PendingIntent.getBroadcast(
                 context,
                 reqCode,
@@ -219,22 +232,20 @@ object ScheduleCoordinator {
         context: Context,
         settings: AppSettings,
         occ: ResolvedAlarmOccurrence,
-        timeFmt: DateTimeFormatter,
     ): Intent {
         val prayerLabel = settings.customNameOrNull(occ.rule.prayer)
             ?: context.getString(occ.rule.prayer.labelRes)
         val ruleDesc = occ.rule.label.ifBlank { context.ruleDescription(occ.rule) }
-        val windowEndText = timeFmt.format(occ.windowEnd)
 
         return Intent(context, AlarmTriggerReceiver::class.java).apply {
-            RepeatScheduler.attach(this, RepeatSpec.alarm(
+            ActiveAlarmPayload.attach(this, settings, RepeatSpec.alarm(
                 occ.rule.id, occ.triggerAt, occ.rule.repeatMinutes, occ.windowEnd,
             ))
+            putExtra(EXTRA_OCCURRENCE, "${occ.rule.id}/${occ.prayerLocalDate}")
             putExtra(AlarmRingingService.EXTRA_RULE_ID, occ.rule.id)
             putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, occ.rule.prayer.storageKey)
             putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, prayerLabel)
             putExtra(AlarmRingingService.EXTRA_RULE_DESC, ruleDesc)
-            putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, windowEndText)
             putExtra(AlarmRingingService.EXTRA_SOUND_KEY, settings.alarmSoundFor(occ.rule).storageKey)
             putExtra(AlarmRingingService.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
             putExtra(AlarmRingingService.EXTRA_VIBRATE, occ.rule.vibrate)
@@ -264,14 +275,16 @@ object ScheduleCoordinator {
 
         // Include yesterday for Isha after midnight and tomorrow for alarms before Fajr.
         val days = (-1..2).associateWith { PrayerCalculationEngine.calculateDay(today.plusDays(it.toLong()), settings) }
-        val repeatingRules = rules.filter { settings.alarmsMasterEnabled && it.enabled && it.repeatMinutes > 0 }
+        // A one-time snooze can also belong to a rule with automatic repeats off.
+        val activeRules = rules.filter { settings.alarmsMasterEnabled && it.enabled }
         for (dayOffset in -1..1) {
             val dayTimes = days.getValue(dayOffset)
             val nextDay = days.getValue(dayOffset + 1)
-            for (rule in repeatingRules) {
+            for (rule in activeRules) {
                 val occ = PrayerAlarmCalculator.evaluateForDay(rule, dayTimes, nextDay, settings.ishaWindowEndMode)
+                if (settings.skippedAlarmDates[rule.id] == occ.prayerLocalDate) continue
                 if (now < occ.windowEnd && WeekdayMask.isEnabled(rule.weekdayMask, occ.ringLocalDate.dayOfWeek)) {
-                    val trigger = alarmIntent(context, settings, occ, timeFmt)
+                    val trigger = alarmIntent(context, settings, occ)
                     RepeatSpec.from(trigger)?.let { candidates[it.key] = trigger }
                 }
             }
@@ -409,95 +422,45 @@ object ScheduleCoordinator {
         pi: PendingIntent,
         useAlarmClock: Boolean,
         canExact: Boolean,
-    ) {
-        runCatching {
-            when {
-                useAlarmClock && canExact -> {
-                    val showPi = PendingIntent.getActivity(
-                        context,
-                        0,
-                        Intent(context, MainActivity::class.java),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    )
-                    am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAtMillis, showPi), pi)
-                }
-                canExact -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
-                else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+    ): Boolean = runCatching {
+        when {
+            useAlarmClock && canExact -> {
+                val showPi = PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAtMillis, showPi), pi)
             }
-        }.onFailure {
-            runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi) }
+            canExact -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         }
+        true
+    }.getOrElse {
+        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi) }.isSuccess
     }
 
     fun scheduleSnooze(
         context: Context,
-        ruleId: Long,
-        prayerKey: String,
-        prayerName: String,
-        ruleDesc: String,
-        windowEndText: String,
-        soundKey: String,
-        customPath: String?,
-        vibrate: Boolean,
-        crescendo: Boolean,
-        snoozeMinutes: Int,
-        repeat: RepeatSpec? = null,
+        payload: ActiveAlarmPayload,
+        kind: SnoozeKind,
+        now: Long = System.currentTimeMillis(),
     ): Boolean {
-        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
-        val triggerMs = System.currentTimeMillis() + snoozeMinutes.coerceIn(1, 30) * 60_000L
-        val reqCode = REQ_SNOOZE_BASE + ((ruleId.coerceAtLeast(0L) % 3_999L).toInt())
-        val suffix = "· " + context.getString(R.string.snoozed)
-        val dedupedDesc = if (ruleDesc.endsWith(suffix)) ruleDesc else "$ruleDesc $suffix"
-
-        val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
-            putExtra(AlarmRingingService.EXTRA_RULE_ID, ruleId)
-            putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, prayerKey)
-            putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, prayerName)
-            putExtra(AlarmRingingService.EXTRA_RULE_DESC, dedupedDesc)
-            putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, windowEndText)
-            putExtra(AlarmRingingService.EXTRA_SOUND_KEY, soundKey)
-            putExtra(AlarmRingingService.EXTRA_CUSTOM_PATH, customPath)
-            putExtra(AlarmRingingService.EXTRA_VIBRATE, vibrate)
-            putExtra(AlarmRingingService.EXTRA_CRESCENDO, crescendo)
-            putExtra(AlarmRingingService.EXTRA_SNOOZE_MIN, snoozeMinutes)
-            putExtra(AlarmRingingService.EXTRA_IS_TEST, true)
-        }
-        if (repeat != null) return RepeatScheduler.snooze(context, intent, repeat, triggerMs)
-        val triggerPi = PendingIntent.getBroadcast(
-            context,
-            reqCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val showPi = PendingIntent.getActivity(
-            context,
-            reqCode,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(MainActivity.EXTRA_OPEN_ALARMS, true)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val ok = scheduleAlarmClockSafe(am, triggerMs, showPi, triggerPi, canScheduleExactAlarms(context))
-        if (ok) {
-            val prefs = codePrefs(context)
-            val codes = prefs.getStringSet(KEY_SNOOZE_CODES, emptySet()).orEmpty().toMutableSet()
-            codes.add(reqCode.toString())
-            prefs.edit().putStringSet(KEY_SNOOZE_CODES, codes).apply()
-        }
-        return ok
+        val due = payload.deadline(kind, now) ?: return false
+        val intent = payload.snoozeIntent(context.localized().getString(R.string.snoozed))
+        return RepeatScheduler.snooze(context, intent, payload.occurrence, due)
     }
 
-    fun scheduleTestAlarmIn5Seconds(context: Context, settings: AppSettings): Boolean {
-        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
-        NotificationChannelRegistry.ensureAll(context)
-        val triggerMs = System.currentTimeMillis() + 5_000L
-        val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
+    internal fun testAlarmIntent(context: Context, settings: AppSettings, triggerMs: Long): Intent =
+        Intent(context, AlarmTriggerReceiver::class.java).apply {
+            // Give the five-second tester a simulated window for previewing both controls.
+            val start = Instant.ofEpochMilli(triggerMs)
+            ActiveAlarmPayload.attach(this, settings, RepeatSpec.alarm(-1L, start, 0, start.plusSeconds(5400)))
             putExtra(AlarmRingingService.EXTRA_RULE_ID, -1L)
             putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, PrayerType.FAJR.storageKey)
             putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, context.getString(R.string.test_alarm))
             putExtra(AlarmRingingService.EXTRA_RULE_DESC, context.getString(R.string.alarm_title))
-            putExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT, "")
             putExtra(AlarmRingingService.EXTRA_SOUND_KEY, settings.alarmSound.storageKey)
             putExtra(AlarmRingingService.EXTRA_CUSTOM_PATH, settings.customAudioFilePath)
             putExtra(AlarmRingingService.EXTRA_VIBRATE, true)
@@ -505,6 +468,12 @@ object ScheduleCoordinator {
             putExtra(AlarmRingingService.EXTRA_SNOOZE_MIN, 1)
             putExtra(AlarmRingingService.EXTRA_IS_TEST, true)
         }
+
+    fun scheduleTestAlarmIn5Seconds(context: Context, settings: AppSettings): Boolean {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        NotificationChannelRegistry.ensureAll(context)
+        val triggerMs = System.currentTimeMillis() + 5_000L
+        val intent = testAlarmIntent(context, settings, triggerMs)
         val pi = PendingIntent.getBroadcast(
             context,
             REQ_TEST_ALARM,

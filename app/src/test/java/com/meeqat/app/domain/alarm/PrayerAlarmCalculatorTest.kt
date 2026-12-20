@@ -34,6 +34,23 @@ class PrayerAlarmCalculatorTest {
     )
 
     @Test
+    fun skipUsesThePrayerDateForAWeeklyIshaAlarmThatRingsAfterMidnight() {
+        val friday = LocalDate.of(2026, 12, 18)
+        val rule = PrayerAlarmRule(
+            id = 91, prayer = PrayerType.ISHA, enabled = true,
+            timingMode = AlarmTimingMode.MINUTES_BEFORE_END, value = 30,
+            weekdayMask = WeekdayMask.bitFor(DayOfWeek.FRIDAY),
+        )
+        val midnight = friday.atStartOfDay(nySettings.location.zoneId).toInstant()
+        val original = PrayerAlarmCalculator.findNextOccurrence(rule, nySettings, midnight)!!
+        assertEquals(friday.minusDays(1), original.prayerLocalDate)
+        assertEquals(friday, original.ringLocalDate)
+        val skip = nySettings.copy(skippedAlarmDates = mapOf(rule.id to original.prayerLocalDate))
+        assertEquals(friday.plusWeeks(1), PrayerAlarmCalculator.findNextOccurrence(rule, skip, midnight)!!.ringLocalDate)
+        assertEquals(original, PrayerAlarmCalculator.findNextOccurrence(rule, skip, midnight, includeSkipped = true))
+    }
+
+    @Test
     fun minutesBeforeEndComputesExactInstantAndClampsShortWindows() {
         val date = LocalDate.of(2026, 12, 21)
         val day = PrayerCalculationEngine.calculateDay(date, nySettings)

@@ -105,7 +105,8 @@ import com.meeqat.app.ui.theme.SubtleBorder
 private enum class Section(val title: Int, val icon: ImageVector) {
     CALCULATION(R.string.calculation_title, Icons.Rounded.Schedule),
     ALERTS(R.string.audio_notifications_title, Icons.Rounded.Notifications),
-    PERMISSIONS(R.string.reliability_title, Icons.Rounded.Alarm),
+    ALARMS(R.string.alarm_settings, Icons.Rounded.Alarm),
+    PERMISSIONS(R.string.reliability_title, Icons.Rounded.Shield),
     THEMES(R.string.themes_title, Icons.Rounded.Palette),
     WALLPAPER(R.string.wall_title, Icons.Rounded.Wallpaper),
     APPEARANCE(R.string.personalization_title, Icons.Rounded.Language),
@@ -187,6 +188,7 @@ fun SettingsScreen(
                             val summary = when (page) {
                                 Section.CALCULATION -> stringResource(settings.calculationMethod.labelRes)
                                 Section.ALERTS -> if (settings.isSilentMode) stringResource(R.string.summary_silent) else stringResource(R.string.summary_alerts)
+                                Section.ALARMS -> stringResource(R.string.alarm_summary)
                                 Section.PERMISSIONS -> {
                                     val count = listOf(reliability.notificationsGranted, reliability.exactAlarmsGranted,
                                         reliability.fullScreenIntentGranted, reliability.ignoringBatteryOptimizations).count { !it }
@@ -242,6 +244,7 @@ fun SettingsScreen(
                             SettingLink(settings.customNameOrNull(p) ?: stringResource(p.labelRes), "$alert · $reminder$offset") { prayer = p }
                         }
                     }
+                    Section.ALARMS -> AlarmSettings(settings, onUpdateSettings, onTestAlarm5s)
                     Section.PERMISSIONS -> AlarmPermissions(reliability, { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onTestAlarm5s, onTestAthan5s)
                     Section.THEMES -> {
@@ -360,7 +363,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsPanel(content: @Composable () -> Unit) {
+internal fun SettingsPanel(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().background(ObsidianCard, RoundedCornerShape(18.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

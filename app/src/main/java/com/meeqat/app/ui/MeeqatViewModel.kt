@@ -350,7 +350,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectTodayTheme(theme: TodayTheme) {
-        viewModelScope.launch { settingsRepo.update { it.copy(todayTheme = theme) } }
+        updateSettingsAndReschedule { it.copy(todayTheme = theme) }
     }
 
     fun selectTodayLayout(showSeven: Boolean) {

@@ -20,10 +20,10 @@ internal class NightSkyStore(context: Context) {
 
     private fun local(asset: SkyAsset) = File(directory, asset.name)
 
-    fun load(sky: NightSky): Bitmap? {
+    fun load(sky: NightSky, thumbnail: Boolean = false): Bitmap? {
         val file = local(sky.asset)
         if (!sky.asset.matches(file)) return null
-        return BitmapFactory.decodeFile(file.path)
+        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = if (thumbnail) 4 else 1 })
     }
 
     suspend fun installed(): List<NightSky> = withContext(Dispatchers.IO) {

@@ -6,6 +6,17 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 
+enum class AlarmBackground(@StringRes val label: Int) {
+    PRAYER(R.string.alarm_prayer_theme),
+    CLASSIC(R.string.alarm_classic),
+    PHOTO(R.string.wall_photo),
+    SKY(R.string.alarm_choose_sky);
+
+    companion object {
+        fun fromKey(key: String?) = entries.firstOrNull { it.name == key } ?: PRAYER
+    }
+}
+
 enum class AlarmTimingMode(
     val storageKey: String,
     @StringRes val labelRes: Int,

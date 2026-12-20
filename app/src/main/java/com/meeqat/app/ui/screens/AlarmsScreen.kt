@@ -173,12 +173,21 @@ fun AlarmsScreen(
         TravelerAlarms.effective(alarmRules, defaults, settings.travelerMode)
     }
     val profile = AlarmProfile.selected(alarmRules)
-    val times = remember(effective, settings, now.epochSecond / 60, pendingRepeats) {
+    val upcoming = remember(effective, settings, now.epochSecond / 60) {
         val cache = mutableMapOf<LocalDate, DailyPrayerTimes>()
         effective.associate { rule ->
-            val upcoming = PrayerAlarmCalculator.findNextOccurrence(rule.copy(enabled = true), settings, now, dayTimesCache = cache)
-            rule.id to (pendingRepeats.firstOrNull { it.forRule(rule.id) }?.at ?: upcoming?.triggerAt)
+            val candidate = rule.copy(enabled = true)
+            val first = PrayerAlarmCalculator.findNextOccurrence(candidate, settings, now,
+                dayTimesCache = cache, includeSkipped = true)
+            val skipped = first?.takeIf { settings.skippedAlarmDates[rule.id] == it.prayerLocalDate }
+            val next = if (skipped == null) first else PrayerAlarmCalculator.findNextOccurrence(
+                candidate, settings, now, dayTimesCache = cache,
+            )
+            rule.id to (skipped to next)
         }
+    }
+    val times = upcoming.mapValues { (id, dates) ->
+        pendingRepeats.firstOrNull { it.forRule(id) }?.at ?: dates.second?.triggerAt
     }
     val next = effective.filter { it.enabled && times[it.id] != null }.minByOrNull { times[it.id]!! }
     val nextText = when {
@@ -307,7 +316,32 @@ fun AlarmsScreen(
                             }
                         }
                         if (pending != null) {
-                            TextButton(onClick = { onAcknowledge(pending.key) }) { Text(stringResource(R.string.ack_alarm)) }
+                            TextButton(onClick = { onAcknowledge(pending.key) }) {
+                                Text(stringResource(if (pending.snoozed) R.string.dismiss_alarm else R.string.ack_alarm))
+                            }
+                        } else if (rule.enabled && settings.alarmsMasterEnabled) {
+                            val (skipped, scheduled) = upcoming[rule.id] ?: (null to null)
+                            val target = skipped ?: scheduled
+                            if (target != null && target.triggerAt > now) {
+                                val date = target.ringLocalDate.format(shortDateFormat(locale))
+                                val detail = "$date · ${timeFmt.format(target.triggerAt)}"
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        if (skipped != null) stringResource(R.string.alarm_skipped, detail) else detail,
+                                        Modifier.weight(1f), style = MeeqatTypography.labelMedium,
+                                        color = if (skipped != null) ChampagneGold else MutedIvory,
+                                    )
+                                    TextButton(onClick = {
+                                        onUpdateSettings { current ->
+                                            val updated = if (skipped != null) current.skippedAlarmDates - rule.id
+                                                else current.skippedAlarmDates + (rule.id to target.prayerLocalDate)
+                                            current.copy(skippedAlarmDates = updated)
+                                        }
+                                    }) {
+                                        Text(stringResource(if (skipped != null) R.string.undo else R.string.skip_next))
+                                    }
+                                }
+                            }
                         }
                     }
                     pendingRepeats.firstOrNull { it.forNotification(prayer) }?.let { pending ->

@@ -22,6 +22,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.meeqat.app.R
 import com.meeqat.app.domain.model.MeeqatSound
+import com.meeqat.app.domain.model.SnoozeKind
 import com.meeqat.app.localized
 import com.meeqat.app.platform.notification.AthanPlaybackService
 import com.meeqat.app.platform.notification.NotificationChannelRegistry
@@ -30,20 +31,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class ActiveAlarmPayload(
-    val ruleId: Long,
-    val prayerKey: String,
-    val prayerName: String,
-    val ruleDesc: String,
-    val windowEndText: String,
-    val soundKey: String,
-    val customPath: String?,
-    val vibrate: Boolean,
-    val crescendo: Boolean,
-    val snoozeMinutes: Int,
-    val repeat: RepeatSpec? = null,
-)
-
 class AlarmRingingService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
@@ -51,7 +38,6 @@ class AlarmRingingService : Service() {
     private var vibrator: Vibrator? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var currentPayload: ActiveAlarmPayload? = null
     private var crescendoStep = 0
 
     private val safetyTimeoutRunnable = Runnable { stopAlarmAndSelf() }
@@ -77,51 +63,15 @@ class AlarmRingingService : Service() {
             return START_NOT_STICKY
         }
 
-        when (intent.action) {
-            ACTION_DISMISS -> {
-                currentPayload?.repeat?.let { RepeatScheduler.acknowledge(this, it.key) }
-                stopAlarmAndSelf()
-                return START_NOT_STICKY
-            }
-            ACTION_SNOOZE -> {
-                currentPayload?.let { p ->
-                    ScheduleCoordinator.scheduleSnooze(
-                        context = this,
-                        ruleId = p.ruleId,
-                        prayerKey = p.prayerKey,
-                        prayerName = p.prayerName,
-                        ruleDesc = p.ruleDesc,
-                        windowEndText = p.windowEndText,
-                        soundKey = p.soundKey,
-                        customPath = p.customPath,
-                        vibrate = p.vibrate,
-                        crescendo = p.crescendo,
-                        snoozeMinutes = p.snoozeMinutes,
-                        repeat = p.repeat,
-                    )
-                }
-                stopAlarmAndSelf()
-                return START_NOT_STICKY
-            }
-        }
-
         AthanPlaybackService.stop(this)
         NotificationChannelRegistry.ensureAll(this)
 
-        val payload = ActiveAlarmPayload(
-            ruleId = intent.getLongExtra(EXTRA_RULE_ID, 0L),
-            prayerKey = intent.getStringExtra(EXTRA_PRAYER_KEY) ?: "fajr",
-            prayerName = intent.getStringExtra(EXTRA_PRAYER_NAME) ?: localized().getString(R.string.alarm_title),
-            ruleDesc = intent.getStringExtra(EXTRA_RULE_DESC).orEmpty(),
-            windowEndText = intent.getStringExtra(EXTRA_WINDOW_END_TEXT).orEmpty(),
-            soundKey = intent.getStringExtra(EXTRA_SOUND_KEY) ?: MeeqatSound.FAJR_HORIZON.storageKey,
-            customPath = intent.getStringExtra(EXTRA_CUSTOM_PATH),
-            vibrate = intent.getBooleanExtra(EXTRA_VIBRATE, true),
-            crescendo = intent.getBooleanExtra(EXTRA_CRESCENDO, true),
-            snoozeMinutes = intent.getIntExtra(EXTRA_SNOOZE_MIN, 5).coerceIn(1, 30),
-            repeat = RepeatSpec.from(intent),
+        // Legacy pending alarms may not yet have an occurrence token after an update.
+        val occurrence = RepeatSpec.from(intent) ?: RepeatSpec.alarm(
+            intent.getLongExtra(EXTRA_RULE_ID, 0L), java.time.Instant.now(), 0,
+            java.time.Instant.ofEpochMilli(Long.MAX_VALUE),
         )
-        currentPayload = payload
+        val payload = ActiveAlarmPayload(intent, occurrence)
         _activePayload.value = payload
         _isRinging.value = true
 
@@ -130,11 +80,6 @@ class AlarmRingingService : Service() {
 
         val fullScreenIntent = Intent(this, AlarmRingingActivity::class.java).apply {
             this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_PRAYER_KEY, payload.prayerKey)
-            putExtra(EXTRA_PRAYER_NAME, payload.prayerName)
-            putExtra(EXTRA_RULE_DESC, payload.ruleDesc)
-            putExtra(EXTRA_WINDOW_END_TEXT, payload.windowEndText)
-            putExtra(EXTRA_SNOOZE_MIN, payload.snoozeMinutes)
         }
         val fullScreenPi = PendingIntent.getActivity(
             this,
@@ -142,34 +87,14 @@ class AlarmRingingService : Service() {
             fullScreenIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // BroadcastReceiver PendingIntents carrying full snooze payload — safe even if service was killed
-        val dismissPi = PendingIntent.getBroadcast(
-            this,
-            7101,
-            Intent(this, AlarmActionReceiver::class.java).apply {
-                action = AlarmActionReceiver.ACTION_DISMISS_ALARM
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val snoozePi = PendingIntent.getBroadcast(
-            this,
-            7102,
-            Intent(this, AlarmActionReceiver::class.java).apply {
-                action = AlarmActionReceiver.ACTION_SNOOZE_ALARM
-                payload.repeat?.putInto(this)
-                putExtra(EXTRA_RULE_ID, payload.ruleId)
-                putExtra(EXTRA_PRAYER_KEY, payload.prayerKey)
-                putExtra(EXTRA_PRAYER_NAME, payload.prayerName)
-                putExtra(EXTRA_RULE_DESC, payload.ruleDesc)
-                putExtra(EXTRA_WINDOW_END_TEXT, payload.windowEndText)
-                putExtra(EXTRA_SOUND_KEY, payload.soundKey)
-                putExtra(EXTRA_CUSTOM_PATH, payload.customPath)
-                putExtra(EXTRA_VIBRATE, payload.vibrate)
-                putExtra(EXTRA_CRESCENDO, payload.crescendo)
-                putExtra(EXTRA_SNOOZE_MIN, payload.snoozeMinutes)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        fun actionIntent(action: String): PendingIntent {
+            val request = Intent(this, AlarmActionReceiver::class.java).apply {
+                this.action = action
+                data = android.net.Uri.parse("meeqat://ring/${occurrence.key}")
+                occurrence.putInto(this)
+            }
+            return PendingIntent.getBroadcast(this, 0, request, PendingIntent.FLAG_IMMUTABLE)
+        }
 
         val notif = NotificationCompat.Builder(this, NotificationChannelRegistry.CHANNEL_PRAYER_ALARM)
             .setSmallIcon(R.drawable.ic_notification_meeqat)
@@ -183,9 +108,9 @@ class AlarmRingingService : Service() {
             .setContentIntent(fullScreenPi)
             .apply {
                 if (payload.repeat != null) RepeatScheduler.addAction(this@AlarmRingingService, this, payload.repeat)
-                else addAction(0, localized().getString(R.string.dismiss), dismissPi)
-                if (payload.repeat == null || System.currentTimeMillis() + payload.snoozeMinutes * 60_000L < payload.repeat.endMillis) {
-                    addAction(0, localized().getString(R.string.snooze) + " · " + localized().getString(R.string.minute_count, payload.snoozeMinutes), snoozePi)
+                else addAction(0, localized().getString(R.string.dismiss), actionIntent(AlarmActionReceiver.ACTION_DISMISS_ALARM))
+                if (payload.deadline(SnoozeKind.STANDARD, System.currentTimeMillis()) != null) {
+                    addAction(0, localized().getString(R.string.snooze) + " · " + localized().getString(R.string.minute_count, payload.snoozeMinutes), actionIntent(AlarmActionReceiver.ACTION_SNOOZE_ALARM))
                 }
             }
             .build()
@@ -355,13 +280,10 @@ class AlarmRingingService : Service() {
 
     companion object {
         const val ACTION_START = "com.meeqat.app.action.ALARM_START"
-        const val ACTION_DISMISS = "com.meeqat.app.action.ALARM_DISMISS"
-        const val ACTION_SNOOZE = "com.meeqat.app.action.ALARM_SNOOZE"
         const val EXTRA_RULE_ID = "extra_rule_id"
         const val EXTRA_PRAYER_KEY = "extra_prayer_key"
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"
         const val EXTRA_RULE_DESC = "extra_rule_desc"
-        const val EXTRA_WINDOW_END_TEXT = "extra_window_end_text"
         const val EXTRA_SOUND_KEY = "extra_sound_key"
         const val EXTRA_CUSTOM_PATH = "extra_custom_path"
         const val EXTRA_VIBRATE = "extra_vibrate"
@@ -387,25 +309,11 @@ class AlarmRingingService : Service() {
             if (spec != null) RepeatScheduler.acknowledge(context, spec.key) else stopActive(context)
         }
 
-        fun snooze(context: Context) {
-            val payload = _activePayload.value
-            if (payload != null) {
-                ScheduleCoordinator.scheduleSnooze(
-                    context = context,
-                    ruleId = payload.ruleId,
-                    prayerKey = payload.prayerKey,
-                    prayerName = payload.prayerName,
-                    ruleDesc = payload.ruleDesc,
-                    windowEndText = payload.windowEndText,
-                    soundKey = payload.soundKey,
-                    customPath = payload.customPath,
-                    vibrate = payload.vibrate,
-                    crescendo = payload.crescendo,
-                    snoozeMinutes = payload.snoozeMinutes,
-                    repeat = payload.repeat,
-                )
-            }
+        fun snooze(context: Context, kind: SnoozeKind = SnoozeKind.STANDARD): Boolean {
+            val payload = _activePayload.value ?: return false
+            if (!ScheduleCoordinator.scheduleSnooze(context, payload, kind)) return false
             stopActive(context)
+            return true
         }
     }
 }

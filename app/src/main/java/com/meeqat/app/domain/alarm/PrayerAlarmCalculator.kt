@@ -117,6 +117,7 @@ object PrayerAlarmCalculator {
         now: Instant = Instant.now(),
         maxDaysAhead: Int = 14,
         dayTimesCache: MutableMap<LocalDate, DailyPrayerTimes> = mutableMapOf(),
+        includeSkipped: Boolean = false,
     ): ResolvedAlarmOccurrence? {
         if (!rule.enabled || rule.weekdayMask == WeekdayMask.EMPTY) return null
         val zoneId = settings.location.zoneId
@@ -127,6 +128,7 @@ object PrayerAlarmCalculator {
 
         for (offset in -1..maxDaysAhead) {
             val prayerDate = today.plusDays(offset.toLong())
+            if (!includeSkipped && settings.skippedAlarmDates[rule.id] == prayerDate) continue
             val dayTimes = dayFor(prayerDate)
             val nextDayTimes = dayFor(prayerDate.plusDays(1))
             val occ = evaluateForDay(rule, dayTimes, nextDayTimes, settings.ishaWindowEndMode, zoneId)

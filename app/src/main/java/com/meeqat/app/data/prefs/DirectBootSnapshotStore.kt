@@ -1,6 +1,7 @@
 package com.meeqat.app.data.prefs
 
 import android.content.Context
+import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AlarmTimingMode
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.AudioPlaybackDuration
@@ -8,12 +9,15 @@ import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.HighLatitudeOption
 import com.meeqat.app.domain.model.IshaWindowEndMode
 import com.meeqat.app.domain.model.LocationConfig
-import com.meeqat.app.domain.model.MadhabOption
 import com.meeqat.app.domain.model.MAX_REPEAT_MINUTES
+import com.meeqat.app.domain.model.MadhabOption
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.SnoozeOptions
+import com.meeqat.app.domain.model.TodayTheme
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -47,6 +51,12 @@ object DirectBootSnapshotStore {
             put("custom_audio_path", settings.customAudioFilePath.orEmpty())
             put("duration", settings.playbackDuration.storageKey)
             put("high_rel_athan", settings.highReliabilityAthan)
+            put("alarm_background", settings.alarmBackground.name)
+            put("alarm_sky", settings.alarmSky)
+            put("theme", settings.todayTheme.storageKey)
+            put("super_snooze", settings.snoozeOptions.superEnabled)
+            put("final_snooze", settings.snoozeOptions.finalEnabled)
+            put("final_minutes", settings.snoozeOptions.minutesBeforeEnd)
             put("alarms_master", settings.alarmsMasterEnabled)
             put("isha_end", settings.ishaWindowEndMode.storageKey)
 
@@ -78,6 +88,7 @@ object DirectBootSnapshotStore {
                 rulesArr.put(
                     JSONObject().apply {
                         put("id", r.id)
+                        settings.skippedAlarmDates[r.id]?.let { put("skip", it.toString()) }
                         put("prayer", r.prayer.storageKey)
                         put("enabled", r.enabled)
                         put("mode", r.timingMode.storageKey)
@@ -146,13 +157,23 @@ object DirectBootSnapshotStore {
                 playbackDuration = AudioPlaybackDuration.fromStorageKey(root.optString("duration")),
                 highReliabilityAthan = root.optBoolean("high_rel_athan", false),
                 prayerNotifications = notifs,
+                alarmBackground = AlarmBackground.fromKey(root.optString("alarm_background")),
+                alarmSky = root.optString("alarm_sky").ifBlank { null },
+                todayTheme = TodayTheme.fromStorageKey(root.optString("theme")),
+                snoozeOptions = SnoozeOptions(
+                    superEnabled = root.optBoolean("super_snooze", false),
+                    finalEnabled = root.optBoolean("final_snooze", false),
+                    minutesBeforeEnd = root.optInt("final_minutes", 15).coerceIn(SnoozeOptions.MINUTES_RANGE),
+                ),
                 alarmsMasterEnabled = root.optBoolean("alarms_master", true),
                 ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(root.optString("isha_end")),
             )
+            val skipped = mutableMapOf<Long, LocalDate>()
             val rules = mutableListOf<PrayerAlarmRule>()
             val arr = root.optJSONArray("rules") ?: JSONArray()
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
+                if (o.has("skip")) skipped[o.getLong("id")] = LocalDate.parse(o.getString("skip"))
                 rules.add(
                     PrayerAlarmRule(
                         id = o.optLong("id", i.toLong() + 1L),
@@ -170,7 +191,7 @@ object DirectBootSnapshotStore {
                     ),
                 )
             }
-            ScheduleSnapshot(settings = settings, alarmRules = rules)
+            ScheduleSnapshot(settings = settings.copy(skippedAlarmDates = skipped), alarmRules = rules)
         }.getOrNull()
     }
 }

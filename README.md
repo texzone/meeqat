@@ -54,6 +54,7 @@ Open **Alarms → Default settings** to choose the days for all alarms. Turn on 
 
 New installs start with **Punctual**, all alarm switches off, and no early Fajr reminder. Upgrades keep your saved times until you choose a profile. The Fajr window ends at sunrise. For Isha, choose the end of the window in **Sounds & options**.
 
+- **Skip next** — Tap this button under an enabled alarm to skip the date shown, including its repeats. Tap **Undo** before that time to restore it. Other alarms, Athan alerts and reminders keep their schedules.
 - **Edit a profile** — Tap a time. Adjust the preset value or select **Measure from** to change how Meeqat calculates the time. Tap **Save alarm**. Meeqat highlights a preset only when all five first alarm times match it.
 - **Replace a profile** — Meeqat asks before replacing custom times. Tap **Undo** to reverse up to five recent profile changes in the current session. Editing a first alarm time clears this history.
 - **Optional alarms** — Sunrise appears above Fajr. Qiyam appears after Isha. Tap **Qiyam** to set an alarm at the start of the last third of the night, or select **Measure from → Before Fajr**. Qiyam repeats stop at Fajr. Use **+** for an extra alarm.
@@ -62,6 +63,19 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 - **Repeats** — Turn on **Repeat alarm** or **Repeat notification**. Enter the interval in minutes and tap **Apply**. For an alarm, also tap **Save alarm**.
 
 **Acknowledge** stops the selected series for this prayer. You can also acknowledge a pending repeat on the **Alarms** screen. **Snooze** delays the next ring. Unanswered repeating alarms ring for up to 30 seconds each time. Repeats stop at the end of the prayer window. The next scheduled prayer keeps its settings. Early reminders occur once.
+
+### Alarm backgrounds and snooze options
+
+Open **Settings → Alarm settings**. The preview shows the full-screen alarm. Choose **Prayer theme** to use the scene for each prayer from your selected theme. Use **Preview prayer** to check another scene. Choose **Classic** for the original dark background. **Choose photo** imports a private copy. **Choose live wallpaper** opens the Night Skies gallery. These choices leave your phone wallpaper unchanged. If a photo or download is unavailable before the first unlock, Meeqat uses the prayer scene.
+
+Both extra snooze buttons are optional and start off. They appear only on the full-screen alarm.
+
+- **Super Snooze** doubles the normal delay. It appears only if the new ring time is before the end of the prayer window.
+- **Final reminder** rings when 15 minutes remain by default. You can set 1 to 60 minutes. The button appears only when at least 30 minutes remain and the reminder time is still ahead.
+
+The 30-minute limit controls when the button appears. Recommended prayer times vary by prayer and school of thought. See the [Hanafi guidance](https://seekersguidance.org/answers/hanafi-fiqh/until-what-time-can-i-delay-prayer/) and [Shafi‘i guidance](https://seekersguidance.org/answers/prayer-shafii-fiqh/can-one-pray-just-before-the-time-expires/). Allow enough time to prepare and complete the prayer.
+
+With notifications enabled, the snooze notification shows the next ring time on your phone clock. Expand it and tap **Dismiss alarm** to cancel that occurrence and its repeats. Swiping away the notification leaves the alarm scheduled. You can also dismiss it from **Alarms**.
 
 ### Notification sound and playback duration
 

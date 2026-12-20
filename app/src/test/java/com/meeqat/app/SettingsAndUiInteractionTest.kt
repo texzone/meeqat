@@ -31,6 +31,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import com.meeqat.app.data.prefs.SettingsRepository
+import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AppSettings
@@ -46,6 +47,7 @@ import com.meeqat.app.platform.sensors.CompassReading
 import com.meeqat.app.ui.ReliabilityStatus
 import com.meeqat.app.ui.UpdaterUiState
 import com.meeqat.app.ui.screens.AlarmDefaultsEditor
+import com.meeqat.app.ui.screens.AlarmSettings
 import com.meeqat.app.ui.screens.AlarmsScreen
 import com.meeqat.app.ui.screens.CalendarScreen
 import com.meeqat.app.ui.screens.IntervalEditor
@@ -295,6 +297,52 @@ class SettingsAndUiInteractionTest {
             assertEquals(13, notification)
         }
         composeRule.onNodeWithText("Every 13 minutes").assertIsDisplayed()
+    }
+
+    @Test
+    fun alarmBackgroundAndSnoozeControlsAreIndependent() {
+        var state by mutableStateOf(AppSettings())
+        composeRule.setContent {
+            MeeqatTheme {
+                androidx.compose.foundation.layout.Column {
+                    AlarmSettings(state, { state = it(state) }, {})
+                }
+            }
+        }
+        composeRule.onNodeWithText("Prayer theme").assertIsSelected()
+        composeRule.onNodeWithText("Classic").performClick().assertIsSelected()
+        composeRule.onNodeWithText("Super Snooze").assertIsOff().performClick()
+        composeRule.onNodeWithText("Final reminder").assertIsOff().performClick()
+        composeRule.onNodeWithText("15 min before end").assertExists()
+        composeRule.onNodeWithContentDescription("Increase").performClick()
+        composeRule.runOnIdle {
+            assertEquals(16, state.snoozeOptions.minutesBeforeEnd)
+            assertTrue(state.snoozeOptions.superEnabled && state.snoozeOptions.finalEnabled)
+            assertEquals(AlarmBackground.CLASSIC, state.alarmBackground)
+        }
+    }
+
+    @Test
+    fun skipNextCanBeUndoneWithoutChangingTheRule() {
+        val rule = PrayerAlarmRule(id = 12, prayer = PrayerType.FAJR, enabled = true)
+        var state by mutableStateOf(AppSettings())
+        composeRule.setContent {
+            MeeqatTheme {
+                AlarmsScreen(
+                    settings = state, alarmRules = listOf(rule), now = Instant.parse("2026-12-17T18:00:00Z"),
+                    pendingRepeats = emptyList(), onAcknowledge = {}, onUpdateNotification = { _, _ -> },
+                    defaults = AlarmDefaults(), onApplyDefaults = {}, onProfileChange = {},
+                    onUpdateSettings = { state = it(state) }, onMasterToggle = {}, onIshaEndChange = {},
+                    onToggleRule = { _, _ -> error("Skip must not disable an alarm") }, onSaveRule = {},
+                    onDeleteRule = {}, onTestAlarm5s = {}, bottomPadding = 0.dp,
+                )
+            }
+        }
+        composeRule.onNodeWithText("Skip next").performScrollTo().performClick()
+        composeRule.onNodeWithText("Skipped · ", substring = true).assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals("2026-12-18", state.skippedAlarmDates[rule.id].toString()) }
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.runOnIdle { assertTrue(state.skippedAlarmDates.isEmpty()) }
     }
 
     @Test

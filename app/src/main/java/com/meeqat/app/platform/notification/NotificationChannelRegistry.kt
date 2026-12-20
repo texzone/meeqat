@@ -12,6 +12,7 @@ object NotificationChannelRegistry {
     const val CHANNEL_ATHAN_ALERT = "meeqat_athan_alert_v1"
     const val CHANNEL_PRAYER_REMINDER = "meeqat_prayer_reminder_v1"
     const val CHANNEL_PLAYBACK_ONGOING = "meeqat_playback_ongoing_v1"
+    const val CHANNEL_SNOOZED = "meeqat_snoozed_v1"
     const val CHANNEL_UPDATES = "meeqat_app_updates_v1"
 
     fun ensureAll(context: Context) {
@@ -28,6 +29,14 @@ object NotificationChannelRegistry {
             enableVibration(false) // Managed by AlarmRingingService per-rule toggle
             setBypassDnd(true)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
+        val snoozedChannel = NotificationChannel(
+            CHANNEL_SNOOZED, strings.getString(R.string.snoozed), NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
         }
 
         val athanChannel = NotificationChannel(
@@ -76,7 +85,7 @@ object NotificationChannelRegistry {
         }
 
         nm.createNotificationChannels(
-            listOf(alarmChannel, athanChannel, systemChannel, reminderChannel, playbackChannel, updatesChannel),
+            listOf(alarmChannel, snoozedChannel, athanChannel, systemChannel, reminderChannel, playbackChannel, updatesChannel),
         )
     }
 }

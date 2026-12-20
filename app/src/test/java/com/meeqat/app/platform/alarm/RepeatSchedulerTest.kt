@@ -11,6 +11,10 @@ import com.meeqat.app.data.db.AlarmRepository
 import com.meeqat.app.data.db.MeeqatDatabase
 import com.meeqat.app.data.prefs.DirectBootSnapshotStore
 import com.meeqat.app.data.prefs.SettingsRepository
+import com.meeqat.app.domain.model.AlarmBackground
+import com.meeqat.app.domain.model.SnoozeOptions
+import com.meeqat.app.domain.model.SnoozeKind
+import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AlarmTimingMode
@@ -66,6 +70,103 @@ class RepeatSchedulerTest {
 
     private fun repeats() = scheduled().filter { RepeatScheduler.isFollowUp(it.second) }
         .associate { (time, intent) -> RepeatSpec.from(intent)!!.key to time }
+
+    @Test
+    fun skipSurvivesReschedulingAndDirectBootWithoutChangingAnotherAlarmOrAthan() {
+        val rules = listOf(rule, rule.copy(id = 45))
+        val config = settings.copy(skippedAlarmDates = mapOf(rule.id to day.localDate))
+        val now = day.isha.minusSeconds(60)
+        ScheduleCoordinator.rescheduleWithState(context, settings, rules, now)
+        val queued = scheduled().single { it.second.getLongExtra(AlarmRingingService.EXTRA_RULE_ID, 0L) == rule.id }.second
+        ScheduleCoordinator.rescheduleWithState(context, config, rules, now, saveSnapshot = true)
+        assertTrue(ScheduleCoordinator.isSkipped(context, queued))
+        val saved = DirectBootSnapshotStore.load(context)!!
+        assertEquals(config.skippedAlarmDates, saved.settings.skippedAlarmDates)
+        ScheduleCoordinator.rescheduleWithState(context, saved.settings, saved.alarmRules, now)
+        fun alarms(id: Long) = scheduled().filter { it.second.getLongExtra(AlarmRingingService.EXTRA_RULE_ID, 0L) == id }
+        val tomorrow = PrayerCalculationEngine.calculateDay(day.localDate.plusDays(1), settings)
+        assertEquals(tomorrow.isha.toEpochMilli(), alarms(44).single().first)
+        assertEquals(start, alarms(45).single().first)
+        assertTrue(scheduled().any { it.first == start && it.second.component?.className == AthanTriggerReceiver::class.java.name })
+        ScheduleCoordinator.rescheduleWithState(context, settings, rules, now)
+        assertEquals(start, alarms(44).single().first)
+        assertFalse(ScheduleCoordinator.isSkipped(context, queued))
+    }
+
+    @Test
+    fun snoozedOneTimeAlarmCanBeDismissedWithoutCancelingTomorrow() {
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        NotificationChannelRegistry.ensureAll(context)
+        val one = rule.copy(repeatMinutes = 0)
+        val config = settings.copy(snoozeOptions = SnoozeOptions(true, true, 17), todayTheme = TodayTheme.ARCHITECTURE)
+        ScheduleCoordinator.rescheduleWithState(context, config, listOf(one), day.isha.minusSeconds(1))
+        val first = scheduled().single { it.first == start && RepeatSpec.from(it.second)?.isAlarm == true }.second
+        val spec = RepeatSpec.from(first)!!
+        val payload = ActiveAlarmPayload(first, spec)
+        assertEquals(config.todayTheme, payload.theme)
+        assertTrue(RepeatScheduler.onDelivery(context, first, start))
+        assertTrue(repeats().isEmpty())
+        assertTrue(ScheduleCoordinator.scheduleSnooze(context, payload, SnoozeKind.FINAL, start))
+        val due = spec.endMillis - 17 * 60_000L
+        assertEquals(mapOf(spec.key to due), repeats())
+        ScheduleCoordinator.rescheduleWithState(context, config, listOf(one), day.isha.plusSeconds(1))
+        val snoozed = scheduled().single { it.first == due }.second
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val notice = nm.activeNotifications.single { it.tag == spec.key }.notification
+        assertEquals(NotificationChannelRegistry.CHANNEL_SNOOZED, notice.channelId)
+        assertTrue(notice.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0)
+        val action = shadowOf(notice.actions.single().actionIntent).savedIntent
+        assertEquals(due, action.getLongExtra(SnoozeNotice.DEADLINE, -1L))
+        AlarmActionReceiver().onReceive(context, action)
+        assertTrue(repeats().isEmpty())
+        assertFalse(RepeatScheduler.onDelivery(context, snoozed, due))
+        assertTrue(nm.activeNotifications.none { it.tag == spec.key })
+        assertTrue(scheduled().any { it.first > due && it.second.getLongExtra(AlarmRingingService.EXTRA_RULE_ID, 0L) == one.id })
+    }
+
+    @Test
+    fun deniedNotificationsDoNotPreventSnoozingAndDisablingTheRuleCancelsTheSnooze() {
+        shadowOf(context as android.app.Application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val one = rule.copy(repeatMinutes = 0)
+        ScheduleCoordinator.rescheduleWithState(context, settings, listOf(one), day.isha.minusSeconds(1))
+        val first = scheduled().single { it.first == start && RepeatSpec.from(it.second)?.isAlarm == true }.second
+        val spec = RepeatSpec.from(first)!!
+        val payload = ActiveAlarmPayload(first, spec)
+        assertTrue(ScheduleCoordinator.scheduleSnooze(context, payload, SnoozeKind.STANDARD, start))
+        val due = start + 5 * 60_000L
+        assertEquals(mapOf(spec.key to due), repeats())
+        val snoozed = scheduled().single { it.first == due }.second
+        assertTrue(RepeatScheduler.onDelivery(context, snoozed, due))
+        assertTrue(repeats().isEmpty())
+        assertTrue(ScheduleCoordinator.scheduleSnooze(context, payload, SnoozeKind.STANDARD, due))
+        ScheduleCoordinator.rescheduleWithState(context, settings, listOf(one.copy(enabled = false)), day.isha.plusSeconds(301))
+        assertTrue(repeats().isEmpty())
+    }
+
+    @Test
+    fun superSnoozeReplacesPendingRepeatThenResumesItsOriginalInterval() {
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        NotificationChannelRegistry.ensureAll(context)
+        val config = settings.copy(snoozeOptions = SnoozeOptions(superEnabled = true))
+        ScheduleCoordinator.rescheduleWithState(context, config, listOf(rule), day.isha.minusSeconds(1))
+        val first = scheduled().single { it.first == start && RepeatSpec.from(it.second)?.isAlarm == true }.second
+        val spec = RepeatSpec.from(first)!!
+        assertTrue(RepeatScheduler.onDelivery(context, first, start))
+        val payload = ActiveAlarmPayload(first, spec)
+        assertTrue(ScheduleCoordinator.scheduleSnooze(context, payload, SnoozeKind.SUPER, start))
+        val due = start + 10 * 60_000L
+        assertEquals(mapOf(spec.key to due), repeats())
+        val nm = context.getSystemService(NotificationManager::class.java)
+        val action = nm.activeNotifications.single { it.tag == spec.key }.notification.actions.single()
+        val ring = scheduled().single { it.first == due }.second
+        assertEquals(5, ActiveAlarmPayload(ring, spec).snoozeMinutes)
+        assertTrue(RepeatScheduler.onDelivery(context, ring, due))
+        assertTrue(nm.activeNotifications.none { it.tag == spec.key })
+        AlarmActionReceiver().onReceive(context, shadowOf(action.actionIntent).savedIntent)
+        assertEquals(mapOf(spec.key to due + 5 * 60_000L), repeats())
+        RepeatScheduler.acknowledge(context, spec.key)
+        assertTrue(repeats().isEmpty())
+    }
 
     @Test
     fun independentSeriesSurviveReschedulingAndAcknowledgeOnlyThisOccurrence() {
@@ -357,7 +458,9 @@ class RepeatSchedulerTest {
         val repo = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) {
             context.cacheDir.resolve("repeats.preferences_pb")
         })
-        val customized = settings.copy(alarmSound = MeeqatSound.MEDINA_BREEZE, notificationSound = MeeqatSound.HIJAZ_DAWN)
+        val customized = settings.copy(alarmSound = MeeqatSound.MEDINA_BREEZE, notificationSound = MeeqatSound.HIJAZ_DAWN,
+            snoozeOptions = SnoozeOptions(true, true, 23), skippedAlarmDates = mapOf(rule.id to day.localDate),
+            todayTheme = TodayTheme.ARCHITECTURE, alarmBackground = AlarmBackground.SKY, alarmSky = "aurora-hd.webp")
         repo.save(customized)
         val current = repo.getCurrent()
         assertEquals(customized, current)
@@ -366,6 +469,11 @@ class RepeatSchedulerTest {
         assertNotNull(snapshot)
         assertEquals(settings.prayerNotifications, snapshot!!.settings.prayerNotifications)
         assertEquals(customized.alarmSound, snapshot.settings.alarmSound)
+        assertEquals(customized.skippedAlarmDates, snapshot.settings.skippedAlarmDates)
+        assertEquals(customized.snoozeOptions, snapshot.settings.snoozeOptions)
+        assertEquals(customized.todayTheme, snapshot.settings.todayTheme)
+        assertEquals(customized.alarmBackground, snapshot.settings.alarmBackground)
+        assertEquals(customized.alarmSky, snapshot.settings.alarmSky)
         assertEquals(customized.notificationSound, snapshot.settings.notificationSound)
         assertEquals(rule, snapshot.alarmRules.single())
     }

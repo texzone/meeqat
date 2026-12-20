@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.meeqat.app.R
+import com.meeqat.app.data.prefs.SettingsRepository
 import com.meeqat.app.data.updater.NightSky
 import com.meeqat.app.data.updater.NightSkyStore
 import com.meeqat.app.data.updater.SkyAlbum
@@ -47,6 +48,7 @@ import kotlinx.coroutines.launch
 internal fun NightSkyGallery(
     draft: List<NightSky>,
     onClose: () -> Unit,
+    allowRotation: Boolean = true,
     onChoose: (List<NightSky>) -> Unit,
 ) {
     val context = LocalContext.current
@@ -64,7 +66,8 @@ internal fun NightSkyGallery(
         failed = false
         loading = true
         try {
-            inUse = draft + context.wallpaperStyles().first().skies
+            val alarmSky = SettingsRepository(context.applicationContext).getCurrent().alarmSky
+            inUse = draft + context.wallpaperStyles().first().skies + NightSky.entries.filter { it.asset.name == alarmSky }
             installed = store.installed()
         } catch (cancel: CancellationException) {
             throw cancel
@@ -110,7 +113,7 @@ internal fun NightSkyGallery(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
     )) {
         SkyPicker(draft, installed, inUse, loading, failed || failedAlbums.isNotEmpty(), progress,
-            onClose, { failedAlbums.clear(); attempt++ }, ::choose, preview = { sky ->
+            onClose, { failedAlbums.clear(); attempt++ }, ::choose, allowRotation = allowRotation, preview = { sky ->
                 var bitmap by remember(sky) { mutableStateOf<Bitmap?>(null) }
                 LaunchedEffect(sky, attempt) {
                     if (bitmap == null && sky.album !in failedAlbums) {
@@ -146,7 +149,8 @@ internal fun NightSkyGallery(
 internal fun SkyPicker(
     draft: List<NightSky>, installed: List<NightSky>, inUse: List<NightSky>,
     loading: Boolean, failed: Boolean, progress: Float?, onClose: () -> Unit, retry: () -> Unit,
-    choose: (List<NightSky>) -> Unit, preview: @Composable (NightSky) -> Bitmap?, remove: (NightSky) -> Unit,
+    choose: (List<NightSky>) -> Unit, preview: @Composable (NightSky) -> Bitmap?,
+    allowRotation: Boolean = true, remove: (NightSky) -> Unit,
 ) {
     val context = LocalContext.current
     var rotating by rememberSaveable { mutableStateOf(draft.size > 1) }
@@ -171,7 +175,9 @@ internal fun SkyPicker(
                 style = MeeqatTypography.headlineSerif, color = IvoryText)
             IconButton(onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = ChampagneGold) }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ObsidianCard)
+        if (!allowRotation) {
+            Text(hint, style = MeeqatTypography.bodyMedium, color = MutedIvory)
+        } else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ObsidianCard)
             .toggleable(rotating, enabled = idle, role = Role.Checkbox) { rotating = it }
             .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {

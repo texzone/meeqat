@@ -44,37 +44,15 @@ class AlarmActionReceiver : BroadcastReceiver() {
                 val spec = RepeatSpec.from(intent) ?: return
                 RepeatScheduler.acknowledge(context, spec.key)
             }
-            ACTION_DISMISS_ALARM -> {
-                AlarmRingingService.dismiss(context)
+            SnoozeNotice.DISMISS -> {
+                val key = RepeatSpec.from(intent)?.key ?: return
+                RepeatScheduler.dismissSnooze(context, key, intent.getLongExtra(SnoozeNotice.DEADLINE, 0))
             }
-            ACTION_SNOOZE_ALARM -> {
-                val payload = AlarmRingingService.activePayload.value ?: ActiveAlarmPayload(
-                    ruleId = intent.getLongExtra(AlarmRingingService.EXTRA_RULE_ID, 0L),
-                    prayerKey = intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_KEY) ?: "fajr",
-                    prayerName = intent.getStringExtra(AlarmRingingService.EXTRA_PRAYER_NAME) ?: "Prayer Alarm",
-                    ruleDesc = intent.getStringExtra(AlarmRingingService.EXTRA_RULE_DESC).orEmpty(),
-                    windowEndText = intent.getStringExtra(AlarmRingingService.EXTRA_WINDOW_END_TEXT).orEmpty(),
-                    soundKey = intent.getStringExtra(AlarmRingingService.EXTRA_SOUND_KEY).orEmpty(),
-                    customPath = intent.getStringExtra(AlarmRingingService.EXTRA_CUSTOM_PATH),
-                    vibrate = intent.getBooleanExtra(AlarmRingingService.EXTRA_VIBRATE, true),
-                    crescendo = intent.getBooleanExtra(AlarmRingingService.EXTRA_CRESCENDO, true),
-                    snoozeMinutes = intent.getIntExtra(AlarmRingingService.EXTRA_SNOOZE_MIN, 5).coerceIn(1, 30),
-                )
-                ScheduleCoordinator.scheduleSnooze(
-                    context = context,
-                    ruleId = payload.ruleId,
-                    prayerKey = payload.prayerKey,
-                    prayerName = payload.prayerName,
-                    ruleDesc = payload.ruleDesc,
-                    windowEndText = payload.windowEndText,
-                    soundKey = payload.soundKey,
-                    customPath = payload.customPath,
-                    vibrate = payload.vibrate,
-                    crescendo = payload.crescendo,
-                    snoozeMinutes = payload.snoozeMinutes,
-                    repeat = payload.repeat,
-                )
-                AlarmRingingService.stopActive(context)
+            ACTION_DISMISS_ALARM, ACTION_SNOOZE_ALARM -> {
+                val key = RepeatSpec.from(intent)?.key ?: return
+                if (AlarmRingingService.activePayload.value?.occurrence?.key != key) return
+                if (intent.action == ACTION_DISMISS_ALARM) AlarmRingingService.dismiss(context)
+                else AlarmRingingService.snooze(context)
             }
             ACTION_STOP_ATHAN -> {
                 AthanPlaybackService.stop(context)

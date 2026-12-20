@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 class AlarmTriggerReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (!RepeatScheduler.onDelivery(context, intent)) return
+        if (ScheduleCoordinator.isSkipped(context, intent) || !RepeatScheduler.onDelivery(context, intent)) return
         val isTest = intent.getBooleanExtra(AlarmRingingService.EXTRA_IS_TEST, false)
 
         // Hold short CPU WakeLock across BroadcastReceiver -> ForegroundService handoff

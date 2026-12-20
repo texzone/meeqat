@@ -181,6 +181,7 @@ fun TodayScreen(
         todayTimes,
         tomorrowTimes,
         settings.ishaWindowEndMode,
+        settings.skippedAlarmDates,
         settings.alarmsMasterEnabled,
     ) {
         if (!settings.alarmsMasterEnabled) {
@@ -189,7 +190,8 @@ fun TodayScreen(
             val windowDay = if (isPostMidnightBeforeFajr) yesterdayTimes else todayTimes
             val windowNextDay = if (isPostMidnightBeforeFajr) todayTimes else tomorrowTimes
             alarmRules
-                .filter { it.enabled && it.prayer == active.currentPrayer }
+                .filter { it.enabled && it.prayer == active.currentPrayer &&
+                    settings.skippedAlarmDates[it.id] != windowDay.localDate }
                 .map { rule ->
                     PrayerAlarmCalculator.evaluateForDay(
                         rule = rule,
@@ -498,7 +500,12 @@ internal fun PrayerScheduleDetails(
                 else browsedTimes.timeFor(prayer)
             val pTimeStr = timeFmt.format(time)
             val notifCfg = settings.prayerNotifications[prayer] ?: PerPrayerNotificationConfig.defaultFor(prayer)
-            val activeAlarmsForPrayer = alarmRules.filter { it.enabled && it.prayer == prayer }
+            val alarmDate = if (selectedDayOffset == 0 && (prayer == PrayerType.QIYAM || prayer == PrayerType.ISHA)) {
+                night.localDate
+            } else browsedTimes.localDate
+            val activeAlarmsForPrayer = alarmRules.filter {
+                it.enabled && it.prayer == prayer && settings.skippedAlarmDates[it.id] != alarmDate
+            }
 
             PrayerCardRow(
                 prayer = prayer,

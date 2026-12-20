@@ -99,19 +99,23 @@ internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
     )
 }
 
+internal fun AtomicFile.writePhoto(photo: Bitmap) {
+    val stream = startWrite()
+    try {
+        check(photo.compress(Bitmap.CompressFormat.JPEG, 98, stream))
+        finishWrite(stream)
+    } catch (error: Exception) {
+        failWrite(stream)
+        throw error
+    }
+}
+
 // Keep a bounded private copy. The system picker only grants temporary access.
 internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?) = withContext(Dispatchers.IO) {
     require(style.background != Background.SKIES || style.skies.isNotEmpty())
     val file = photoFile
     if (style.background == Background.PHOTO && photo != null) {
-        val stream = file.startWrite()
-        try {
-            check(photo.compress(Bitmap.CompressFormat.JPEG, 98, stream))
-            file.finishWrite(stream)
-        } catch (error: Exception) {
-            file.failWrite(stream)
-            throw error
-        }
+        file.writePhoto(photo)
     }
     wallpaperStore.edit {
         it[sceneKey] = style.background.name

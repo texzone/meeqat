@@ -37,7 +37,8 @@ data class RepeatSpec(val key: String, val minutes: Int, val endMillis: Long) {
         fun from(intent: Intent): RepeatSpec? {
             val key = intent.getStringExtra(KEY) ?: return null
             val minutes = intent.getIntExtra(INTERVAL, 0)
-            if (minutes !in 1..MAX_REPEAT_MINUTES) return null
+            // Zero is a native alarm that can be snoozed but never repeats automatically.
+            if (minutes !in 1..MAX_REPEAT_MINUTES && !(minutes == 0 && key.startsWith("alarm/"))) return null
             return RepeatSpec(key, minutes, intent.getLongExtra(END, 0L))
         }
 
@@ -49,7 +50,7 @@ data class RepeatSpec(val key: String, val minutes: Int, val endMillis: Long) {
     }
 }
 
-data class PendingRepeat(val key: String, val at: Instant) {
+data class PendingRepeat(val key: String, val at: Instant, val snoozed: Boolean = false) {
     fun forRule(id: Long) = key.startsWith("alarm/$id/")
     fun forNotification(prayer: PrayerType) = key.startsWith("notification/${prayer.storageKey}/")
 }
@@ -60,6 +61,7 @@ data class PendingRepeat(val key: String, val at: Instant) {
  */
 object RepeatScheduler {
     private const val DUE = "repeat_due"
+    private const val SNOOZED = "snoozed/"
     private const val PRIORITY = "repeat_priority"
 
     private fun prefs(context: Context) = context.applicationContext.createDeviceProtectedStorageContext()
@@ -68,7 +70,11 @@ object RepeatScheduler {
     fun observe(context: Context) = callbackFlow {
         val storage = prefs(context)
         fun emitActive() {
-            trySend(storage.all.map { (key, due) -> PendingRepeat(key, Instant.ofEpochMilli(due as Long)) })
+            val entries = storage.all
+            trySend(entries.mapNotNull { (key, due) ->
+                if (due is Long) PendingRepeat(key, Instant.ofEpochMilli(due), entries[SNOOZED + key] == true)
+                else null
+            })
         }
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> emitActive() }
         storage.registerOnSharedPreferenceChangeListener(listener)
@@ -95,10 +101,12 @@ object RepeatScheduler {
             // Do not suppress the original alarm if the user set an offset beyond the window.
             return !isFollowUp(intent)
         }
+        if (spec.minutes == 0) {
+            if (isFollowUp(intent)) cancel(context, spec.key)
+            return true
+        }
         val next = now + spec.minutes * 60_000L
-        if (next < spec.endMillis) {
-            schedule(context, intent, spec, next)
-        } else {
+        if (next >= spec.endMillis || !schedule(context, intent, spec, next)) {
             cancel(context, spec.key)
         }
         return true
@@ -108,24 +116,32 @@ object RepeatScheduler {
     fun snooze(context: Context, intent: Intent, spec: RepeatSpec, due: Long): Boolean {
         if (due >= spec.endMillis) return false
         spec.putInto(intent)
-        schedule(context, intent, spec, due)
-        return true
+        return schedule(context, intent, spec, due, snoozed = true)
     }
 
     // Rebuild payloads from current settings, never from an arbitrary serialized intent.
     @Synchronized
-    fun restore(context: Context, candidates: Map<String, Intent>, now: Long) {
-        for ((key, stored) in prefs(context).all) {
-            val intent = candidates[key]
+    fun restore(
+        context: Context, candidates: Map<String, Intent>, now: Long,
+        testAlarm: (Long) -> Intent? = { null },
+    ) {
+        val entries = prefs(context).all
+        for ((key, stored) in entries) {
+            if (stored !is Long) continue
+            val snoozed = entries[SNOOZED + key] == true
+            val intent = if (key.startsWith("alarm/-1/")) {
+                key.substringAfterLast('/').toLongOrNull()?.let(testAlarm)
+            } else candidates[key]
             val spec = intent?.let(RepeatSpec::from)
-            if (spec == null || spec.endMillis <= now) {
+            if (spec == null || spec.endMillis <= now || (!snoozed && spec.minutes == 0)) {
                 cancel(context, key)
                 continue
             }
-            val due = stored as Long
+            val due = stored
             // Keep the token if delivery is already queued. Android delivers a past deadline
             // once on reboot. onDelivery schedules the next one from the actual delivery time.
-            if (due < spec.endMillis) schedule(context, intent, spec, due) else cancel(context, key)
+            if (due >= spec.endMillis) cancel(context, key)
+            else schedule(context, intent, spec, due, snoozed)
         }
     }
 
@@ -133,23 +149,48 @@ object RepeatScheduler {
         Intent(context, if (key.startsWith("alarm/")) AlarmTriggerReceiver::class.java else AthanTriggerReceiver::class.java)
             .setData(Uri.parse("meeqat://repeat/$key"))
 
-    private fun schedule(context: Context, source: Intent, spec: RepeatSpec, due: Long) {
-        val am = context.getSystemService(AlarmManager::class.java) ?: return
+    private fun schedule(
+        context: Context, source: Intent, spec: RepeatSpec, due: Long, snoozed: Boolean = false,
+    ): Boolean {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return false
         val intent = trigger(context, spec.key).putExtras(source).putExtra(DUE, due)
         val pi = PendingIntent.getBroadcast(
             context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        prefs(context).edit().putLong(spec.key, due).apply()
-        ScheduleCoordinator.scheduleExactOrClock(
+        val scheduled = ScheduleCoordinator.scheduleExactOrClock(
             context, am, due, pi,
             useAlarmClock = spec.isAlarm || intent.getBooleanExtra(PRIORITY, false),
             canExact = ScheduleCoordinator.canScheduleExactAlarms(context),
         )
+        if (!scheduled) return false
+        val store = prefs(context)
+        val wasSnoozed = store.getBoolean(SNOOZED + spec.key, false)
+        store.edit().putLong(spec.key, due).apply {
+            if (snoozed) putBoolean(SNOOZED + spec.key, true) else remove(SNOOZED + spec.key)
+        }.apply()
+        if (snoozed) {
+            // A blocked notification must never prevent an alarm from being scheduled.
+            runCatching { SnoozeNotice.show(context, ActiveAlarmPayload(intent, spec), due) }
+        } else if (wasSnoozed) SnoozeNotice.clear(context, spec.key)
+        return true
+    }
+
+    @Synchronized
+    fun dismissSnooze(context: Context, key: String, due: Long) {
+        val storage = prefs(context)
+        if (storage.getBoolean(SNOOZED + key, false) && storage.getLong(key, 0) == due) cancel(context, key)
+    }
+
+    @Synchronized
+    fun cancelForRule(context: Context, id: Long) {
+        prefs(context).all.keys.filter { it.startsWith("alarm/$id/") }.forEach { cancel(context, it) }
     }
 
     @Synchronized
     private fun cancel(context: Context, key: String) {
-        prefs(context).edit().remove(key).apply()
+        val storage = prefs(context)
+        if (storage.getBoolean(SNOOZED + key, false)) SnoozeNotice.clear(context, key)
+        storage.edit().remove(key).remove(SNOOZED + key).apply()
         val pi = PendingIntent.getBroadcast(
             context, 0, trigger(context, key), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         ) ?: return
@@ -159,7 +200,7 @@ object RepeatScheduler {
 
     fun acknowledge(context: Context, key: String) {
         cancel(context, key)
-        if (AlarmRingingService.activePayload.value?.repeat?.key == key) AlarmRingingService.stopActive(context)
+        if (AlarmRingingService.activePayload.value?.occurrence?.key == key) AlarmRingingService.stopActive(context)
         if (AthanPlaybackService.activeRepeatKey == key) AthanPlaybackService.stop(context)
         NotificationManagerCompat.from(context).cancel(key, NOTIFICATION_ID)
     }

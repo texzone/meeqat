@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.CalculationMethodOption
@@ -23,9 +25,11 @@ import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.MethodUpdateBanner
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
 import com.meeqat.app.domain.model.PrayerType
+import com.meeqat.app.domain.model.SnoozeOptions
 import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
 import com.meeqat.app.domain.model.awayFromHome
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -67,6 +71,12 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val HOME_LON = doublePreferencesKey("home_lon")
         val HOME_TZ = stringPreferencesKey("home_tz")
         val HOME_COUNTRY = stringPreferencesKey("home_country")
+        val ALARM_BACKGROUND = stringPreferencesKey("alarm_background")
+        val ALARM_SKY = stringPreferencesKey("alarm_sky")
+        val SUPER_SNOOZE = booleanPreferencesKey("super_snooze")
+        val FINAL_SNOOZE = booleanPreferencesKey("final_snooze")
+        val FINAL_MINUTES = intPreferencesKey("final_minutes")
+        val SKIPPED_ALARMS = stringSetPreferencesKey("skipped_alarm_dates")
         val ALARMS_MASTER = booleanPreferencesKey("alarms_master")
         val ISHA_END_MODE = stringPreferencesKey("isha_end_mode")
 
@@ -194,6 +204,16 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 mode = HijriCalendarMode.fromStorageKey(prefs[Keys.HIJRI_MODE]),
                 dayOffset = (prefs[Keys.HIJRI_OFFSET] ?: 0).coerceIn(-2, 2),
             ),
+            alarmBackground = AlarmBackground.fromKey(prefs[Keys.ALARM_BACKGROUND]),
+            alarmSky = prefs[Keys.ALARM_SKY],
+            snoozeOptions = SnoozeOptions(
+                superEnabled = prefs[Keys.SUPER_SNOOZE] ?: false,
+                finalEnabled = prefs[Keys.FINAL_SNOOZE] ?: false,
+                minutesBeforeEnd = (prefs[Keys.FINAL_MINUTES] ?: 15).coerceIn(SnoozeOptions.MINUTES_RANGE),
+            ),
+            skippedAlarmDates = prefs[Keys.SKIPPED_ALARMS].orEmpty().mapNotNull { entry ->
+                runCatching { entry.substringBefore(':').toLong() to LocalDate.parse(entry.substringAfter(':')) }.getOrNull()
+            }.toMap(),
             alarmsMasterEnabled = prefs[Keys.ALARMS_MASTER] ?: true,
             ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(prefs[Keys.ISHA_END_MODE]),
             handledAutoMethodCountry = resolvedHandledCountry,
@@ -264,6 +284,12 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             prefs[Keys.HIJRI_MODE] = settings.hijri.mode.storageKey
             prefs[Keys.HIJRI_OFFSET] = settings.hijri.clampedOffset
 
+            prefs[Keys.ALARM_BACKGROUND] = settings.alarmBackground.name
+            if (settings.alarmSky == null) prefs.remove(Keys.ALARM_SKY) else prefs[Keys.ALARM_SKY] = settings.alarmSky
+            prefs[Keys.SUPER_SNOOZE] = settings.snoozeOptions.superEnabled
+            prefs[Keys.FINAL_SNOOZE] = settings.snoozeOptions.finalEnabled
+            prefs[Keys.FINAL_MINUTES] = settings.snoozeOptions.minutesBeforeEnd
+            prefs[Keys.SKIPPED_ALARMS] = settings.skippedAlarmDates.map { (id, date) -> "$id:$date" }.toSet()
             prefs[Keys.ALARMS_MASTER] = settings.alarmsMasterEnabled
             prefs[Keys.ISHA_END_MODE] = settings.ishaWindowEndMode.storageKey
 

@@ -122,6 +122,11 @@ data class AppSettings(
     val showSevenTimes: Boolean = todayTheme == TodayTheme.LAKESIDE,
     val hijri: HijriConfig = HijriConfig(),
     val alarmsMasterEnabled: Boolean = true,
+    val alarmBackground: AlarmBackground = AlarmBackground.PRAYER,
+    val alarmSky: String? = null,
+    val snoozeOptions: SnoozeOptions = SnoozeOptions(),
+    // Match the prayer date, even for an Isha alarm that rings after midnight.
+    val skippedAlarmDates: Map<Long, LocalDate> = emptyMap(),
     val travelerMode: Boolean = false,
     val homeBase: LocationConfig? = null,
     val travelPromptSeen: Boolean = false,
