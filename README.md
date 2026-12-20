@@ -113,14 +113,14 @@ The countdown follows the five daily prayers and uses your prayer time adjustmen
 
 ### Night Skies
 
-Open **Settings → Live wallpaper → Night Skies**. Meeqat downloads a small preview sheet from [GitHub](https://github.com/texzone/meeqat/releases/tag/night-skies-v1) the first time you open the gallery. The APK contains no images from this collection.
+Open **Settings → Live wallpaper → Night Skies**. Tap **All · 60** to choose an album. [Stargazing, Cosmos, Landscapes, Night lights and Dreamscapes](https://github.com/texzone/meeqat/releases/tag/night-skies-v2) each have ten wallpapers. [Originals](https://github.com/texzone/meeqat/releases/tag/night-skies-v1) contains the first ten. Meeqat downloads a small preview sheet when you first browse an album. The APK contains no images from this collection.
 
 - For a single wallpaper, choose a sky and tap **Use this sky**. Use **Position text** to check the layout, then **Save and preview** to apply it.
-- For rotation, check **Change at each prayer** and select at least two skies. The numbers show the order. Tap **Use selection**, then **Save and preview**. Meeqat changes the wallpaper at Fajr, Dhuhr, Asr, Maghrib and Isha. It skips all unchecked skies.
+- For rotation, check **Change at each prayer** and select at least two skies. You can mix albums. The numbers show the order. Tap **Use selection**, then **Save and preview**. Meeqat changes the wallpaper at Fajr, Dhuhr, Asr, Maghrib and Isha. It skips all unchecked skies.
 - **Downloaded** shows only skies on the device. **Select all** and **Clear** apply to the visible list. To go back to a single scene, uncheck **Change at each prayer** and choose a sky.
 - Tap the trash icon to remove an unused download. To remove a sky in the active rotation, save a different selection first.
 
-The ten wallpapers use lossless WebP files from 1,440 × 3,200 exports. The source images were individually generated and upscaled for these exports. The complete collection is about 26 MB. The button shows the size of the files still needed before you confirm.
+All 60 wallpapers use lossless WebP files from 1,440 × 3,200 exports. The source images were individually generated and upscaled for these exports. The 50 new wallpapers total about 181 MB. The originals total about 26 MB. The button shows the size of the files still needed before you confirm.
 
 Meeqat checks the size and SHA-256 checksum of each file before saving it on the device. The wallpaper uses these local files, even in airplane mode. If a file is missing, Meeqat shows its built-in night sky until you download the missing scene again.
 

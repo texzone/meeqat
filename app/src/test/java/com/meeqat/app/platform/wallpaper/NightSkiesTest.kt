@@ -6,7 +6,7 @@ import com.meeqat.app.data.updater.GitHubReleaseClient
 import com.meeqat.app.data.updater.NightSky
 import com.meeqat.app.data.updater.NightSkyStore
 import com.meeqat.app.data.updater.SkyAsset
-import com.meeqat.app.data.updater.skyPreviews
+import com.meeqat.app.data.updater.SkyAlbum
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.LocationConfig
 import com.meeqat.app.domain.model.PrayerType
@@ -33,18 +33,26 @@ class NightSkiesTest {
     private fun slot(at: Instant) = PrayerSchedule(settings, at).prayerSlot
 
     @Test
-    fun tenUniqueWallpapersAndOneSmallSheetAreHostedOutsideAndroidResources() {
-        val assets = NightSky.entries.map { it.asset } + skyPreviews
-        assertEquals(11, assets.map { it.name }.distinct().size)
-        assertEquals(11, assets.map { it.sha256 }.distinct().size)
+    fun sixAlbumsHaveUniqueWallpapersAndSmallSheetsOutsideAndroidResources() {
+        assertEquals(60, NightSky.entries.size)
+        assertEquals(NightSky.entries.toList(), SkyAlbum.entries.flatMap { it.skies })
+        for (album in SkyAlbum.entries) {
+            val version = if (album == SkyAlbum.ORIGINALS) 1 else 2
+            assertEquals(10, album.skies.size)
+            assertTrue(album.skies.all { it.asset.version == version })
+            assertEquals(version, album.preview.version)
+            assertTrue(album.preview.bytes < 750_000)
+        }
+        val assets = NightSky.entries.map { it.asset } + SkyAlbum.entries.map { it.preview }
+        assertEquals(66, assets.map { it.name }.distinct().size)
+        assertEquals(66, assets.map { it.sha256 }.distinct().size)
         for (asset in assets) {
             val url = GitHubReleaseClient.validateAllowedHttpsUrl(asset.url)
             assertEquals("github.com", url.host)
-            assertEquals("/texzone/meeqat/releases/download/night-skies-v1/" + asset.name, url.path)
+            assertEquals("/texzone/meeqat/releases/download/night-skies-v${asset.version}/" + asset.name, url.path)
             assertTrue(asset.sha256.matches(Regex("[0-9a-f]{64}")))
             assertTrue(asset.bytes in 1..5_000_000L)
         }
-        assertTrue(skyPreviews.bytes < 600_000)
         val paths = File("src/main").walkTopDown().filter { it.isFile }.map { it.name }.toSet()
         assertTrue(assets.none { it.name in paths })
     }
@@ -71,7 +79,7 @@ class NightSkiesTest {
         val start = slot(today.fajr.minusSeconds(1))
         val style = WallpaperStyle(background = Background.SKIES, skies = NightSky.entries.toList(), firstSlot = start)
         val observed = mutableListOf<NightSky?>()
-        repeat(2) { offset ->
+        repeat(12) { offset ->
             val day = PrayerCalculationEngine.calculateDay(date.plusDays(offset.toLong()), settings)
             for (p in PrayerType.obligatoryPrayers) {
                 val time = day.timeFor(p)
@@ -83,14 +91,14 @@ class NightSkiesTest {
             assertEquals(slot(day.isha), slot(day.lastThirdOfTheNight))
         }
         assertEquals(NightSky.entries.toList(), observed)
-        assertEquals(NightSky.AURORA, style.skyAt(start + 10))
+        assertEquals(NightSky.FOREST_CANOPY, style.skyAt(start + 60))
         assertEquals(NightSky.TIDE, style.skyAt(start - 1))
     }
 
     @Test
     fun selectionSurvivesReopeningAndMissingSkiesNeverDownloadFromTheRenderer() = runBlocking {
         val style = WallpaperStyle(background = Background.SKIES,
-            skies = listOf(NightSky.SANCTUARY, NightSky.ECLIPSE), firstSlot = slot(today.dhuhr))
+            skies = listOf(NightSky.SANCTUARY, NightSky.STARFALL, NightSky.ECLIPSE), firstSlot = slot(today.dhuhr))
         context.saveWallpaper(style, null)
         assertEquals(style, context.wallpaperStyles().first())
         val fixed = style.copy(skies = listOf(NightSky.TIDE))

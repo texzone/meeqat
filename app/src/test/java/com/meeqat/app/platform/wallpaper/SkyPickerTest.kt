@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.meeqat.app.data.updater.NightSky
+import com.meeqat.app.data.updater.SkyAlbum
 import com.meeqat.app.ui.screens.SkyPicker
 import com.meeqat.app.ui.theme.MeeqatTheme
 import org.junit.Assert.assertEquals
@@ -25,16 +26,37 @@ class SkyPickerTest {
     private fun show(draft: List<NightSky> = emptyList(), installed: List<NightSky> = NightSky.entries) {
         compose.setContent {
             MeeqatTheme {
-                SkyPicker(draft, installed, draft, null, false, false, null,
-                    onClose = {}, retry = {}, choose = { result = it }, remove = {})
+                SkyPicker(draft, installed, draft, false, false, null,
+                    onClose = {}, retry = {}, choose = { result = it }, preview = { null }, remove = {})
             }
         }
+    }
+
+    private fun filter(from: String, to: String) {
+        compose.onNodeWithText(from).performClick()
+        compose.onNodeWithText(to).performClick()
+    }
+
+    @Test
+    fun selectionsSurviveAlbumSwitchesAndClearOnlyAffectsCurrentAlbum() {
+        show()
+        compose.onNodeWithText("Change at each prayer").performClick()
+        compose.onNodeWithText("Forest Canopy").performClick()
+        filter("All · 60", "Dreamscapes")
+        compose.onNodeWithText("Select all").performClick()
+        compose.onNodeWithText("Use selection (11)").assertExists()
+        filter("Dreamscapes · 10", "Cosmos")
+        compose.onNodeWithText("Select all").performClick()
+        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithText("Use selection (11)").performClick()
+        assertEquals(listOf(NightSky.FOREST_CANOPY) + SkyAlbum.DREAMS.skies, result)
     }
 
     @Test
     fun onlyCheckedSkiesRotateInTapOrder() {
         show()
         compose.onNodeWithText("Change at each prayer").performClick()
+        filter("All · 60", "Originals")
         compose.onNodeWithText("Total Eclipse").performClick()
         compose.onNodeWithText("Use selection (1)").assertIsNotEnabled()
         compose.onNodeWithText("Aurora Vale").performClick()
@@ -48,6 +70,7 @@ class SkyPickerTest {
     fun savedRotationCanBeEditedOrSwitchedBackToOneSky() {
         show(listOf(NightSky.ECLIPSE, NightSky.AURORA))
         compose.onNodeWithText("Change at each prayer").assertIsOn()
+        filter("All · 60", "Originals")
         compose.onNodeWithText("Aurora Vale").assertIsOn()
         compose.onNodeWithText("Change at each prayer").performClick()
         compose.onNodeWithText("Aurora Vale").performClick()
@@ -60,13 +83,13 @@ class SkyPickerTest {
         val local = listOf(NightSky.AURORA, NightSky.TIDE)
         show(installed = local)
         compose.onNodeWithText("Change at each prayer").performClick()
-        compose.onNodeWithText("Downloaded · 2").performClick()
+        filter("All · 60", "Downloaded · 2")
         compose.onNodeWithText("Total Eclipse").assertDoesNotExist()
         compose.onNodeWithText("Select all").performClick()
         compose.onNodeWithText("Clear").performClick()
         compose.onNodeWithText("Use selection (0)").assertIsNotEnabled()
         compose.onNodeWithText("Select all").performClick()
-        compose.onNodeWithText("All").performClick()
+        filter("Downloaded · 2", "All")
         compose.onNodeWithText("Use selection (2)").performClick()
         assertEquals(local, result)
     }

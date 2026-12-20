@@ -3,6 +3,7 @@ package com.meeqat.app.data.updater
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -12,7 +13,10 @@ import kotlinx.coroutines.withContext
 
 /** Only the gallery downloads files. Rendering the wallpaper always works offline. */
 internal class NightSkyStore(context: Context) {
+    // Keep existing downloads when a new collection ships.
     private val directory = File(context.filesDir, "night-skies-v1")
+    private val sheets = LruCache<SkyAlbum, Bitmap>(2)
+    private val previewLock = Mutex()
 
     private fun local(asset: SkyAsset) = File(directory, asset.name)
 
@@ -26,9 +30,19 @@ internal class NightSkyStore(context: Context) {
         NightSky.entries.filter { it.asset.matches(local(it.asset)) }
     }
 
-    suspend fun previews(): Bitmap = withContext(Dispatchers.IO) {
-        val sheet = acquire(skyPreviews)
-        requireNotNull(BitmapFactory.decodeFile(sheet.path))
+    // Cards share one decode per album. Keep just two sheets for scrolling across a boundary.
+    suspend fun preview(sky: NightSky): Bitmap = withContext(Dispatchers.IO) {
+        val album = sky.album
+        val sheet = previewLock.withLock {
+            sheets.get(album) ?: run {
+                val file = acquire(album.preview)
+                requireNotNull(BitmapFactory.decodeFile(file.path)).also { sheets.put(album, it) }
+            }
+        }
+        val width = sheet.width / 5
+        val height = sheet.height / 2
+        val cell = album.skies.indexOf(sky)
+        Bitmap.createBitmap(sheet, cell % 5 * width, cell / 5 * height, width, height)
     }
 
     suspend fun download(sky: NightSky, progress: (Float) -> Unit) = acquire(sky.asset, progress)
@@ -62,8 +76,8 @@ internal class NightSkyStore(context: Context) {
     }
 }
 
-internal data class SkyAsset(val name: String, val bytes: Long, val sha256: String) {
-    val url get() = "https://github.com/texzone/meeqat/releases/download/night-skies-v1/$name"
+internal data class SkyAsset(val name: String, val bytes: Long, val sha256: String, val version: Int = 1) {
+    val url get() = "https://github.com/texzone/meeqat/releases/download/night-skies-v$version/$name"
 
     // Only a complete, verified download can replace the local image.
     fun installIn(directory: File, transfer: (File) -> Unit): File {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +36,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.NightSky
 import com.meeqat.app.data.updater.NightSkyStore
+import com.meeqat.app.data.updater.SkyAlbum
 import com.meeqat.app.platform.wallpaper.wallpaperStyles
 import com.meeqat.app.ui.theme.*
 import kotlinx.coroutines.CancellationException
@@ -52,7 +54,7 @@ internal fun NightSkyGallery(
     val scope = rememberCoroutineScope()
     var installed by remember { mutableStateOf<List<NightSky>>(emptyList()) }
     var inUse by remember { mutableStateOf(draft) }
-    var sheet by remember { mutableStateOf<Bitmap?>(null) }
+    val failedAlbums = remember { mutableStateListOf<SkyAlbum>() }
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -64,7 +66,6 @@ internal fun NightSkyGallery(
         try {
             inUse = draft + context.wallpaperStyles().first().skies
             installed = store.installed()
-            sheet = store.previews()
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -108,7 +109,22 @@ internal fun NightSkyGallery(
     Dialog(onDismissRequest = onClose, properties = DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
     )) {
-        SkyPicker(draft, installed, inUse, sheet, loading, failed, progress, onClose, { attempt++ }, ::choose) { sky ->
+        SkyPicker(draft, installed, inUse, loading, failed || failedAlbums.isNotEmpty(), progress,
+            onClose, { failedAlbums.clear(); attempt++ }, ::choose, preview = { sky ->
+                var bitmap by remember(sky) { mutableStateOf<Bitmap?>(null) }
+                LaunchedEffect(sky, attempt) {
+                    if (bitmap == null && sky.album !in failedAlbums) {
+                        try {
+                            bitmap = store.preview(sky)
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            if (sky.album !in failedAlbums) failedAlbums.add(sky.album)
+                        }
+                    }
+                }
+                bitmap
+            }) { sky ->
             scope.launch {
                 loading = true
                 try {
@@ -128,16 +144,20 @@ internal fun NightSkyGallery(
 
 @Composable
 internal fun SkyPicker(
-    draft: List<NightSky>, installed: List<NightSky>, inUse: List<NightSky>, sheet: Bitmap?,
+    draft: List<NightSky>, installed: List<NightSky>, inUse: List<NightSky>,
     loading: Boolean, failed: Boolean, progress: Float?, onClose: () -> Unit, retry: () -> Unit,
-    choose: (List<NightSky>) -> Unit, remove: (NightSky) -> Unit,
+    choose: (List<NightSky>) -> Unit, preview: @Composable (NightSky) -> Bitmap?, remove: (NightSky) -> Unit,
 ) {
     val context = LocalContext.current
     var rotating by rememberSaveable { mutableStateOf(draft.size > 1) }
     var choices by rememberSaveable { mutableStateOf<List<NightSky>>(draft.toList()) }
+    var album by rememberSaveable { mutableStateOf<SkyAlbum?>(null) }
     var localOnly by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
+    LaunchedEffect(album, localOnly) { grid.scrollToItem(0) }
     val selected = if (rotating) choices.toList() else choices.take(1)
-    val visible = NightSky.entries.filter { !localOnly || it in installed }
+    val visible = if (localOnly) installed else album?.skies ?: NightSky.entries
     val missingBytes = selected.filterNot { it in installed }.sumOf { it.asset.bytes }
     val idle = !loading && progress == null
     val valid = if (rotating) selected.size >= 2 else selected.isNotEmpty()
@@ -163,11 +183,37 @@ internal fun SkyPicker(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(!localOnly, { localOnly = false }, { Text(stringResource(R.string.sky_all)) })
-            FilterChip(localOnly, { localOnly = true }, { Text(stringResource(R.string.sky_local) + " · " + installed.size) },
-                enabled = installed.isNotEmpty() || localOnly)
+            Box(Modifier.weight(1f)) {
+                val name = when {
+                    localOnly -> R.string.sky_local
+                    else -> album?.label ?: R.string.sky_all
+                }
+                OutlinedButton({ menuOpen = true }, Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 14.dp)) {
+                    Icon(Icons.Rounded.Collections, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(name) + " · " + visible.size, Modifier.weight(1f))
+                    Icon(Icons.Rounded.ArrowDropDown, null)
+                }
+                DropdownMenu(menuOpen, { menuOpen = false }) {
+                    fun filter(group: SkyAlbum? = null, local: Boolean = false) {
+                        album = group
+                        localOnly = local
+                        menuOpen = false
+                    }
+                    DropdownMenuItem({ Text(stringResource(R.string.sky_all)) }, { filter() })
+                    DropdownMenuItem({ Text(stringResource(R.string.sky_local) + " · " + installed.size) },
+                        { filter(local = true) }, enabled = installed.isNotEmpty())
+                    HorizontalDivider()
+                    SkyAlbum.entries.forEach { group ->
+                        DropdownMenuItem({ Text(stringResource(group.label)) }, { filter(group) },
+                            trailingIcon = {
+                                if (album == group) Icon(Icons.Rounded.Check, null)
+                            })
+                    }
+                }
+            }
             if (rotating && visible.isNotEmpty()) {
-                Spacer(Modifier.weight(1f))
                 TextButton({
                     choices = if (allChecked) choices - visible.toSet() else (choices + visible).distinct()
                 }, enabled = idle, contentPadding = PaddingValues(horizontal = 5.dp)) {
@@ -183,7 +229,7 @@ internal fun SkyPicker(
             }
         }
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(138.dp), modifier = Modifier.weight(1f),
+            columns = GridCells.Adaptive(138.dp), state = grid, modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (visible.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -192,7 +238,7 @@ internal fun SkyPicker(
             items(visible, key = { it.asset.name }) { sky ->
                 val local = sky in installed
                 val index = selected.indexOf(sky)
-                SkyCard(sky, sheet, local, index, rotating, idle, local && sky !in inUse && index < 0,
+                SkyCard(sky, preview(sky), failed, local, index, rotating, idle, local && sky !in inUse && index < 0,
                     onClick = {
                         choices = when {
                             !rotating -> listOf(sky)
@@ -229,16 +275,10 @@ internal fun SkyPicker(
 
 @Composable
 private fun SkyCard(
-    sky: NightSky, sheet: Bitmap?, local: Boolean, index: Int, rotating: Boolean, enabled: Boolean,
+    sky: NightSky, bitmap: Bitmap?, failed: Boolean, local: Boolean, index: Int, rotating: Boolean, enabled: Boolean,
     removable: Boolean, onClick: () -> Unit, remove: () -> Unit,
 ) {
-    val preview = remember(sky, sheet) {
-        sheet?.let {
-            val width = it.width / 5
-            val height = it.height / 2
-            Bitmap.createBitmap(it, sky.ordinal % 5 * width, sky.ordinal / 5 * height, width, height).asImageBitmap()
-        }
-    }
+    val preview = remember(bitmap) { bitmap?.asImageBitmap() }
     val selected = index >= 0
     val shape = RoundedCornerShape(18.dp)
     Box(Modifier.fillMaxWidth().aspectRatio(.65f).clip(shape).background(ObsidianCard)
@@ -246,6 +286,9 @@ private fun SkyCard(
         .toggleable(selected, enabled = enabled, role = if (rotating) Role.Checkbox else Role.RadioButton) { onClick() }) {
         if (preview != null) Image(preview, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop,
             filterQuality = FilterQuality.High)
+        if (preview == null && !failed) {
+            CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), strokeWidth = 2.dp)
+        }
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
             0.52f to Color.Transparent, 1f to Color.Black.copy(alpha = .97f),
         )))
