@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.meeqat.app.R
 import com.meeqat.app.domain.alarm.PrayerAlarmCalculator
 import com.meeqat.app.domain.model.AlarmDefaults
+import com.meeqat.app.domain.model.AlarmPlaybackDuration
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AlarmTimingMode
 import com.meeqat.app.domain.model.AppSettings
@@ -690,10 +691,12 @@ private fun AlarmRuleEditorSheet(
     var value by rememberSaveable { mutableIntStateOf(initial.value) }
     var weekdayMask by rememberSaveable { mutableIntStateOf(initial.weekdayMask) }
     var sound by rememberSaveable { mutableStateOf(initial.sound) }
+    var playbackDurationKey by rememberSaveable { mutableStateOf(initial.playbackDuration?.storageKey) }
     var vibrate by rememberSaveable { mutableStateOf(initial.vibrate) }
     var crescendo by rememberSaveable { mutableStateOf(initial.crescendo) }
     var snoozeMinutes by rememberSaveable { mutableIntStateOf(initial.snoozeMinutes) }
     var label by rememberSaveable { mutableStateOf(initial.label) }
+    val playbackDuration = AlarmPlaybackDuration.overrideFromStorageKey(playbackDurationKey)
 
     val draftRule = PrayerAlarmRule(
         id = initial.id,
@@ -703,6 +706,7 @@ private fun AlarmRuleEditorSheet(
         value = value,
         weekdayMask = weekdayMask,
         sound = sound,
+        playbackDuration = playbackDuration,
         vibrate = vibrate,
         crescendo = crescendo,
         snoozeMinutes = snoozeMinutes,
@@ -832,8 +836,14 @@ private fun AlarmRuleEditorSheet(
                     style = MeeqatTypography.bodyMedium, color = ChampagneGold,
                 )
             }
-            SoundPicker(settings, alarm = true, selected = sound, allowDefault = true) { selected, _, _ ->
+            AlarmSoundPicker(
+                settings = settings,
+                selected = sound,
+                allowDefault = true,
+                playback = playbackDuration,
+            ) { selected, duration ->
                 sound = selected
+                playbackDurationKey = duration?.storageKey
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

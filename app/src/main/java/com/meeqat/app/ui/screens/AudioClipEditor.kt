@@ -64,7 +64,7 @@ internal fun clipTime(ms: Long): String {
 @Composable
 internal fun AudioClipEditor(
     settings: AppSettings, sound: MeeqatSound, initial: ClipRange?,
-    onClose: () -> Unit, onSave: (ClipRange) -> Unit,
+    onClose: () -> Unit, onSave: (ClipRange) -> Unit, alarm: Boolean = false,
 ) {
     val context = LocalContext.current
     var total by remember { mutableLongStateOf(0L) }
@@ -86,10 +86,10 @@ internal fun AudioClipEditor(
             .padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel), tint = ChampagneGold) }
-                Text(stringResource(R.string.edit_clip), style = MeeqatTypography.headlineSerif, color = IvoryText)
+                Text(stringResource(if (alarm) R.string.edit_alarm_clip else R.string.edit_clip), style = MeeqatTypography.headlineSerif, color = IvoryText)
             }
             if (total > 0L) {
-                ClipControls(soundName(settings, sound, false), sound, settings.customAudioFilePath, total,
+                ClipControls(soundName(settings, sound, alarm), sound, settings.customAudioFilePath, total,
                     peaks, initial, onSave, loading = peaks == null && !error)
             } else if (error) {
                 Text(stringResource(R.string.clip_error), color = IvoryText)

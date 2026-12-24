@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">منتخب حصہ بڑا کریں</string>
     <string name="clip_zoom_out">مکمل ریکارڈنگ دکھائیں</string>
     <string name="preview_loop_hint">آواز تبدیل کیے بغیر سننے کے لیے پلے دبائیں۔ جب تک آپ روکیں یا باہر نکلیں، آواز دہراتی رہے گی۔</string>
+    <string name="alarm_ring_duration">بجنے کا دورانیہ</string>
+    <string name="edit_alarm_clip">الارم کی آواز تراشیں</string>
+    <string name="alarm_full_clip">مکمل کلپ</string>
+    <string name="alarm_loop_summary">%1$d مرتبہ مکمل دہرایا جائے گا (%2$s)</string>
+    <string name="alarm_full_summary">مکمل ریکارڈنگ چلائی جائے گی (%1$s)</string>
+    <string name="alarm_trimmed_summary">تراشا ہوا حصہ چلایا جائے گا (%1$s)</string>
+    <string name="alarm_long_clip_hint">%2$s میں سے %1$s پر رک جائے گا۔ مکمل ریکارڈنگ کے لیے مکمل، یا تراشنے کے لیے حسب ضرورت منتخب کریں۔</string>
+    <string name="alarm_system_duration_hint">%1$s پر رک جائے گا۔ مکمل چلانے یا تراشنے کے لیے بلٹ ان یا درآمد شدہ آواز منتخب کریں۔</string>
+    <string name="alarm_loop_custom">%1$s پورا کرنے کے لیے کلپ دہرائیں</string>
 </resources>

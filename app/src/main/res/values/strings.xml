@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">Zoom to selection</string>
     <string name="clip_zoom_out">Show full recording</string>
     <string name="preview_loop_hint">Tap play to listen without changing your sound. The preview repeats until you stop or leave.</string>
+    <string name="alarm_ring_duration">Ring duration</string>
+    <string name="edit_alarm_clip">Trim alarm</string>
+    <string name="alarm_full_clip">Full clip</string>
+    <string name="alarm_loop_summary">Repeats %1$d× in full (%2$s)</string>
+    <string name="alarm_full_summary">Plays full recording (%1$s)</string>
+    <string name="alarm_trimmed_summary">Plays trimmed clip (%1$s)</string>
+    <string name="alarm_long_clip_hint">Stops at %1$s of %2$s. Choose Full to play the entire recording, or Custom to trim a clip.</string>
+    <string name="alarm_system_duration_hint">Stops at %1$s. Choose a built-in or imported sound to play in full or trim a clip.</string>
+    <string name="alarm_loop_custom">Repeat clip to fill %1$s</string>
 </resources>

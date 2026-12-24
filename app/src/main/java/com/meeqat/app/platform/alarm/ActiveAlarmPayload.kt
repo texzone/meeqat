@@ -2,6 +2,7 @@ package com.meeqat.app.platform.alarm
 
 import android.content.Intent
 import com.meeqat.app.domain.model.AlarmBackground
+import com.meeqat.app.domain.model.AlarmPlaybackDuration
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.SnoozeKind
@@ -14,6 +15,7 @@ class ActiveAlarmPayload(private val source: Intent, val occurrence: RepeatSpec)
     val prayerName = source.getStringExtra(AlarmRingingService.EXTRA_PRAYER_NAME).orEmpty()
     val ruleDesc = source.getStringExtra(AlarmRingingService.EXTRA_RULE_DESC).orEmpty()
     val soundKey = source.getStringExtra(AlarmRingingService.EXTRA_SOUND_KEY) ?: MeeqatSound.FAJR_HORIZON.storageKey
+    val playbackDuration = AlarmPlaybackDuration.fromStorageKey(source.getStringExtra(AlarmRingingService.EXTRA_PLAYBACK_DURATION_KEY))
     val customPath = source.getStringExtra(AlarmRingingService.EXTRA_CUSTOM_PATH)
     val vibrate = source.getBooleanExtra(AlarmRingingService.EXTRA_VIBRATE, true)
     val crescendo = source.getBooleanExtra(AlarmRingingService.EXTRA_CRESCENDO, true)
@@ -29,6 +31,8 @@ class ActiveAlarmPayload(private val source: Intent, val occurrence: RepeatSpec)
     )
 
     fun deadline(kind: SnoozeKind, now: Long) = options.deadline(kind, now, snoozeMinutes, occurrence.endMillis)
+
+    fun repeatIntent(): Intent = Intent().putExtras(source)
 
     fun snoozeIntent(suffix: String): Intent = Intent().putExtras(source).apply {
         if (!ruleDesc.endsWith(suffix)) putExtra(AlarmRingingService.EXTRA_RULE_DESC, "$ruleDesc · $suffix")

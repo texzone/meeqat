@@ -29,6 +29,7 @@ import com.meeqat.app.data.updater.SecureTokenStore
 import com.meeqat.app.data.updater.UpdateCheckOutcome
 import com.meeqat.app.data.updater.UpdateCheckWorker
 import com.meeqat.app.domain.model.AlarmDefaults
+import com.meeqat.app.domain.model.AlarmPlaybackDuration
 import com.meeqat.app.domain.model.AlarmProfile
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.AudioPlaybackDuration
@@ -543,6 +544,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             result.onSuccess { (name, path) ->
+                alarmRepo.clearCustomImportedClips()
                 updateSettingsAndReschedule {
                     it.copy(
                         customAudioDisplayName = name,
@@ -550,6 +552,9 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                         playbackDuration = it.playbackDuration.takeUnless { duration ->
                             duration is AudioPlaybackDuration.Custom && duration.sound == MeeqatSound.CUSTOM_IMPORTED
                         } ?: AudioPlaybackDuration.FULL,
+                        alarmPlaybackDuration = it.alarmPlaybackDuration.takeUnless { duration ->
+                            duration is AlarmPlaybackDuration.Custom && duration.sound == MeeqatSound.CUSTOM_IMPORTED
+                        } ?: AlarmPlaybackDuration.DEFAULT,
                         prayerNotifications = it.prayerNotifications.mapValues { (_, config) ->
                             val length = config.playbackOverride
                             if (length is AudioPlaybackDuration.Custom && length.sound == MeeqatSound.CUSTOM_IMPORTED)

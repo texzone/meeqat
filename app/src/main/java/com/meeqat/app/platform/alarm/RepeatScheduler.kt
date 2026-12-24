@@ -119,6 +119,31 @@ object RepeatScheduler {
         return schedule(context, intent, spec, due, snoozed = true)
     }
 
+    internal const val MIN_QUIET_GAP_MS = 15_000L
+
+    /**
+     * Prevents a repeating alarm's next trigger from cutting off the active ring mid-playback
+     * when the ring duration (e.g. a 63 s short-clip loop or a 2:34 full Athan) reaches or
+     * exceeds the repeat interval. Leaves the existing schedule untouched if there is already
+     * at least [MIN_QUIET_GAP_MS] of quiet time after [ringEndMillis].
+     */
+    @Synchronized
+    fun ensureQuietGapAfter(
+        context: Context,
+        source: Intent,
+        spec: RepeatSpec,
+        ringEndMillis: Long,
+    ) {
+        if (spec.minutes <= 0) return
+        val store = prefs(context)
+        val currentDue = store.getLong(spec.key, 0L)
+        if (currentDue == 0L || store.getBoolean(SNOOZED + spec.key, false)) return
+        if (currentDue >= ringEndMillis + MIN_QUIET_GAP_MS) return
+        val deferred = ringEndMillis + spec.minutes * 60_000L
+        if (deferred >= spec.endMillis) cancel(context, spec.key)
+        else schedule(context, source, spec, deferred)
+    }
+
     // Rebuild payloads from current settings, never from an arbitrary serialized intent.
     @Synchronized
     fun restore(

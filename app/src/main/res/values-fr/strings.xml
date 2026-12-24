@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">Agrandir la sélection</string>
     <string name="clip_zoom_out">Afficher tout le son</string>
     <string name="preview_loop_hint">Appuyez sur lecture pour écouter sans modifier le son. La lecture se répète jusqu’à l’arrêt ou la fermeture.</string>
+    <string name="alarm_ring_duration">Durée de sonnerie</string>
+    <string name="edit_alarm_clip">Couper l’alarme</string>
+    <string name="alarm_full_clip">Extrait complet</string>
+    <string name="alarm_loop_summary">Répété %1$d fois en entier (%2$s)</string>
+    <string name="alarm_full_summary">Joue tout l’enregistrement (%1$s)</string>
+    <string name="alarm_trimmed_summary">Joue l’extrait coupé (%1$s)</string>
+    <string name="alarm_long_clip_hint">S’arrête à %1$s sur %2$s. Choisissez Tout pour tout écouter ou Personnalisée pour couper.</string>
+    <string name="alarm_system_duration_hint">S’arrête à %1$s. Choisissez un son intégré ou importé pour le jouer en entier ou le couper.</string>
+    <string name="alarm_loop_custom">Répéter l’extrait jusqu’à %1$s</string>
 </resources>

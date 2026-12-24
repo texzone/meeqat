@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">تكبير المقطع</string>
     <string name="clip_zoom_out">إظهار التسجيل كاملًا</string>
     <string name="preview_loop_hint">اضغط على التشغيل للاستماع دون تغيير الصوت. تتكرر المعاينة حتى توقفها أو تغادر.</string>
+    <string name="alarm_ring_duration">مدة الرنين</string>
+    <string name="edit_alarm_clip">قص صوت المنبه</string>
+    <string name="alarm_full_clip">المقطع كاملًا</string>
+    <string name="alarm_loop_summary">يتكرر %1$d مرة كاملًا (%2$s)</string>
+    <string name="alarm_full_summary">يشغّل التسجيل كاملًا (%1$s)</string>
+    <string name="alarm_trimmed_summary">يشغّل المقطع المقصوص (%1$s)</string>
+    <string name="alarm_long_clip_hint">يتوقف عند %1$s من %2$s. اختر كامل لتشغيل التسجيل كاملًا، أو مخصص لقص مقطع.</string>
+    <string name="alarm_system_duration_hint">يتوقف عند %1$s. اختر صوتًا مدمجًا أو مستوردًا لتشغيله كاملًا أو قص مقطع.</string>
+    <string name="alarm_loop_custom">تكرار المقطع لإكمال %1$s</string>
 </resources>

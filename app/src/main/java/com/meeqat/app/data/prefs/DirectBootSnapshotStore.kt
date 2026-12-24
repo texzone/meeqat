@@ -2,6 +2,7 @@ package com.meeqat.app.data.prefs
 
 import android.content.Context
 import com.meeqat.app.domain.model.AlarmBackground
+import com.meeqat.app.domain.model.AlarmPlaybackDuration
 import com.meeqat.app.domain.model.AlarmTimingMode
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.AudioPlaybackDuration
@@ -50,6 +51,7 @@ object DirectBootSnapshotStore {
             put("alarm_sound", settings.alarmSound.storageKey)
             put("custom_audio_path", settings.customAudioFilePath.orEmpty())
             put("duration", settings.playbackDuration.storageKey)
+            put("alarm_duration", settings.alarmPlaybackDuration.storageKey)
             put("high_rel_athan", settings.highReliabilityAthan)
             put("alarm_background", settings.alarmBackground.name)
             put("alarm_sky", settings.alarmSky)
@@ -95,6 +97,7 @@ object DirectBootSnapshotStore {
                         put("value", r.value)
                         put("weekdays", r.weekdayMask)
                         put("sound", r.sound?.storageKey.orEmpty())
+                        put("playback_duration", r.playbackDuration?.storageKey.orEmpty())
                         put("vibrate", r.vibrate)
                         put("crescendo", r.crescendo)
                         put("snooze", r.snoozeMinutes)
@@ -155,6 +158,7 @@ object DirectBootSnapshotStore {
                 alarmSound = MeeqatSound.overrideFromKey(root.optString("alarm_sound")) ?: MeeqatSound.FAJR_HORIZON,
                 customAudioFilePath = root.optString("custom_audio_path", "").ifBlank { null },
                 playbackDuration = AudioPlaybackDuration.fromStorageKey(root.optString("duration")),
+                alarmPlaybackDuration = AlarmPlaybackDuration.fromStorageKey(root.optString("alarm_duration").ifBlank { null }),
                 highReliabilityAthan = root.optBoolean("high_rel_athan", false),
                 prayerNotifications = notifs,
                 alarmBackground = AlarmBackground.fromKey(root.optString("alarm_background")),
@@ -183,6 +187,7 @@ object DirectBootSnapshotStore {
                         value = o.optInt("value", 15),
                         weekdayMask = o.optInt("weekdays", 0b1111111),
                         sound = MeeqatSound.overrideFromKey(o.optString("sound")),
+                        playbackDuration = AlarmPlaybackDuration.overrideFromStorageKey(o.optString("playback_duration")),
                         vibrate = o.optBoolean("vibrate", true),
                         crescendo = o.optBoolean("crescendo", true),
                         repeatMinutes = o.optInt("repeat_min", 0).coerceIn(0, MAX_REPEAT_MINUTES),

@@ -114,6 +114,7 @@ data class AppSettings(
     val customAudioDisplayName: String? = null,
     val customAudioFilePath: String? = null,
     val playbackDuration: AudioPlaybackDuration = AudioPlaybackDuration.FULL,
+    val alarmPlaybackDuration: AlarmPlaybackDuration = AlarmPlaybackDuration.DEFAULT,
     val highReliabilityAthan: Boolean = false,
     val prayerNotifications: Map<PrayerType, PerPrayerNotificationConfig> =
         PrayerType.entries.associateWith { PerPrayerNotificationConfig.defaultFor(it) },
@@ -157,6 +158,19 @@ data class AppSettings(
     }
 
     fun alarmSoundFor(rule: PrayerAlarmRule): MeeqatSound = rule.sound ?: alarmSound
+
+    fun alarmPlaybackFor(sound: MeeqatSound, override: AlarmPlaybackDuration?): AlarmPlaybackDuration {
+        val matching = override
+            ?.takeUnless { it is AlarmPlaybackDuration.Custom && it.sound != sound }
+            ?.takeUnless {
+                sound == MeeqatSound.SYSTEM_DEFAULT &&
+                    (it is AlarmPlaybackDuration.Custom || it is AlarmPlaybackDuration.Full)
+            }
+        return (matching ?: alarmPlaybackDuration).forSound(sound)
+    }
+
+    fun alarmPlaybackFor(rule: PrayerAlarmRule): AlarmPlaybackDuration =
+        alarmPlaybackFor(alarmSoundFor(rule), rule.playbackDuration)
 
     fun adjustmentFor(prayer: PrayerType): Int =
         (prayerNotifications[prayer]?.timeAdjustmentMinutes ?: 0).coerceIn(-190, 190)

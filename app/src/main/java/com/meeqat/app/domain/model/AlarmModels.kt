@@ -109,6 +109,7 @@ data class PrayerAlarmRule(
     val value: Int = if (prayer.isObligatory) 15 else 0,
     val weekdayMask: Int = WeekdayMask.ALL,
     val sound: MeeqatSound? = null,
+    val playbackDuration: AlarmPlaybackDuration? = null,
     val vibrate: Boolean = true,
     val crescendo: Boolean = true,
     val snoozeMinutes: Int = 5,

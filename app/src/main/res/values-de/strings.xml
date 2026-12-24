@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">Auswahl vergrößern</string>
     <string name="clip_zoom_out">Ganze Aufnahme anzeigen</string>
     <string name="preview_loop_hint">Tippe zum Vorhören auf Wiedergabe. Die Vorschau wiederholt sich, bis du stoppst oder die Ansicht verlässt.</string>
+    <string name="alarm_ring_duration">Klingeldauer</string>
+    <string name="edit_alarm_clip">Weckton kürzen</string>
+    <string name="alarm_full_clip">Ganze Aufnahme</string>
+    <string name="alarm_loop_summary">Wiederholt %1$d× vollständig (%2$s)</string>
+    <string name="alarm_full_summary">Spielt die ganze Aufnahme (%1$s)</string>
+    <string name="alarm_trimmed_summary">Spielt den gekürzten Ausschnitt (%1$s)</string>
+    <string name="alarm_long_clip_hint">Stoppt nach %1$s von %2$s. Wähle Ganz für die ganze Aufnahme oder Eigene Länge zum Kürzen.</string>
+    <string name="alarm_system_duration_hint">Stoppt nach %1$s. Wähle einen integrierten oder importierten Ton für volle Wiedergabe oder zum Kürzen.</string>
+    <string name="alarm_loop_custom">Ausschnitt bis %1$s wiederholen</string>
 </resources>

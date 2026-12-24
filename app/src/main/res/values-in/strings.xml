@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">Perbesar pilihan</string>
     <string name="clip_zoom_out">Tampilkan seluruh rekaman</string>
     <string name="preview_loop_hint">Ketuk putar untuk mendengar tanpa mengubah suara. Pratinjau berulang hingga dihentikan atau Anda keluar.</string>
+    <string name="alarm_ring_duration">Durasi dering</string>
+    <string name="edit_alarm_clip">Potong suara alarm</string>
+    <string name="alarm_full_clip">Klip penuh</string>
+    <string name="alarm_loop_summary">Berulang %1$d× secara penuh (%2$s)</string>
+    <string name="alarm_full_summary">Memutar seluruh rekaman (%1$s)</string>
+    <string name="alarm_trimmed_summary">Memutar klip yang dipotong (%1$s)</string>
+    <string name="alarm_long_clip_hint">Berhenti di %1$s dari %2$s. Pilih Penuh untuk memutar seluruh rekaman, atau Khusus untuk memotong klip.</string>
+    <string name="alarm_system_duration_hint">Berhenti di %1$s. Pilih suara bawaan atau impor untuk memutar penuh atau memotong klip.</string>
+    <string name="alarm_loop_custom">Ulangi klip hingga %1$s</string>
 </resources>

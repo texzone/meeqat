@@ -62,7 +62,7 @@ New installs start with **Punctual**, all alarm switches off, and no early Fajr 
 - **Sounds** — Open **Sounds & options** to set the default alarm and notification sounds. To override one, tap a prayer time or bell and choose a sound. Select **Use default** to follow the default again. To import audio, open **Settings → Sound & notifications**.
 - **Repeats** — Turn on **Repeat alarm** or **Repeat notification**. Enter the interval in minutes and tap **Apply**. For an alarm, also tap **Save alarm**.
 
-**Acknowledge** stops the selected series for this prayer. You can also acknowledge a pending repeat on the **Alarms** screen. **Snooze** delays the next ring. Unanswered repeating alarms ring for up to 30 seconds each time. Repeats stop at the end of the prayer window. The next scheduled prayer keeps its settings. Early reminders occur once.
+**Acknowledge** stops the selected series for this prayer. You can also acknowledge a pending repeat on the **Alarms** screen. **Snooze** delays the next ring. Unanswered alarms follow your configured ring duration (default 1 minute, completing the final loop for shorter chimes, playing the full recording, or playing a trimmed clip). Repeats leave a quiet gap before ringing again and stop at the end of the prayer window. The next scheduled prayer keeps its settings. Early reminders occur once.
 
 ### Alarm backgrounds and snooze options
 
@@ -76,6 +76,16 @@ Both extra snooze buttons are optional and start off. They appear only on the fu
 The 30-minute limit controls when the button appears. Recommended prayer times vary by prayer and school of thought. See the [Hanafi guidance](https://seekersguidance.org/answers/hanafi-fiqh/until-what-time-can-i-delay-prayer/) and [Shafi‘i guidance](https://seekersguidance.org/answers/prayer-shafii-fiqh/can-one-pray-just-before-the-time-expires/). Allow enough time to prepare and complete the prayer.
 
 With notifications enabled, the snooze notification shows the next ring time on your phone clock. Expand it and tap **Dismiss alarm** to cancel that occurrence and its repeats. Swiping away the notification leaves the alarm scheduled. You can also dismiss it from **Alarms**.
+
+### Alarm ring duration and waveform trimming
+
+Open **Settings → Alarm settings → Alarm sound** (or **Settings → Sound & notifications → Alarm sound**, **Alarms → Sounds & options → Alarm sound**, or tap any individual prayer alarm).
+
+- **Ring duration** defaults to **1 min** and can be configured from 15 seconds to 10 minutes with preset chips (**30 s**, **1 min**, **2 min**, **3 min**, **5 min**) and a 15-second stepper.
+- **Complete loops for shorter sounds** — Recordings shorter than the configured ring duration repeat in whole cycles so they never stop midway (for example, a 7-second sound repeats 9 times for 1:03).
+- **Full clip** — For long recordings such as **Athan — Classic**, **Athan — Aaqib Azeez**, or imported audio, choose **Full** to play the entire recording from start to finish before stopping or repeating.
+- **Custom** — Trim any built-in or imported alarm sound in the waveform editor (**Trim alarm**). Longer clips play once by default; shorter trimmed clips can optionally repeat to fill your ring duration.
+- **Per-alarm overrides** — Individual prayer alarms can inherit the default or use their own sound, ring duration, full clip, or trimmed clip. Replacing an imported audio file clears stale custom clip markers automatically.
 
 ### Notification sound and playback duration
 

@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">Seçimi büyüt</string>
     <string name="clip_zoom_out">Kaydın tamamını göster</string>
     <string name="preview_loop_hint">Sesi değiştirmeden dinlemek için oynat düğmesine dokunun. Siz durdurana veya çıkana kadar tekrar eder.</string>
+    <string name="alarm_ring_duration">Çalma süresi</string>
+    <string name="edit_alarm_clip">Alarm sesini kırp</string>
+    <string name="alarm_full_clip">Tam klip</string>
+    <string name="alarm_loop_summary">%1$d kez tam tekrar eder (%2$s)</string>
+    <string name="alarm_full_summary">Kaydın tamamını çalar (%1$s)</string>
+    <string name="alarm_trimmed_summary">Kırpılan klibi çalar (%1$s)</string>
+    <string name="alarm_long_clip_hint">%2$s kaydın %1$s süresinde durur. Tamamını çalmak için Tam, kırpmak için Özel seçin.</string>
+    <string name="alarm_system_duration_hint">%1$s sonunda durur. Tam çalmak veya kırpmak için yerleşik ya da içe aktarılan bir ses seçin.</string>
+    <string name="alarm_loop_custom">Klibi %1$s boyunca tekrarla</string>
 </resources>

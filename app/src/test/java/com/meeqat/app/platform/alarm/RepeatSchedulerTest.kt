@@ -438,7 +438,12 @@ class RepeatSchedulerTest {
             db.version = 1
         }
         val db = Room.databaseBuilder(context, MeeqatDatabase::class.java, name)
-            .addMigrations(MeeqatDatabase.MIGRATION_1_2, MeeqatDatabase.MIGRATION_2_3, MeeqatDatabase.MIGRATION_3_4).build()
+            .addMigrations(
+                MeeqatDatabase.MIGRATION_1_2,
+                MeeqatDatabase.MIGRATION_2_3,
+                MeeqatDatabase.MIGRATION_3_4,
+                MeeqatDatabase.MIGRATION_4_5,
+            ).build()
         try {
             val repo = AlarmRepository(db.alarmRuleDao())
             val saved = repo.getRule(44)!!

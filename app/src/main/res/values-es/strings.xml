@@ -478,4 +478,13 @@
     <string name="clip_zoom_in">Ampliar selección</string>
     <string name="clip_zoom_out">Ver grabación completa</string>
     <string name="preview_loop_hint">Pulsa reproducir para escuchar sin cambiar el sonido. La vista previa se repite hasta que la detengas o salgas.</string>
+    <string name="alarm_ring_duration">Duración del timbre</string>
+    <string name="edit_alarm_clip">Recortar alarma</string>
+    <string name="alarm_full_clip">Audio completo</string>
+    <string name="alarm_loop_summary">Se repite %1$d veces completo (%2$s)</string>
+    <string name="alarm_full_summary">Reproduce toda la grabación (%1$s)</string>
+    <string name="alarm_trimmed_summary">Reproduce el fragmento recortado (%1$s)</string>
+    <string name="alarm_long_clip_hint">Se detiene en %1$s de %2$s. Elige Todo para reproducirlo entero o Personalizada para recortarlo.</string>
+    <string name="alarm_system_duration_hint">Se detiene en %1$s. Elige un sonido integrado o importado para reproducirlo entero o recortarlo.</string>
+    <string name="alarm_loop_custom">Repetir fragmento hasta %1$s</string>
 </resources>

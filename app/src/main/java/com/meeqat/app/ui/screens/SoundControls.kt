@@ -15,21 +15,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.meeqat.app.R
+import com.meeqat.app.domain.model.AlarmPlaybackDuration
+import com.meeqat.app.domain.model.AlarmPlaybackPlan
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.ClipRange
 import com.meeqat.app.domain.model.MeeqatSound
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
+import com.meeqat.app.platform.audio.AudioDuration
 import com.meeqat.app.ui.LocalSoundPreview
 import com.meeqat.app.ui.theme.*
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun soundName(settings: AppSettings, sound: MeeqatSound, alarm: Boolean): String = when (sound) {
@@ -43,8 +50,19 @@ internal fun DefaultSounds(
     settings: AppSettings,
     update: ((AppSettings) -> AppSettings) -> Unit,
 ) {
-    SoundPicker(settings, alarm = true, selected = settings.alarmSound) { sound, _, _ ->
-        if (sound != null) update { it.copy(alarmSound = sound) }
+    AlarmSoundPicker(
+        settings = settings,
+        selected = settings.alarmSound,
+        playback = settings.alarmPlaybackDuration,
+    ) { sound, duration ->
+        if (sound != null) {
+            update {
+                it.copy(
+                    alarmSound = sound,
+                    alarmPlaybackDuration = requireNotNull(duration),
+                )
+            }
+        }
     }
     SoundPicker(settings, alarm = false, selected = settings.notificationSound) { sound, _, duration ->
         if (sound != null) update { it.copy(notificationSound = sound, playbackDuration = requireNotNull(duration)) }
@@ -67,6 +85,25 @@ private fun optionName(settings: AppSettings, option: SoundOption, alarm: Boolea
 private fun AudioPlaybackDuration.summary(): String =
     if (this is AudioPlaybackDuration.Custom) clipTime(range.startMs) + " – " + clipTime(range.endMs)
     else stringResource(labelRes)
+
+@Composable
+internal fun formatDurationSeconds(seconds: Int): String = when {
+    seconds < 60 -> stringResource(R.string.clip_seconds, seconds)
+    seconds % 60 == 0 -> stringResource(R.string.minute_count, seconds / 60)
+    else -> "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
+
+internal fun formatApproxDuration(ms: Long): String {
+    val roundedSec = ((ms + 500L) / 1_000L).coerceAtLeast(1L)
+    return "${roundedSec / 60}:${(roundedSec % 60).toString().padStart(2, '0')}"
+}
+
+@Composable
+internal fun AlarmPlaybackDuration.summary(): String = when (this) {
+    is AlarmPlaybackDuration.Timed -> formatDurationSeconds(seconds)
+    AlarmPlaybackDuration.Full -> stringResource(R.string.alarm_full_clip)
+    is AlarmPlaybackDuration.Custom -> clipTime(range.startMs) + " – " + clipTime(range.endMs)
+}
 
 @Composable
 private fun ListenButton(
@@ -130,9 +167,335 @@ internal fun SoundPicker(
     }
 }
 
+@Composable
+private fun rememberAlarmSoundDurationMs(settings: AppSettings, sound: MeeqatSound): Long? {
+    val context = LocalContext.current
+    if (sound.rawResId != null) {
+        return remember(sound) { AudioDuration.readMs(context, sound, null, alarm = true) }
+    }
+    val customPath = settings.customAudioFilePath
+    val customKey = if (sound == MeeqatSound.CUSTOM_IMPORTED && !customPath.isNullOrBlank()) {
+        val file = File(customPath)
+        "${settings.customAudioDisplayName}|$customPath|${file.lastModified()}|${file.length()}"
+    } else {
+        null
+    }
+    val duration by produceState<Long?>(initialValue = null, sound, customKey) {
+        value = withContext(Dispatchers.IO) {
+            AudioDuration.readMs(context, sound, customPath, alarm = true)
+        }
+    }
+    return duration
+}
+
+@Composable
+internal fun AlarmSoundPicker(
+    settings: AppSettings,
+    selected: MeeqatSound?,
+    allowDefault: Boolean = false,
+    playback: AlarmPlaybackDuration? = settings.alarmPlaybackDuration,
+    onChange: (MeeqatSound?, AlarmPlaybackDuration?) -> Unit,
+) {
+    val player = LocalSoundPreview.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.alarm_sound)
+    val current = SoundOption(selected)
+    val source = selected ?: settings.alarmSound
+    val duration = settings.alarmPlaybackFor(source, playback)
+    val sourceDurationMs = rememberAlarmSoundDurationMs(settings, source)
+    val summary = optionName(settings, current, alarm = true) + " · " + duration.summary()
+    DisposableEffect(player) {
+        onDispose { if (player?.alarm == true) player.stop() }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            SettingLink(title, summary) {
+                player?.stop()
+                open = true
+            }
+        }
+        ListenButton(settings, source, alarm = true, clip = duration.previewRange(sourceDurationMs))
+    }
+    if (!open && player?.failed == true && player.alarm) {
+        Text(stringResource(R.string.clip_error), color = ChampagneGold, style = MeeqatTypography.bodyMedium)
+    }
+    if (open) {
+        val close = { player?.stop(); open = false }
+        AlarmSoundSelection(settings, title, allowDefault, current, playback, close) { choice, length ->
+            close()
+            onChange(choice.sound, length)
+        }
+    }
+}
+
 private fun AudioPlaybackDuration.previewRange(): ClipRange? = when (this) {
     is AudioPlaybackDuration.Custom -> range
     else -> maxMillis?.let { ClipRange(0, it) }
+}
+
+private fun AlarmPlaybackDuration.previewRange(sourceDurationMs: Long?): ClipRange? = when (this) {
+    is AlarmPlaybackDuration.Custom -> range
+    is AlarmPlaybackDuration.Timed -> if (sourceDurationMs != null && sourceDurationMs > millis) {
+        ClipRange(0, millis)
+    } else null
+    AlarmPlaybackDuration.Full -> null
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AlarmSoundSelection(
+    settings: AppSettings,
+    title: String,
+    allowDefault: Boolean,
+    initial: SoundOption,
+    initialLength: AlarmPlaybackDuration?,
+    close: () -> Unit,
+    save: (SoundOption, AlarmPlaybackDuration?) -> Unit,
+) {
+    val player = LocalSoundPreview.current
+    var selected by rememberSaveable { mutableStateOf(initial.sound) }
+    var durationKey by rememberSaveable { mutableStateOf(initialLength?.storageKey) }
+    var lastTimedSeconds by rememberSaveable {
+        mutableIntStateOf(
+            (initialLength as? AlarmPlaybackDuration.Timed)?.seconds
+                ?: (initialLength as? AlarmPlaybackDuration.Custom)?.loopToSeconds
+                ?: (settings.alarmPlaybackDuration as? AlarmPlaybackDuration.Timed)?.seconds
+                ?: (settings.alarmPlaybackDuration as? AlarmPlaybackDuration.Custom)?.loopToSeconds
+                ?: AlarmPlaybackDuration.DEFAULT_SECONDS,
+        )
+    }
+    var trimming by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val source = selected ?: settings.alarmSound
+    val current = SoundOption(selected)
+    val parsedLength = durationKey?.let { AlarmPlaybackDuration.fromStorageKey(it) }
+        ?.takeUnless { it is AlarmPlaybackDuration.Custom && it.sound != source }
+        ?.takeUnless { source == MeeqatSound.SYSTEM_DEFAULT && (it is AlarmPlaybackDuration.Custom || it is AlarmPlaybackDuration.Full) }
+    val length = parsedLength ?: if (allowDefault) null else AlarmPlaybackDuration.DEFAULT
+    val effective = (length ?: settings.alarmPlaybackDuration).forSound(source)
+    val custom = effective as? AlarmPlaybackDuration.Custom
+    val sourceDurationMs = rememberAlarmSoundDurationMs(settings, source)
+    val plan = remember(effective, sourceDurationMs) {
+        AlarmPlaybackPlan.resolve(effective, sourceDurationMs)
+    }
+    val options = remember(settings.customAudioFilePath, allowDefault) {
+        buildList {
+            if (allowDefault) add(SoundOption(null))
+            add(SoundOption(MeeqatSound.SYSTEM_DEFAULT))
+            MeeqatSound.entries.forEach { sound ->
+                if (sound == MeeqatSound.SYSTEM_DEFAULT) return@forEach
+                if (sound == MeeqatSound.CUSTOM_IMPORTED && settings.customAudioFilePath.isNullOrBlank()) return@forEach
+                add(SoundOption(sound))
+            }
+        }
+    }
+
+    if (trimming) {
+        AudioClipEditor(
+            settings = settings,
+            sound = source,
+            initial = custom?.range,
+            onClose = { trimming = false },
+            onSave = { range ->
+                val loopSec = when {
+                    custom != null && custom.sound == source -> custom.loopToSeconds
+                        ?.takeIf { range.lengthMs < it * 1_000L }
+                    range.lengthMs < AlarmPlaybackDuration.SHORT_CUSTOM_AUTO_LOOP_MS -> lastTimedSeconds
+                    else -> null
+                }
+                durationKey = AlarmPlaybackDuration.Custom(source, range, loopSec).storageKey
+                trimming = false
+            },
+            alarm = true,
+        )
+        return
+    }
+
+    Dialog(onDismissRequest = close, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+    )) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(ObsidianDeep).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            val compact = maxHeight < 720.dp || LocalDensity.current.fontScale > 1.15f
+            Column(Modifier.widthIn(max = 580.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(close) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel), tint = ChampagneGold) }
+                    Text(title, style = MeeqatTypography.headlineSerif, color = IvoryText)
+                }
+                Column(Modifier.weight(1f).then(if (compact) Modifier.verticalScroll(scroll) else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().background(ObsidianCard, RoundedCornerShape(18.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(R.string.alarm_ring_duration), style = MeeqatTypography.titleMedium, color = IvoryText)
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = ChampagneGold, selectedLabelColor = ObsidianDeep,
+                            selectedLeadingIconColor = ObsidianDeep, labelColor = IvoryText,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (allowDefault) {
+                                FilterChip(
+                                    selected = length == null,
+                                    onClick = { player?.stop(); durationKey = null },
+                                    label = { Text(stringResource(R.string.default_label)) },
+                                    colors = chipColors,
+                                )
+                            }
+                            AlarmPlaybackDuration.PRESET_SECONDS.forEach { sec ->
+                                val preset = AlarmPlaybackDuration.Timed(sec)
+                                FilterChip(
+                                    selected = length == preset,
+                                    onClick = {
+                                        player?.stop()
+                                        lastTimedSeconds = sec
+                                        durationKey = preset.storageKey
+                                    },
+                                    label = { Text(formatDurationSeconds(sec)) },
+                                    colors = chipColors,
+                                )
+                            }
+                            if (source != MeeqatSound.SYSTEM_DEFAULT) {
+                                FilterChip(
+                                    selected = length == AlarmPlaybackDuration.Full,
+                                    onClick = {
+                                        player?.stop()
+                                        durationKey = AlarmPlaybackDuration.Full.storageKey
+                                    },
+                                    label = { Text(stringResource(R.string.clip_full)) },
+                                    colors = chipColors,
+                                )
+                                FilterChip(
+                                    selected = length is AlarmPlaybackDuration.Custom,
+                                    onClick = { player?.stop(); trimming = true },
+                                    label = { Text(stringResource(R.string.duration_custom)) },
+                                    leadingIcon = { Icon(Icons.Rounded.ContentCut, null, Modifier.size(16.dp)) },
+                                    colors = chipColors,
+                                )
+                            }
+                        }
+
+                        val timed = effective as? AlarmPlaybackDuration.Timed
+                        if (timed != null) {
+                            NumberStepper(
+                                text = formatDurationSeconds(timed.seconds),
+                                value = timed.seconds,
+                                range = AlarmPlaybackDuration.SECONDS_RANGE,
+                            ) { delta ->
+                                player?.stop()
+                                val next = (timed.seconds + delta * AlarmPlaybackDuration.STEP_SECONDS)
+                                    .coerceIn(AlarmPlaybackDuration.SECONDS_RANGE)
+                                lastTimedSeconds = next
+                                durationKey = AlarmPlaybackDuration.Timed(next).storageKey
+                            }
+                        }
+
+                        if (custom != null) {
+                            TextButton({ player?.stop(); trimming = true }) {
+                                Text(custom.summary() + "  ·  " + stringResource(R.string.edit_alarm_clip))
+                            }
+                            val loopTarget = custom.loopToSeconds ?: lastTimedSeconds
+                            if (custom.range.lengthMs < loopTarget * 1_000L) {
+                                ToggleSetting(
+                                    label = stringResource(R.string.alarm_loop_custom, formatDurationSeconds(loopTarget)),
+                                    checked = custom.loopToSeconds != null,
+                                ) { enabled ->
+                                    player?.stop()
+                                    val updated = custom.copy(loopToSeconds = if (enabled) loopTarget else null)
+                                    durationKey = updated.storageKey
+                                }
+                            }
+                        }
+
+                        val hint = when {
+                            source == MeeqatSound.SYSTEM_DEFAULT ->
+                                stringResource(R.string.alarm_system_duration_hint, formatApproxDuration(plan.expectedTotalMs))
+                            effective is AlarmPlaybackDuration.Custom -> {
+                                val repeats = plan.repeatCount
+                                if (repeats != null && repeats > 1) {
+                                    stringResource(R.string.alarm_loop_summary, repeats, formatApproxDuration(plan.expectedTotalMs))
+                                } else {
+                                    stringResource(R.string.alarm_trimmed_summary, clipTime(plan.expectedTotalMs))
+                                }
+                            }
+                            effective is AlarmPlaybackDuration.Full -> {
+                                val repeats = plan.repeatCount
+                                when {
+                                    repeats != null && repeats > 1 ->
+                                        stringResource(R.string.alarm_loop_summary, repeats, formatApproxDuration(plan.expectedTotalMs))
+                                    sourceDurationMs != null ->
+                                        stringResource(R.string.alarm_full_summary, formatApproxDuration(sourceDurationMs))
+                                    else -> null
+                                }
+                            }
+                            effective is AlarmPlaybackDuration.Timed -> {
+                                val repeats = plan.repeatCount
+                                when {
+                                    repeats != null && repeats > 1 ->
+                                        stringResource(R.string.alarm_loop_summary, repeats, formatApproxDuration(plan.expectedTotalMs))
+                                    sourceDurationMs != null && sourceDurationMs > effective.millis ->
+                                        stringResource(
+                                            R.string.alarm_long_clip_hint,
+                                            formatApproxDuration(effective.millis),
+                                            formatApproxDuration(sourceDurationMs),
+                                        )
+                                    sourceDurationMs != null ->
+                                        stringResource(R.string.alarm_full_summary, formatApproxDuration(sourceDurationMs))
+                                    else -> null
+                                }
+                            }
+                            else -> null
+                        }
+                        if (hint != null) {
+                            Text(hint, style = MeeqatTypography.bodyMedium, color = ChampagneGold)
+                        }
+                    }
+
+                    Text(stringResource(R.string.preview_loop_hint), style = MeeqatTypography.bodyMedium, color = MutedIvory)
+                    Column(Modifier.selectableGroup().then(if (compact) Modifier else Modifier.weight(1f).verticalScroll(scroll)),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        options.forEach { option ->
+                            val checked = current == option
+                            val optionSound = option.sound ?: settings.alarmSound
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                .background(if (checked) ObsidianCard else ObsidianDeep)
+                                .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.weight(1f).heightIn(min = 58.dp)
+                                    .selectable(checked, role = Role.RadioButton) {
+                                        selected = option.sound
+                                        if (player?.sound == optionSound) player?.stop()
+                                        else player?.play(optionSound, settings.customAudioFilePath, isAlarm = true)
+                                    }.padding(horizontal = 6.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    RadioButton(checked, onClick = null)
+                                    Text(optionName(settings, option, alarm = true), style = MeeqatTypography.bodyMedium,
+                                        color = if (checked) ChampagneGold else IvoryText)
+                                }
+                                ListenButton(settings, optionSound, alarm = true)
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = SubtleBorder)
+                if (player?.failed == true) Text(stringResource(R.string.clip_error), color = ChampagneGold)
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (player?.sound != null) {
+                        FilledIconButton({ player.stop() }) { Icon(Icons.Rounded.Stop, stringResource(R.string.stop_audio)) }
+                    } else {
+                        ListenButton(settings, source, alarm = true, clip = effective.previewRange(sourceDurationMs))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(optionName(settings, current, alarm = true), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = MeeqatTypography.labelLarge, color = IvoryText)
+                        Text(effective.summary(), style = MeeqatTypography.labelMedium, color = ChampagneGold)
+                    }
+                    Button({ save(current, length) }) { Text(stringResource(R.string.save)) }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -170,10 +533,10 @@ private fun SoundSelection(
     }
 
     if (trimming) {
-        AudioClipEditor(settings, source, custom?.range, onClose = { trimming = false }) { range ->
+        AudioClipEditor(settings, source, custom?.range, onClose = { trimming = false }, onSave = { range ->
             durationKey = AudioPlaybackDuration.Custom(source, range).storageKey
             trimming = false
-        }
+        })
         return
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(

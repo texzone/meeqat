@@ -64,6 +64,21 @@ internal fun AlarmSettings(
         }
         Text(stringResource(R.string.prayer_delay_warning), style = MeeqatTypography.bodyMedium, color = ChampagneGold)
     }
+    Text(stringResource(R.string.alarm_ring_duration), style = MeeqatTypography.titleMedium, color = ChampagneGold)
+    AlarmSoundPicker(
+        settings = settings,
+        selected = settings.alarmSound,
+        playback = settings.alarmPlaybackDuration,
+    ) { sound, duration ->
+        if (sound != null) {
+            update {
+                it.copy(
+                    alarmSound = sound,
+                    alarmPlaybackDuration = requireNotNull(duration),
+                )
+            }
+        }
+    }
     OutlinedButton(onClick = test, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.test_alarm) + " · 5 s")
     }

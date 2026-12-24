@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.meeqat.app.domain.model.AlarmBackground
+import com.meeqat.app.domain.model.AlarmPlaybackDuration
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.AudioPlaybackDuration
 import com.meeqat.app.domain.model.CalculationMethodOption
@@ -56,6 +57,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val CUSTOM_AUDIO_NAME = stringPreferencesKey("custom_audio_name")
         val CUSTOM_AUDIO_PATH = stringPreferencesKey("custom_audio_path")
         val PLAYBACK_DURATION = stringPreferencesKey("playback_duration")
+        val ALARM_PLAYBACK_DURATION = stringPreferencesKey("alarm_playback_duration")
         val HIGH_REL_ATHAN = booleanPreferencesKey("high_rel_athan")
 
         val DYNAMIC_SKY = booleanPreferencesKey("dynamic_sky")
@@ -194,6 +196,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             customAudioDisplayName = prefs[Keys.CUSTOM_AUDIO_NAME]?.ifBlank { null },
             customAudioFilePath = prefs[Keys.CUSTOM_AUDIO_PATH]?.ifBlank { null },
             playbackDuration = AudioPlaybackDuration.fromStorageKey(prefs[Keys.PLAYBACK_DURATION]),
+            alarmPlaybackDuration = AlarmPlaybackDuration.fromStorageKey(prefs[Keys.ALARM_PLAYBACK_DURATION]),
             highReliabilityAthan = prefs[Keys.HIGH_REL_ATHAN] ?: false,
             prayerNotifications = prayerNotifs,
             dynamicSkyTheme = prefs[Keys.DYNAMIC_SKY] ?: true,
@@ -276,6 +279,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 prefs.remove(Keys.CUSTOM_AUDIO_PATH)
             }
             prefs[Keys.PLAYBACK_DURATION] = settings.playbackDuration.storageKey
+            prefs[Keys.ALARM_PLAYBACK_DURATION] = settings.alarmPlaybackDuration.storageKey
             prefs[Keys.HIGH_REL_ATHAN] = settings.highReliabilityAthan
 
             prefs[Keys.DYNAMIC_SKY] = settings.dynamicSkyTheme

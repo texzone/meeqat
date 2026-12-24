@@ -124,4 +124,7 @@ interface AlarmRuleDao {
 
     @Query("DELETE FROM alarm_rules WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("UPDATE alarm_rules SET playbackDurationKey = '' WHERE playbackDurationKey LIKE 'clip|custom_imported|%'")
+    suspend fun clearCustomImportedClips()
 }
