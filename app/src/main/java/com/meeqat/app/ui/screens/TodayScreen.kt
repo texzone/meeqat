@@ -37,9 +37,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,10 +84,13 @@ import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.WeekdayMask
 import com.meeqat.app.domain.prayer.HijriCalendarEngine
 import com.meeqat.app.domain.prayer.PrayerCalculationEngine
+import com.meeqat.app.platform.alarm.AlarmPermissions
+import com.meeqat.app.platform.alarm.RequiredPermission
 import com.meeqat.app.platform.alarm.ruleDescription
 import com.meeqat.app.platform.sensors.CompassReading
 import com.meeqat.app.rememberClockFormat
 import com.meeqat.app.shortDateFormat
+import com.meeqat.app.ui.ReliabilityStatus
 import com.meeqat.app.ui.components.HijriCalendarBottomSheet
 import com.meeqat.app.ui.components.LivingSkyHeroCard
 import com.meeqat.app.ui.theme.ChampagneGold
@@ -148,6 +153,12 @@ fun TodayScreen(
     onTogglePrayerAlert: (PrayerType, Boolean) -> Unit,
     onUndoAutoMethod: () -> Unit,
     onAcknowledgeAutoMethod: () -> Unit,
+    reliability: ReliabilityStatus? = null,
+    showPermissionBanner: Boolean = false,
+    updatedPermissionReminder: Boolean = false,
+    onGrantPermission: (RequiredPermission) -> Unit = {},
+    onOpenPermissions: () -> Unit = {},
+    onDismissPermissionBanner: () -> Unit = {},
     bottomPadding: Dp,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -241,6 +252,19 @@ fun TodayScreen(
         onOpenSchedule = { showSchedule = true },
         bottomPadding = bottomPadding,
     ) {
+        val missingPermissions = remember(reliability) {
+            reliability?.let(AlarmPermissions::missing).orEmpty()
+        }
+        if (showPermissionBanner && missingPermissions.isNotEmpty()) {
+            MissingPermissionsBanner(
+                missing = missingPermissions,
+                afterUpdate = updatedPermissionReminder,
+                onGrant = onGrantPermission,
+                onReview = onOpenPermissions,
+                onDismiss = onDismissPermissionBanner,
+            )
+            if (settings.pendingMethodBanner != null) Spacer(Modifier.height(8.dp))
+        }
         settings.pendingMethodBanner?.let { banner ->
             Column(
                 modifier = Modifier
@@ -349,6 +373,89 @@ fun TodayScreen(
             onAdjustOffset = { onUpdateHijri(null, it) },
             onDismiss = { showHijriSheet = false },
         )
+    }
+}
+
+@Composable
+private fun MissingPermissionsBanner(
+    missing: List<RequiredPermission>,
+    afterUpdate: Boolean,
+    onGrant: (RequiredPermission) -> Unit,
+    onReview: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val primary = missing.first()
+    val primaryLabel = stringResource(primary.labelRes)
+    val names = missing.map { stringResource(it.labelRes) }.joinToString(", ")
+    val title = stringResource(if (afterUpdate) R.string.notif_perm_updated_title else R.string.notif_perm_title)
+    val body = when {
+        afterUpdate -> stringResource(R.string.notif_perm_updated_body, names)
+        missing.size == 1 && primary == RequiredPermission.FULL_SCREEN_INTENT ->
+            stringResource(R.string.notif_perm_fullscreen_body)
+        missing.size == 1 -> stringResource(R.string.notif_perm_single_body, primaryLabel)
+        else -> stringResource(R.string.notif_perm_multi_body, names)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(ObsidianElevated.copy(alpha = 0.94f))
+            .border(1.dp, ChampagneGold.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = ChampagneGold,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MeeqatTypography.labelLarge,
+                color = ChampagneGold,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = MutedIvory,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Text(
+            text = body,
+            style = MeeqatTypography.labelSmall,
+            color = IvoryText.copy(alpha = 0.9f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(end = 6.dp),
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (missing.size > 1) {
+                TextButton(onClick = onReview, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+                    Text(stringResource(R.string.perm_review), color = IvoryText)
+                }
+            }
+            TextButton(onClick = { onGrant(primary) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
+                Text(
+                    text = stringResource(R.string.perm_allow_item, primaryLabel),
+                    color = ChampagneGold,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 

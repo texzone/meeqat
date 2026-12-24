@@ -1,12 +1,16 @@
 package com.meeqat.app
 
+import android.Manifest
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
@@ -55,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meeqat.app.domain.model.TravelerAlarms
 import com.meeqat.app.domain.model.suggestTravelerMode
+import com.meeqat.app.platform.alarm.AlarmPermissions
+import com.meeqat.app.platform.alarm.RequiredPermission
 import com.meeqat.app.ui.MeeqatViewModel
 import com.meeqat.app.ui.LocalSoundPreview
 import com.meeqat.app.ui.screens.travelerPulse
@@ -90,7 +97,7 @@ private enum class MeeqatTab(val labelRes: Int, val icon: ImageVector) {
     SETTINGS(R.string.settings, Icons.Rounded.Settings),
 }
 
-private enum class DeepLinkTarget { NONE, OPEN_UPDATES, OPEN_ALARMS }
+private enum class DeepLinkTarget { NONE, OPEN_UPDATES, OPEN_ALARMS, OPEN_PERMISSIONS }
 
 class MainActivity : AppCompatActivity() {
 
@@ -104,7 +111,7 @@ class MainActivity : AppCompatActivity() {
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
-        handleIncomingIntent(intent)
+        if (savedInstanceState == null) handleIncomingIntent(intent)
 
         setContent {
             MeeqatTheme {
@@ -122,9 +129,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val grantPerm = RequiredPermission.fromName(intent.getStringExtra(EXTRA_GRANT_PERMISSION))
+        if (grantPerm != null) {
+            intent.removeExtra(EXTRA_GRANT_PERMISSION)
+            AlarmPermissions.clearNotification(this)
+            deepLinkFlow.value = DeepLinkTarget.OPEN_PERMISSIONS
+            AlarmPermissions.launchGrant(this, grantPerm)
+            return
+        }
         when {
-            intent?.getBooleanExtra(EXTRA_OPEN_UPDATES, false) == true -> deepLinkFlow.value = DeepLinkTarget.OPEN_UPDATES
-            intent?.getBooleanExtra(EXTRA_OPEN_ALARMS, false) == true -> deepLinkFlow.value = DeepLinkTarget.OPEN_ALARMS
+            intent.getBooleanExtra(EXTRA_OPEN_PERMISSIONS, false) -> {
+                intent.removeExtra(EXTRA_OPEN_PERMISSIONS)
+                deepLinkFlow.value = DeepLinkTarget.OPEN_PERMISSIONS
+            }
+            intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false) -> {
+                intent.removeExtra(EXTRA_OPEN_UPDATES)
+                deepLinkFlow.value = DeepLinkTarget.OPEN_UPDATES
+            }
+            intent.getBooleanExtra(EXTRA_OPEN_ALARMS, false) -> {
+                intent.removeExtra(EXTRA_OPEN_ALARMS)
+                deepLinkFlow.value = DeepLinkTarget.OPEN_ALARMS
+            }
         }
     }
 
@@ -145,6 +171,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_OPEN_UPDATES = "extra_open_updates"
         const val EXTRA_OPEN_ALARMS = "extra_open_alarms"
+        const val EXTRA_OPEN_PERMISSIONS = "extra_open_permissions"
+        const val EXTRA_GRANT_PERMISSION = "extra_grant_permission"
     }
 }
 
@@ -165,18 +193,34 @@ private fun MeeqatRootApp(
     val cityResults by viewModel.cityResults.collectAsState()
     val isLocating by viewModel.isLocating.collectAsState()
     val reliability by viewModel.reliability.collectAsState()
+    val showPermissionBanner by viewModel.showPermissionBanner.collectAsState()
+    val updatedPermissionReminder by viewModel.updatedPermissionReminder.collectAsState()
     val updaterState by viewModel.updaterState.collectAsState()
     val hasSavedToken by viewModel.hasSavedToken.collectAsState()
     val statusToast by viewModel.statusToast.collectAsState()
     val deepLink by deepLinkFlow.collectAsState()
+    val context = LocalContext.current
+    var notifRequestAt by remember { mutableStateOf(0L) }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.refreshReliability()
+        if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val activity = context as? android.app.Activity
+            val canAskAgain = activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+            val quickDismiss = android.os.SystemClock.elapsedRealtime() - notifRequestAt < 350L
+            if (!canAskAgain && quickDismiss) {
+                AlarmPermissions.launchGrant(context, RequiredPermission.NOTIFICATIONS)
+            }
+        }
+    }
 
     var currentTab by rememberSaveable { mutableStateOf(MeeqatTab.TODAY) }
     var showTimetable by rememberSaveable { mutableStateOf(false) }
     var focusUpdates by rememberSaveable { mutableStateOf(false) }
+    var focusPermissions by rememberSaveable { mutableStateOf(false) }
     var showLocation by rememberSaveable { mutableStateOf(false) }
     var choosingHome by rememberSaveable { mutableStateOf(false) }
     val setup = settings.needsLocationSetup && currentTab == MeeqatTab.TODAY && !showTimetable
-    val updateAvailable = !settings.availableUpdateTag.isNullOrBlank()
+    val updateAvailable = settings.hasNewerUpdate(BuildConfig.VERSION_NAME.removeSuffix("-debug"))
     val closeLocation = {
         if (setup) viewModel.dismissLocationSetup()
         showLocation = false
@@ -188,7 +232,8 @@ private fun MeeqatRootApp(
         choosingHome = false
         showTimetable = false
         focusUpdates = deepLink == DeepLinkTarget.OPEN_UPDATES
-        currentTab = if (focusUpdates) MeeqatTab.SETTINGS else MeeqatTab.ALARMS
+        focusPermissions = deepLink == DeepLinkTarget.OPEN_PERMISSIONS
+        currentTab = if (focusUpdates || focusPermissions) MeeqatTab.SETTINGS else MeeqatTab.ALARMS
         deepLinkFlow.value = DeepLinkTarget.NONE
     }
 
@@ -198,6 +243,7 @@ private fun MeeqatRootApp(
     BackHandler(enabled = !showLocation && currentTab == MeeqatTab.SETTINGS) {
         currentTab = MeeqatTab.TODAY
         focusUpdates = false
+        focusPermissions = false
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -285,6 +331,23 @@ private fun MeeqatRootApp(
                         },
                         onUndoAutoMethod = viewModel::undoMethodUpdate,
                         onAcknowledgeAutoMethod = viewModel::acknowledgeMethodUpdate,
+                        reliability = reliability,
+                        showPermissionBanner = showPermissionBanner,
+                        updatedPermissionReminder = updatedPermissionReminder,
+                        onGrantPermission = { perm ->
+                            if (perm == RequiredPermission.NOTIFICATIONS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notifRequestAt = android.os.SystemClock.elapsedRealtime()
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                AlarmPermissions.launchGrant(context, perm)
+                            }
+                        },
+                        onOpenPermissions = {
+                            focusUpdates = false
+                            focusPermissions = true
+                            currentTab = MeeqatTab.SETTINGS
+                        },
+                        onDismissPermissionBanner = viewModel::dismissPermissionBanner,
                         bottomPadding = bottomNavClearance,
                     )
 
@@ -325,6 +388,8 @@ private fun MeeqatRootApp(
                         updaterState = updaterState,
                         hasSavedToken = hasSavedToken,
                         focusUpdates = focusUpdates,
+                        focusPermissions = focusPermissions,
+                        onPermissionsFocusConsumed = { focusPermissions = false },
                         onRefreshReliability = viewModel::refreshReliability,
                         onOpenLocation = { showLocation = true },
                         onSelectTheme = viewModel::selectTodayTheme,
@@ -350,6 +415,7 @@ private fun MeeqatRootApp(
                     onSelect = { tab ->
                         if (tab != currentTab) {
                             focusUpdates = tab == MeeqatTab.SETTINGS && updateAvailable
+                            focusPermissions = false
                             currentTab = tab
                         }
                     },

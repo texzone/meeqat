@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">يتوقف عند %1$s من %2$s. اختر كامل لتشغيل التسجيل كاملًا، أو مخصص لقص مقطع.</string>
     <string name="alarm_system_duration_hint">يتوقف عند %1$s. اختر صوتًا مدمجًا أو مستوردًا لتشغيله كاملًا أو قص مقطع.</string>
     <string name="alarm_loop_custom">تكرار المقطع لإكمال %1$s</string>
+    <string name="notif_perm_title">أذونات المنبه مطلوبة</string>
+    <string name="notif_perm_updated_title">تم تحديث ميقات · راجع الأذونات</string>
+    <string name="notif_perm_fullscreen_body">اسمح لمنبهات شاشة القفل كي تظهر منبهات الصلاة فوق شاشة القفل.</string>
+    <string name="notif_perm_single_body">اسمح بإذن %1$s لتعمل منبهات الصلاة بموثوقية.</string>
+    <string name="notif_perm_multi_body">الأذونات الناقصة: %1$s. اسمح بها لتعمل منبهات الصلاة بموثوقية.</string>
+    <string name="notif_perm_updated_body">قد يعيد أندرويد ضبط الأذونات بعد التحديث. الناقص: %1$s.</string>
+    <string name="perm_review">مراجعة</string>
+    <string name="perm_allow_item">السماح: %1$s</string>
 </resources>

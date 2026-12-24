@@ -14,6 +14,7 @@ object NotificationChannelRegistry {
     const val CHANNEL_PLAYBACK_ONGOING = "meeqat_playback_ongoing_v1"
     const val CHANNEL_SNOOZED = "meeqat_snoozed_v1"
     const val CHANNEL_UPDATES = "meeqat_app_updates_v1"
+    const val CHANNEL_PERMISSIONS = "meeqat_permissions_v1"
 
     fun ensureAll(context: Context) {
         val strings = context.localized()
@@ -84,8 +85,16 @@ object NotificationChannelRegistry {
             description = strings.getString(R.string.notif_update_body)
         }
 
+        val permissionsChannel = NotificationChannel(
+            CHANNEL_PERMISSIONS,
+            strings.getString(R.string.reliability_title),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = strings.getString(R.string.notif_perm_fullscreen_body)
+        }
+
         nm.createNotificationChannels(
-            listOf(alarmChannel, snoozedChannel, athanChannel, systemChannel, reminderChannel, playbackChannel, updatesChannel),
+            listOf(alarmChannel, snoozedChannel, athanChannel, systemChannel, reminderChannel, playbackChannel, updatesChannel, permissionsChannel),
         )
     }
 }

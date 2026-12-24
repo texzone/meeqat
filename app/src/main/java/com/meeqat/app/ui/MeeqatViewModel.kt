@@ -1,15 +1,10 @@
 package com.meeqat.app.ui
 
 import android.app.Application
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.os.PowerManager
 import android.provider.OpenableColumns
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,6 +46,7 @@ import com.meeqat.app.domain.model.withHomeBase
 import com.meeqat.app.domain.model.withPrayerLocation
 import com.meeqat.app.localized
 import com.meeqat.app.locationLabel
+import com.meeqat.app.platform.alarm.AlarmPermissions
 import com.meeqat.app.platform.alarm.RepeatScheduler
 import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import com.meeqat.app.platform.notification.AthanPlaybackService
@@ -143,11 +139,22 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     private val _reliability = MutableStateFlow(computeReliability())
     val reliability: StateFlow<ReliabilityStatus> = _reliability.asStateFlow()
 
+    private val _updatedPermissionReminder = MutableStateFlow(false)
+    val updatedPermissionReminder: StateFlow<Boolean> = _updatedPermissionReminder.asStateFlow()
+
+    private val _showPermissionBanner = MutableStateFlow(false)
+    val showPermissionBanner: StateFlow<Boolean> = _showPermissionBanner.asStateFlow()
+
     internal val soundPreview = SoundPreview(appCtx)
 
     init {
+        val afterUpdate = AlarmPermissions.recordAppOpen(appCtx)
+        _updatedPermissionReminder.value = afterUpdate
+        syncPermissionReminderState(_reliability.value, notify = false)
+
         viewModelScope.launch {
             alarmRepo.seedDefaultsIfEmpty()
+            runCatching { UpdateCheckWorker.clearIfInstalled(appCtx) }
             val loaded = settingsRepo.getCurrent()
             compassManager.updateLocationForDeclination(loaded.location.latitude, loaded.location.longitude)
             ScheduleCoordinator.rescheduleAll(appCtx, reason = "app_init")
@@ -179,7 +186,31 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun refreshReliability() {
-        _reliability.value = computeReliability()
+        val status = computeReliability()
+        _reliability.value = status
+        syncPermissionReminderState(status, notify = true)
+    }
+
+    fun dismissPermissionBanner() {
+        AlarmPermissions.dismissBannerForCurrentVersion(appCtx, _reliability.value)
+        _showPermissionBanner.value = false
+        _updatedPermissionReminder.value = false
+    }
+
+    private fun syncPermissionReminderState(status: ReliabilityStatus, notify: Boolean) {
+        val afterUpdate = AlarmPermissions.isPostUpdateReminderPending(appCtx)
+        _updatedPermissionReminder.value = afterUpdate
+        _showPermissionBanner.value = AlarmPermissions.shouldShowBanner(appCtx, status)
+        if (notify) {
+            // Silently update or cancel any active shade notification without popping a loud
+            // heads-up alert while the user is actively using the app.
+            AlarmPermissions.syncNotification(
+                appCtx,
+                afterUpdate = afterUpdate,
+                onlyIfActive = true,
+                statusOverride = status,
+            )
+        }
     }
 
     /**
@@ -201,25 +232,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun computeReliability(): ReliabilityStatus {
-        val notifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-        val exactGranted = ScheduleCoordinator.canScheduleExactAlarms(appCtx)
-        val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        val fullScreenGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            nm?.canUseFullScreenIntent() ?: true
-        } else {
-            true
-        }
-        val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val ignoringBattery = pm?.isIgnoringBatteryOptimizations(appCtx.packageName) ?: false
-        val canInstall = appCtx.packageManager.canRequestPackageInstalls()
-        return ReliabilityStatus(notifGranted, exactGranted, fullScreenGranted, ignoringBattery, canInstall)
-    }
+    private fun computeReliability(): ReliabilityStatus = AlarmPermissions.status(appCtx)
 
     fun searchCities(query: String) {
         viewModelScope.launch {
@@ -614,6 +627,7 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
                 is UpdateCheckOutcome.UpToDate -> {
                     _updaterState.value = UpdaterUiState.UpToDate(outcome.latestTag)
                     settingsRepo.update { it.copy(availableUpdateTag = null) }
+                    androidx.core.app.NotificationManagerCompat.from(appCtx).cancel(UpdateCheckWorker.NOTIF_ID)
                 }
                 is UpdateCheckOutcome.Error -> {
                     _updaterState.value = UpdaterUiState.Error(R.string.update_error)

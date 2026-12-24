@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">Stoppt nach %1$s von %2$s. Wähle Ganz für die ganze Aufnahme oder Eigene Länge zum Kürzen.</string>
     <string name="alarm_system_duration_hint">Stoppt nach %1$s. Wähle einen integrierten oder importierten Ton für volle Wiedergabe oder zum Kürzen.</string>
     <string name="alarm_loop_custom">Ausschnitt bis %1$s wiederholen</string>
+    <string name="notif_perm_title">Wecker-Berechtigungen nötig</string>
+    <string name="notif_perm_updated_title">Meeqat aktualisiert · Berechtigungen prüfen</string>
+    <string name="notif_perm_fullscreen_body">Erlaube Sperrbildschirm-Wecker, damit Gebetswecker über dem Sperrbildschirm erscheinen.</string>
+    <string name="notif_perm_single_body">Erlaube %1$s, damit Gebetswecker zuverlässig funktionieren.</string>
+    <string name="notif_perm_multi_body">Fehlend: %1$s. Erlaube diese für zuverlässige Gebetswecker.</string>
+    <string name="notif_perm_updated_body">Android kann Berechtigungen nach einem Update zurücksetzen. Fehlend: %1$s.</string>
+    <string name="perm_review">Prüfen</string>
+    <string name="perm_allow_item">%1$s erlauben</string>
 </resources>

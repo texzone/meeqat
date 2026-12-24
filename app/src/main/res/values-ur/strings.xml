@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">%2$s میں سے %1$s پر رک جائے گا۔ مکمل ریکارڈنگ کے لیے مکمل، یا تراشنے کے لیے حسب ضرورت منتخب کریں۔</string>
     <string name="alarm_system_duration_hint">%1$s پر رک جائے گا۔ مکمل چلانے یا تراشنے کے لیے بلٹ ان یا درآمد شدہ آواز منتخب کریں۔</string>
     <string name="alarm_loop_custom">%1$s پورا کرنے کے لیے کلپ دہرائیں</string>
+    <string name="notif_perm_title">الارم کی اجازتیں درکار ہیں</string>
+    <string name="notif_perm_updated_title">میقات اپ ڈیٹ ہو گیا · اجازتیں چیک کریں</string>
+    <string name="notif_perm_fullscreen_body">لاک اسکرین الارم کی اجازت دیں تاکہ نماز کا الارم لاک اسکرین پر کھل سکے۔</string>
+    <string name="notif_perm_single_body">نماز کے الارم کے درست کام کے لیے %1$s کی اجازت دیں۔</string>
+    <string name="notif_perm_multi_body">نامکمل اجازتیں: %1$s۔ الارم کے درست کام کے لیے انہیں اجازت دیں۔</string>
+    <string name="notif_perm_updated_body">اپ ڈیٹ کے بعد اینڈرائیڈ اجازتیں ری سیٹ کر سکتا ہے۔ نامکمل: %1$s۔</string>
+    <string name="perm_review">جائزہ لیں</string>
+    <string name="perm_allow_item">%1$s کی اجازت دیں</string>
 </resources>

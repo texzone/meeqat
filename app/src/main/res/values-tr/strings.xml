@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">%2$s kaydın %1$s süresinde durur. Tamamını çalmak için Tam, kırpmak için Özel seçin.</string>
     <string name="alarm_system_duration_hint">%1$s sonunda durur. Tam çalmak veya kırpmak için yerleşik ya da içe aktarılan bir ses seçin.</string>
     <string name="alarm_loop_custom">Klibi %1$s boyunca tekrarla</string>
+    <string name="notif_perm_title">Alarm izinleri gerekli</string>
+    <string name="notif_perm_updated_title">Meeqat güncellendi · İzinleri kontrol edin</string>
+    <string name="notif_perm_fullscreen_body">Namaz alarmlarının kilit ekranında açılması için kilit ekranı alarmlarına izin verin.</string>
+    <string name="notif_perm_single_body">Namaz alarmlarının güvenilir çalışması için %1$s iznini verin.</string>
+    <string name="notif_perm_multi_body">Eksik: %1$s. Alarmların güvenilir çalışması için bunlara izin verin.</string>
+    <string name="notif_perm_updated_body">Android güncellemeden sonra izinleri sıfırlayabilir. Eksik: %1$s.</string>
+    <string name="perm_review">İncele</string>
+    <string name="perm_allow_item">%1$s izni ver</string>
 </resources>

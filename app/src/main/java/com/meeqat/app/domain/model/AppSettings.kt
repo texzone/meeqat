@@ -177,6 +177,9 @@ data class AppSettings(
 
     fun customNameOrNull(prayer: PrayerType): String? =
         customNames[prayer]?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun hasNewerUpdate(currentVersion: String): Boolean =
+        availableUpdateTag?.let { com.meeqat.app.data.updater.SemVer.isNewer(it, currentVersion) } == true
 }
 
 data class DailyPrayerTimes(

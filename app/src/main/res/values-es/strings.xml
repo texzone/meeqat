@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">Se detiene en %1$s de %2$s. Elige Todo para reproducirlo entero o Personalizada para recortarlo.</string>
     <string name="alarm_system_duration_hint">Se detiene en %1$s. Elige un sonido integrado o importado para reproducirlo entero o recortarlo.</string>
     <string name="alarm_loop_custom">Repetir fragmento hasta %1$s</string>
+    <string name="notif_perm_title">Faltan permisos de alarma</string>
+    <string name="notif_perm_updated_title">Meeqat actualizado · Revisa permisos</string>
+    <string name="notif_perm_fullscreen_body">Permite las alarmas en pantalla bloqueada para que se abran sobre el bloqueo.</string>
+    <string name="notif_perm_single_body">Permite %1$s para que las alarmas de oración funcionen bien.</string>
+    <string name="notif_perm_multi_body">Faltan: %1$s. Concédelos para que las alarmas funcionen bien.</string>
+    <string name="notif_perm_updated_body">Android puede restablecer permisos tras actualizar. Faltan: %1$s.</string>
+    <string name="perm_review">Revisar</string>
+    <string name="perm_allow_item">Permitir %1$s</string>
 </resources>

@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">Berhenti di %1$s dari %2$s. Pilih Penuh untuk memutar seluruh rekaman, atau Khusus untuk memotong klip.</string>
     <string name="alarm_system_duration_hint">Berhenti di %1$s. Pilih suara bawaan atau impor untuk memutar penuh atau memotong klip.</string>
     <string name="alarm_loop_custom">Ulangi klip hingga %1$s</string>
+    <string name="notif_perm_title">Izin alarm diperlukan</string>
+    <string name="notif_perm_updated_title">Meeqat diperbarui · Periksa izin</string>
+    <string name="notif_perm_fullscreen_body">Izinkan alarm layar kunci agar alarm salat dapat tampil di layar kunci.</string>
+    <string name="notif_perm_single_body">Izinkan %1$s agar alarm salat bekerja dengan andal.</string>
+    <string name="notif_perm_multi_body">Belum diizinkan: %1$s. Izinkan agar alarm salat bekerja dengan andal.</string>
+    <string name="notif_perm_updated_body">Android dapat mengatur ulang izin setelah pembaruan. Belum diizinkan: %1$s.</string>
+    <string name="perm_review">Tinjau</string>
+    <string name="perm_allow_item">Izinkan %1$s</string>
 </resources>

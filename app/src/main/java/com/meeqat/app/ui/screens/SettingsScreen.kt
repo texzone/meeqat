@@ -91,6 +91,8 @@ import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
 import com.meeqat.app.locationLabel
+import com.meeqat.app.platform.alarm.AlarmPermissions as AlarmPermissionHelper
+import com.meeqat.app.platform.alarm.RequiredPermission
 import com.meeqat.app.ui.ReliabilityStatus
 import com.meeqat.app.ui.UpdaterUiState
 import com.meeqat.app.ui.theme.ChampagneGold
@@ -122,6 +124,8 @@ fun SettingsScreen(
     updaterState: UpdaterUiState,
     hasSavedToken: Boolean,
     focusUpdates: Boolean,
+    focusPermissions: Boolean = false,
+    onPermissionsFocusConsumed: () -> Unit = {},
     onRefreshReliability: () -> Unit,
     onOpenLocation: () -> Unit,
     onSelectTheme: (TodayTheme) -> Unit,
@@ -138,16 +142,41 @@ fun SettingsScreen(
     onDownloadUpdate: (GitHubReleaseInfo) -> Unit,
     bottomPadding: Dp,
 ) {
-    var section by rememberSaveable(focusUpdates) { mutableStateOf(if (focusUpdates) Section.UPDATES else null) }
+    var section by rememberSaveable(focusUpdates) {
+        mutableStateOf(
+            when {
+                focusPermissions -> Section.PERMISSIONS
+                focusUpdates -> Section.UPDATES
+                else -> null
+            },
+        )
+    }
     var prayer by rememberSaveable(focusUpdates) { mutableStateOf<PrayerType?>(null) }
+    LaunchedEffect(focusPermissions) {
+        if (focusPermissions) {
+            section = Section.PERMISSIONS
+            prayer = null
+            onPermissionsFocusConsumed()
+        }
+    }
     val back = {
         if (prayer != null) prayer = null else section = null
     }
     BackHandler(enabled = section != null, onBack = back)
     LaunchedEffect(Unit) { onRefreshReliability() }
 
-    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val context = LocalContext.current
+    var notifRequestAt by remember { mutableStateOf(0L) }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         onRefreshReliability()
+        if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val activity = context as? android.app.Activity
+            val canAskAgain = activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+            val quickDismiss = android.os.SystemClock.elapsedRealtime() - notifRequestAt < 350L
+            if (!canAskAgain && quickDismiss) {
+                AlarmPermissionHelper.launchGrant(context, RequiredPermission.NOTIFICATIONS)
+            }
+        }
     }
     val audioPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportCustomAudio(uri)
@@ -201,7 +230,14 @@ fun SettingsScreen(
                                     stringResource(if (settings.showSevenTimes) R.string.seven_times else R.string.swipe_up)
                                 Section.WALLPAPER -> stringResource(R.string.wall_summary)
                                 Section.APPEARANCE -> stringResource(R.string.language_names)
-                                Section.UPDATES -> settings.availableUpdateTag?.let { stringResource(R.string.available) + " · $it" } ?: "Meeqat ${BuildConfig.VERSION_NAME}"
+                                Section.UPDATES -> {
+                                    val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug")
+                                    if (settings.hasNewerUpdate(currentVersion)) {
+                                        stringResource(R.string.available) + " · ${settings.availableUpdateTag}"
+                                    } else {
+                                        "Meeqat ${BuildConfig.VERSION_NAME}"
+                                    }
+                                }
                                 Section.ABOUT -> stringResource(R.string.credits)
                             }
                             SettingLink(stringResource(page.title), summary, page.icon) { section = page }
@@ -245,8 +281,15 @@ fun SettingsScreen(
                         }
                     }
                     Section.ALARMS -> AlarmSettings(settings, onUpdateSettings, onTestAlarm5s)
-                    Section.PERMISSIONS -> AlarmPermissions(reliability, { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                        onTestAlarm5s, onTestAthan5s)
+                    Section.PERMISSIONS -> AlarmPermissions(
+                        reliability,
+                        {
+                            notifRequestAt = android.os.SystemClock.elapsedRealtime()
+                            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        onTestAlarm5s,
+                        onTestAthan5s,
+                    )
                     Section.THEMES -> {
                         ThemePicker(settings, onSelectTheme, onSelectLayout)
                         SettingsPanel {
@@ -573,13 +616,7 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             actionLabel = stringResource(R.string.enable),
             onFix = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                            },
-                        )
-                    }
+                    AlarmPermissionHelper.launchGrant(context, RequiredPermission.EXACT_ALARMS)
                 }
             },
         )
@@ -589,13 +626,7 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             actionLabel = stringResource(R.string.allow),
             onFix = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                            },
-                        )
-                    }
+                    AlarmPermissionHelper.launchGrant(context, RequiredPermission.FULL_SCREEN_INTENT)
                 }
             },
         )
@@ -604,13 +635,7 @@ private fun AlarmPermissions(reliability: ReliabilityStatus, requestNotification
             ok = reliability.ignoringBatteryOptimizations,
             actionLabel = stringResource(R.string.allow),
             onFix = {
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                            data = Uri.parse("package:${context.packageName}")
-                        },
-                    )
-                }
+                AlarmPermissionHelper.launchGrant(context, RequiredPermission.BATTERY_OPTIMIZATION)
             },
         )
         Text(oemHint, style = MeeqatTypography.bodyMedium, color = MutedIvory)

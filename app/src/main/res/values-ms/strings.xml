@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">Berhenti pada %1$s daripada %2$s. Pilih Penuh untuk memainkan seluruh rakaman, atau Tersuai untuk memotong klip.</string>
     <string name="alarm_system_duration_hint">Berhenti pada %1$s. Pilih bunyi terbina atau diimport untuk memainkan penuh atau memotong klip.</string>
     <string name="alarm_loop_custom">Ulang klip hingga %1$s</string>
+    <string name="notif_perm_title">Kebenaran penggera diperlukan</string>
+    <string name="notif_perm_updated_title">Meeqat dikemas kini · Semak kebenaran</string>
+    <string name="notif_perm_fullscreen_body">Benarkan penggera skrin kunci supaya penggera solat dapat dipaparkan di skrin kunci.</string>
+    <string name="notif_perm_single_body">Benarkan %1$s supaya penggera solat berfungsi dengan baik.</string>
+    <string name="notif_perm_multi_body">Tiada kebenaran: %1$s. Benarkan supaya penggera solat berfungsi dengan baik.</string>
+    <string name="notif_perm_updated_body">Android boleh menetapkan semula kebenaran selepas kemas kini. Tiada: %1$s.</string>
+    <string name="perm_review">Semak</string>
+    <string name="perm_allow_item">Benarkan %1$s</string>
 </resources>

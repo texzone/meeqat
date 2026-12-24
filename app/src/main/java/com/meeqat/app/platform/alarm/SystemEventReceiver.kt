@@ -4,6 +4,8 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.UserManager
+import com.meeqat.app.data.updater.UpdateCheckWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,7 +30,18 @@ class SystemEventReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                ScheduleCoordinator.rescheduleAll(context.applicationContext, reason = action)
+                val appCtx = context.applicationContext
+                runCatching { ScheduleCoordinator.rescheduleAll(appCtx, reason = action) }
+                val isUnlocked = (appCtx.getSystemService(Context.USER_SERVICE) as? UserManager)?.isUserUnlocked ?: true
+                when (action) {
+                    Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                        if (isUnlocked) runCatching { UpdateCheckWorker.clearIfInstalled(appCtx) }
+                        AlarmPermissions.onAppUpdated(appCtx)
+                    }
+                    AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
+                        AlarmPermissions.syncNotification(appCtx, afterUpdate = false)
+                    }
+                }
             } finally {
                 pendingResult.finish()
             }

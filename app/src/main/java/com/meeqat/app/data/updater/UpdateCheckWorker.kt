@@ -61,7 +61,7 @@ class UpdateCheckWorker(
         }
         val pi = PendingIntent.getActivity(
             applicationContext,
-            9001,
+            NOTIF_ID,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -77,11 +77,26 @@ class UpdateCheckWorker(
             .setContentIntent(pi)
             .build()
 
-        NotificationManagerCompat.from(applicationContext).notify(9001, notif)
+        NotificationManagerCompat.from(applicationContext).notify(NOTIF_ID, notif)
     }
 
     companion object {
         private const val WORK_NAME = "meeqat_github_release_poll"
+        internal const val NOTIF_ID = 9001
+
+        /** Clears stale update badges/notifications once the announced version is installed. */
+        suspend fun clearIfInstalled(
+            context: Context,
+            currentVersion: String = BuildConfig.VERSION_NAME.removeSuffix("-debug"),
+        ) {
+            val appCtx = context.applicationContext
+            val repo = SettingsRepository(appCtx)
+            val tag = repo.getCurrent().availableUpdateTag
+            if (tag == null || !SemVer.isNewer(tag, currentVersion)) {
+                if (tag != null) repo.update { it.copy(availableUpdateTag = null) }
+                NotificationManagerCompat.from(appCtx).cancel(NOTIF_ID)
+            }
+        }
 
         internal suspend fun handleOutcome(
             outcome: UpdateCheckOutcome,

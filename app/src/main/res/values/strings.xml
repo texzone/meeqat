@@ -487,4 +487,12 @@
     <string name="alarm_long_clip_hint">Stops at %1$s of %2$s. Choose Full to play the entire recording, or Custom to trim a clip.</string>
     <string name="alarm_system_duration_hint">Stops at %1$s. Choose a built-in or imported sound to play in full or trim a clip.</string>
     <string name="alarm_loop_custom">Repeat clip to fill %1$s</string>
+    <string name="notif_perm_title">Alarm permissions needed</string>
+    <string name="notif_perm_updated_title">Meeqat updated · Check permissions</string>
+    <string name="notif_perm_fullscreen_body">Allow lock screen alarms so prayer alarms can open over your lock screen.</string>
+    <string name="notif_perm_single_body">Allow %1$s so prayer alarms work reliably.</string>
+    <string name="notif_perm_multi_body">Missing: %1$s. Allow these so prayer alarms work reliably.</string>
+    <string name="notif_perm_updated_body">Android can reset permissions after an update. Missing: %1$s.</string>
+    <string name="perm_review">Review</string>
+    <string name="perm_allow_item">Allow %1$s</string>
 </resources>

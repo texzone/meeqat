@@ -11,7 +11,7 @@ Meeqat calculates prayer times on your Android device and schedules alarms that 
 1. On Android 8.0 or later, download the `.apk` file from the latest release.
 2. Open the APK. If Android asks, allow your browser or file manager to install it.
 3. Open Meeqat. Allow location access, search for a city offline, or enter coordinates. If you close setup without a selection, Meeqat uses Makkah.
-4. Tap **Settings** in the bottom bar. Open **Alarm permissions** to set the permissions for alarms and notifications.
+4. Tap **Settings** in the bottom bar. Open **Alarm permissions** to set the permissions for alarms and notifications. If any required alarm permission is missing (or reset by Android after an app update), Meeqat reminds you on **Today** and posts a notification with direct actions to grant each missing permission.
 
 To open the 13-month timetable, tap the calendar icon at the top of **Today**. Each row shows the Gregorian day and the Hijri day. A gold heading marks each Hijri month. The timetable and its PDF and CSV exports use your Hijri calendar method and day correction. Tap **Back** to return to **Today**.
 
