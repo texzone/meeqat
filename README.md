@@ -2,7 +2,7 @@
 
 Meeqat calculates prayer times on your Android device and schedules alarms that follow each day's prayer windows. It includes a Qibla compass, a Hijri calendar, and home screen widgets.
 
-[Download Meeqat for Android](https://github.com/texzone/meeqat/releases/latest)
+[Download Meeqat for Android](https://github.com/texzone/meeqat-android/releases/latest)
 
 ![Meeqat prayer timelines and alarm editor](docs/screenshots/meeqat-gallery-primary.png)
 
@@ -15,7 +15,7 @@ Meeqat calculates prayer times on your Android device and schedules alarms that 
 
 To open the 13-month timetable, tap the calendar icon at the top of **Today**. Each row shows the Gregorian day and the Hijri day. A gold heading marks each Hijri month. The timetable and its PDF and CSV exports use your Hijri calendar method and day correction. Tap **Back** to return to **Today**.
 
-Open **Settings → App updates → Check for updates** to check the GitHub releases for `texzone/meeqat`.
+Open **Settings → App updates → Check for updates** to check the GitHub releases for `texzone/meeqat-android`.
 
 ## Today themes
 
@@ -137,7 +137,7 @@ The countdown follows the five daily prayers and uses your prayer time adjustmen
 
 ### Night Skies
 
-Open **Settings → Live wallpaper → Night Skies**. Tap **All · 60** to choose an album. [Stargazing, Cosmos, Landscapes, Night lights and Dreamscapes](https://github.com/texzone/meeqat/releases/tag/night-skies-v2) each have ten wallpapers. [Originals](https://github.com/texzone/meeqat/releases/tag/night-skies-v1) contains the first ten. Meeqat downloads a small preview sheet when you first browse an album. The APK contains no images from this collection.
+Open **Settings → Live wallpaper → Night Skies**. Tap **All · 60** to choose an album. [Stargazing, Cosmos, Landscapes, Night lights and Dreamscapes](https://github.com/texzone/meeqat-android/releases/tag/night-skies-v2) each have ten wallpapers. [Originals](https://github.com/texzone/meeqat-android/releases/tag/night-skies-v1) contains the first ten. Meeqat downloads a small preview sheet when you first browse an album. The APK contains no images from this collection.
 
 - For a single wallpaper, choose a sky and tap **Use this sky**. Use **Position text** to check the layout, then **Save and preview** to apply it.
 - For rotation, check **Change at each prayer** and select at least two skies. You can mix albums. The numbers show the order. Tap **Use selection**, then **Save and preview**. Meeqat changes the wallpaper at Fajr, Dhuhr, Asr, Maghrib and Isha. It skips all unchecked skies.

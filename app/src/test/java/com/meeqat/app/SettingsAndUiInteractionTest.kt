@@ -151,7 +151,7 @@ class SettingsAndUiInteractionTest {
         composeRule.onNodeWithContentDescription("Back").performClick()
         tapSetting("App updates")
         composeRule.onNodeWithText("GitHub Repository", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("texzone/meeqat", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("texzone/meeqat-android", substring = true).assertIsDisplayed()
         tapSetting("Check for updates")
         composeRule.runOnIdle { assertTrue(checked) }
         tapSetting("Automatic checks")

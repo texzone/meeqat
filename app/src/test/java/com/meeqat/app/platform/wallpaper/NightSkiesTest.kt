@@ -49,7 +49,7 @@ class NightSkiesTest {
         for (asset in assets) {
             val url = GitHubReleaseClient.validateAllowedHttpsUrl(asset.url)
             assertEquals("github.com", url.host)
-            assertEquals("/texzone/meeqat/releases/download/night-skies-v${asset.version}/" + asset.name, url.path)
+            assertEquals("/texzone/meeqat-android/releases/download/night-skies-v${asset.version}/" + asset.name, url.path)
             assertTrue(asset.sha256.matches(Regex("[0-9a-f]{64}")))
             assertTrue(asset.bytes in 1..5_000_000L)
         }

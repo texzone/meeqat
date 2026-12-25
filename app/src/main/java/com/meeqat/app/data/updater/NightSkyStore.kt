@@ -77,7 +77,7 @@ internal class NightSkyStore(context: Context) {
 }
 
 internal data class SkyAsset(val name: String, val bytes: Long, val sha256: String, val version: Int = 1) {
-    val url get() = "https://github.com/texzone/meeqat/releases/download/night-skies-v$version/$name"
+    val url get() = "https://github.com/texzone/meeqat-android/releases/download/night-skies-v$version/$name"
 
     // Only a complete, verified download can replace the local image.
     fun installIn(directory: File, transfer: (File) -> Unit): File {
