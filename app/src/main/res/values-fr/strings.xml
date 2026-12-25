@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d alarmes</string>
     <string name="share_preview_skies_count">%1$d Ciels de nuit</string>
     <string name="share_preview_custom_names_count">%1$d noms personnalisés</string>
+    <string name="alarm_delivery_title">Style d\'alerte</string>
+    <string name="alarm_delivery_fullscreen">Alarme plein écran</string>
+    <string name="alarm_delivery_fullscreen_desc">Ouvre l\'alarme sonore en plein écran jusqu\'à son arrêt.</string>
+    <string name="alarm_delivery_notification">Notification contextuelle</string>
+    <string name="alarm_delivery_notification_desc">Affiche une notification au lieu d\'une alarme plein écran.</string>
+    <string name="bpe_section_title">Avant la fin de la prière</string>
+    <string name="bpe_toggle">Notifier avant la fin de la prière</string>
+    <string name="bpe_start_before">Commencer avant la prochaine prière</string>
+    <string name="bpe_repeat_toggle">Répéter jusqu\'à l\'heure de la prière</string>
+    <string name="bpe_repeat_every">Répéter toutes les</string>
+    <string name="bpe_every_min">Toutes les %1$dm</string>
+    <string name="bpe_preset_min">%1$dm</string>
+    <string name="bpe_min_value">%1$d min</string>
+    <string name="bpe_apply_to_prayers">Appliquer aux prières</string>
+    <string name="bpe_prayer_ends_row">%1$s (fin de %2$s)</string>
+    <string name="bpe_midnight_label">Minuit</string>
+    <string name="bpe_play_sound">Son de notification</string>
+    <string name="bpe_footer_off">Désactivé. Activez pour recevoir des notifications avant la fin de chaque prière.</string>
+    <string name="bpe_footer_single">Envoie 1 notification %1$d min avant la prochaine prière.</string>
+    <string name="bpe_footer_repeating">Envoie %1$d notifications à %2$s min avant la prochaine prière.</string>
+    <string name="bpe_notif_ends_title">%1$s se termine dans %2$dm</string>
+    <string name="bpe_notif_incoming_title">%1$s dans %2$dm</string>
+    <string name="bpe_notif_body">%1$dm avant %2$s à %3$s [%4$s]</string>
 </resources>

@@ -2,6 +2,8 @@ package com.meeqat.app.domain.model
 
 import androidx.annotation.StringRes
 import com.meeqat.app.R
+import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.BeforePrayerEndsConfig
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -123,6 +125,8 @@ data class AppSettings(
     val showSevenTimes: Boolean = todayTheme == TodayTheme.LAKESIDE,
     val hijri: HijriConfig = HijriConfig(),
     val alarmsMasterEnabled: Boolean = true,
+    val alarmDeliveryMode: AlarmDeliveryMode = AlarmDeliveryMode.FULL_SCREEN_ALARM,
+    val beforePrayerEnds: BeforePrayerEndsConfig = BeforePrayerEndsConfig(),
     val alarmBackground: AlarmBackground = AlarmBackground.PRAYER,
     val alarmSky: String? = null,
     val snoozeOptions: SnoozeOptions = SnoozeOptions(),

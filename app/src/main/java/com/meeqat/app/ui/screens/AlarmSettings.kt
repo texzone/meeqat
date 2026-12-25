@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.NightSky
+import com.meeqat.app.domain.alarm.AlarmDeliveryMode
 import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.PrayerType
@@ -46,6 +47,39 @@ internal fun AlarmSettings(
     val options = settings.snoozeOptions
     fun change(transform: (SnoozeOptions) -> SnoozeOptions) {
         update { it.copy(snoozeOptions = transform(it.snoozeOptions)) }
+    }
+    Text(stringResource(R.string.alarm_delivery_title), style = MeeqatTypography.titleMedium, color = ChampagneGold)
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AlarmDeliveryMode.entries.forEach { mode ->
+            val active = settings.alarmDeliveryMode == mode
+            val shape = RoundedCornerShape(14.dp)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(shape)
+                    .background(ObsidianCard)
+                    .border(1.dp, if (active) ChampagneGold else SubtleBorder, shape)
+                    .selectable(active, true, Role.RadioButton) {
+                        update { it.copy(alarmDeliveryMode = mode) }
+                    }
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(active, onClick = null)
+                Column {
+                    Text(
+                        stringResource(mode.labelRes),
+                        style = MeeqatTypography.titleMedium,
+                        color = if (active) ChampagneGold else IvoryText,
+                    )
+                    Text(
+                        stringResource(mode.descRes),
+                        style = MeeqatTypography.bodyMedium,
+                        color = MutedIvory,
+                    )
+                }
+            }
+        }
     }
     Text(stringResource(R.string.alarm_background), style = MeeqatTypography.titleMedium, color = ChampagneGold)
     AlarmBackgroundPicker(settings, update)

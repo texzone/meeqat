@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d alarmas</string>
     <string name="share_preview_skies_count">%1$d Cielos nocturnos</string>
     <string name="share_preview_custom_names_count">%1$d nombres personalizados</string>
+    <string name="alarm_delivery_title">Estilo de alerta</string>
+    <string name="alarm_delivery_fullscreen">Alarma en pantalla completa</string>
+    <string name="alarm_delivery_fullscreen_desc">Abre la alarma sonora en pantalla completa hasta detenerla.</string>
+    <string name="alarm_delivery_notification">Notificación emergente</string>
+    <string name="alarm_delivery_notification_desc">Muestra una notificación emergente en lugar de una alarma de pantalla completa.</string>
+    <string name="bpe_section_title">Antes de que termine la oración</string>
+    <string name="bpe_toggle">Notificar antes de que termine la oración</string>
+    <string name="bpe_start_before">Empezar antes de la siguiente oración</string>
+    <string name="bpe_repeat_toggle">Repetir hasta la hora de oración</string>
+    <string name="bpe_repeat_every">Repetir cada</string>
+    <string name="bpe_every_min">Cada %1$dm</string>
+    <string name="bpe_preset_min">%1$dm</string>
+    <string name="bpe_min_value">%1$d min</string>
+    <string name="bpe_apply_to_prayers">Aplicar a oraciones</string>
+    <string name="bpe_prayer_ends_row">%1$s (termina %2$s)</string>
+    <string name="bpe_midnight_label">Medianoche</string>
+    <string name="bpe_play_sound">Sonido de notificación</string>
+    <string name="bpe_footer_off">Desactivado. Actívalo para recibir notificaciones antes de que termine cada ventana de oración.</string>
+    <string name="bpe_footer_single">Envía 1 notificación %1$d min antes de la siguiente oración.</string>
+    <string name="bpe_footer_repeating">Envía %1$d notificaciones a %2$s min antes de la siguiente oración.</string>
+    <string name="bpe_notif_ends_title">%1$s termina en %2$dm</string>
+    <string name="bpe_notif_incoming_title">%1$s en %2$dm</string>
+    <string name="bpe_notif_body">%1$dm para %2$s en %3$s [%4$s]</string>
 </resources>

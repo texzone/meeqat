@@ -11,6 +11,8 @@ object NotificationChannelRegistry {
     const val CHANNEL_SYSTEM_ALERT = "meeqat_system_alert_v1"
     const val CHANNEL_ATHAN_ALERT = "meeqat_athan_alert_v1"
     const val CHANNEL_PRAYER_REMINDER = "meeqat_prayer_reminder_v1"
+    const val CHANNEL_POPUP_ALERT = "meeqat_popup_alert_v1"
+    const val CHANNEL_POPUP_SILENT = "meeqat_popup_silent_v1"
     const val CHANNEL_PLAYBACK_ONGOING = "meeqat_playback_ongoing_v1"
     const val CHANNEL_SNOOZED = "meeqat_snoozed_v1"
     const val CHANNEL_UPDATES = "meeqat_app_updates_v1"
@@ -68,6 +70,27 @@ object NotificationChannelRegistry {
             enableVibration(true)
         }
 
+        val popupChannel = NotificationChannel(
+            CHANNEL_POPUP_ALERT,
+            strings.getString(R.string.alarm_delivery_notification),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = strings.getString(R.string.bpe_section_title)
+            enableVibration(true)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
+        val popupSilentChannel = NotificationChannel(
+            CHANNEL_POPUP_SILENT,
+            strings.getString(R.string.alarm_delivery_notification) + " (" + strings.getString(R.string.silent) + ")",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = strings.getString(R.string.bpe_section_title)
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
         val playbackChannel = NotificationChannel(
             CHANNEL_PLAYBACK_ONGOING,
             strings.getString(R.string.playback),
@@ -94,7 +117,7 @@ object NotificationChannelRegistry {
         }
 
         nm.createNotificationChannels(
-            listOf(alarmChannel, snoozedChannel, athanChannel, systemChannel, reminderChannel, playbackChannel, updatesChannel, permissionsChannel),
+            listOf(alarmChannel, snoozedChannel, athanChannel, systemChannel, reminderChannel, popupChannel, popupSilentChannel, playbackChannel, updatesChannel, permissionsChannel),
         )
     }
 }

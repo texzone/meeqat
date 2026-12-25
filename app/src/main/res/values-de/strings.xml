@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d Alarme</string>
     <string name="share_preview_skies_count">%1$d Nachthimmel</string>
     <string name="share_preview_custom_names_count">%1$d eigene Namen</string>
+    <string name="alarm_delivery_title">Hinweisstil</string>
+    <string name="alarm_delivery_fullscreen">Vollbild-Alarm</string>
+    <string name="alarm_delivery_fullscreen_desc">Öffnet den klingelnden Vollbild-Alarm bis zum Stoppen.</string>
+    <string name="alarm_delivery_notification">Pop-up-Benachrichtigung</string>
+    <string name="alarm_delivery_notification_desc">Zeigt eine Pop-up-Benachrichtigung statt eines Vollbild-Alarms.</string>
+    <string name="bpe_section_title">Vor Gebetsende</string>
+    <string name="bpe_toggle">Vor Gebetsende benachrichtigen</string>
+    <string name="bpe_start_before">Start vor dem nächsten Gebet</string>
+    <string name="bpe_repeat_toggle">Bis zur Gebetszeit wiederholen</string>
+    <string name="bpe_repeat_every">Wiederholen alle</string>
+    <string name="bpe_every_min">Alle %1$dm</string>
+    <string name="bpe_preset_min">%1$dm</string>
+    <string name="bpe_min_value">%1$d Min.</string>
+    <string name="bpe_apply_to_prayers">Auf Gebete anwenden</string>
+    <string name="bpe_prayer_ends_row">%1$s (%2$s endet)</string>
+    <string name="bpe_midnight_label">Mitternacht</string>
+    <string name="bpe_play_sound">Benachrichtigungston</string>
+    <string name="bpe_footer_off">Aus. Aktivieren, um Benachrichtigungen vor Ende jedes Gebetsfensters zu erhalten.</string>
+    <string name="bpe_footer_single">Sendet 1 Benachrichtigung %1$d Min. vor dem nächsten Gebet.</string>
+    <string name="bpe_footer_repeating">Sendet %1$d Benachrichtigungen bei %2$s Min. vor dem nächsten Gebet.</string>
+    <string name="bpe_notif_ends_title">%1$s endet in %2$dm</string>
+    <string name="bpe_notif_incoming_title">%1$s in %2$dm</string>
+    <string name="bpe_notif_body">%1$dm bis %2$s in %3$s [%4$s]</string>
 </resources>

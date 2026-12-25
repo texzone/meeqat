@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d alarms</string>
     <string name="share_preview_skies_count">%1$d Night Skies</string>
     <string name="share_preview_custom_names_count">%1$d custom names</string>
+    <string name="alarm_delivery_title">Alert style</string>
+    <string name="alarm_delivery_fullscreen">Full-screen alarm</string>
+    <string name="alarm_delivery_fullscreen_desc">Opens the full-screen ringing alarm until dismissed.</string>
+    <string name="alarm_delivery_notification">Pop-up notification</string>
+    <string name="alarm_delivery_notification_desc">Shows a pop-up notification instead of a full-screen alarm.</string>
+    <string name="bpe_section_title">Before prayer ends</string>
+    <string name="bpe_toggle">Notify before prayer ends</string>
+    <string name="bpe_start_before">Start before next prayer</string>
+    <string name="bpe_repeat_toggle">Repeat until prayer time</string>
+    <string name="bpe_repeat_every">Repeat every</string>
+    <string name="bpe_every_min">Every %1$dm</string>
+    <string name="bpe_preset_min">%1$dm</string>
+    <string name="bpe_min_value">%1$d min</string>
+    <string name="bpe_apply_to_prayers">Apply to prayers</string>
+    <string name="bpe_prayer_ends_row">%1$s (%2$s ends)</string>
+    <string name="bpe_midnight_label">Midnight</string>
+    <string name="bpe_play_sound">Notification sound</string>
+    <string name="bpe_footer_off">Off. Enable to receive notifications before each prayer window ends.</string>
+    <string name="bpe_footer_single">Sends 1 notification at %1$d min before the next prayer comes in.</string>
+    <string name="bpe_footer_repeating">Sends %1$d notifications at %2$s min before the next prayer comes in.</string>
+    <string name="bpe_notif_ends_title">%1$s ends in %2$dm</string>
+    <string name="bpe_notif_incoming_title">%1$s in %2$dm</string>
+    <string name="bpe_notif_body">%1$dm until %2$s in %3$s [%4$s]</string>
 </resources>

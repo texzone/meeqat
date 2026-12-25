@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d الارم</string>
     <string name="share_preview_skies_count">%1$d رات کے آسمان</string>
     <string name="share_preview_custom_names_count">%1$d ذاتی نام</string>
+    <string name="alarm_delivery_title">الرٹ کا انداز</string>
+    <string name="alarm_delivery_fullscreen">فل اسکرین الارم</string>
+    <string name="alarm_delivery_fullscreen_desc">بند کرنے تک فل اسکرین بجتا ہوا الارم دکھاتا ہے۔</string>
+    <string name="alarm_delivery_notification">پاپ اپ نوٹیفکیشن</string>
+    <string name="alarm_delivery_notification_desc">فل اسکرین الارم کے بجائے پاپ اپ نوٹیفکیشن دکھاتا ہے۔</string>
+    <string name="bpe_section_title">نماز کا وقت ختم ہونے سے پہلے</string>
+    <string name="bpe_toggle">نماز ختم ہونے سے پہلے اطلاع دیں</string>
+    <string name="bpe_start_before">اگلی نماز سے پہلے شروع کریں</string>
+    <string name="bpe_repeat_toggle">نماز کے وقت تک دہرائیں</string>
+    <string name="bpe_repeat_every">ہر کتنے منٹ بعد دہرائیں</string>
+    <string name="bpe_every_min">ہر %1$d منٹ</string>
+    <string name="bpe_preset_min">%1$d منٹ</string>
+    <string name="bpe_min_value">%1$d منٹ</string>
+    <string name="bpe_apply_to_prayers">نمازوں پر لاگو کریں</string>
+    <string name="bpe_prayer_ends_row">%1$s (%2$s کا اختتام)</string>
+    <string name="bpe_midnight_label">آدھی رات</string>
+    <string name="bpe_play_sound">نوٹیفکیشن کی آواز</string>
+    <string name="bpe_footer_off">بند ہے۔ ہر نماز کا وقت ختم ہونے سے پہلے اطلاعات پانے کے لیے آن کریں۔</string>
+    <string name="bpe_footer_single">اگلی نماز سے %1$d منٹ پہلے 1 نوٹیفکیشن بھیجتا ہے۔</string>
+    <string name="bpe_footer_repeating">اگلی نماز سے %2$s منٹ پہلے %1$d نوٹیفکیشنز بھیجتا ہے۔</string>
+    <string name="bpe_notif_ends_title">%1$s ختم ہونے میں %2$d منٹ</string>
+    <string name="bpe_notif_incoming_title">%1$s میں %2$d منٹ</string>
+    <string name="bpe_notif_body">%3$s میں %2$s تک %1$d منٹ [%4$s]</string>
 </resources>

@@ -55,7 +55,17 @@ class AthanTriggerReceiver : BroadcastReceiver() {
         }
 
         if (!startedFgs) {
-            postSimpleNotification(context, isReminder, title, body, notifId, repeat, intent.getBooleanExtra(EXTRA_SYSTEM_SOUND, false))
+            postSimpleNotification(
+                context = context,
+                isReminder = isReminder,
+                isPopup = intent.getBooleanExtra(EXTRA_IS_POPUP, false),
+                popupSound = intent.getBooleanExtra(EXTRA_POPUP_SOUND, true),
+                title = title,
+                body = body,
+                notifId = notifId,
+                repeat = repeat,
+                systemSound = intent.getBooleanExtra(EXTRA_SYSTEM_SOUND, false),
+            )
         }
 
         if (isTest || RepeatScheduler.isFollowUp(intent)) return
@@ -72,6 +82,8 @@ class AthanTriggerReceiver : BroadcastReceiver() {
     private fun postSimpleNotification(
         context: Context,
         isReminder: Boolean,
+        isPopup: Boolean,
+        popupSound: Boolean,
         title: String,
         body: String,
         notifId: Int,
@@ -85,6 +97,8 @@ class AthanTriggerReceiver : BroadcastReceiver() {
             return
         }
         val channel = when {
+            isPopup && popupSound -> NotificationChannelRegistry.CHANNEL_POPUP_ALERT
+            isPopup -> NotificationChannelRegistry.CHANNEL_POPUP_SILENT
             isReminder -> NotificationChannelRegistry.CHANNEL_PRAYER_REMINDER
             systemSound -> NotificationChannelRegistry.CHANNEL_SYSTEM_ALERT
             else -> NotificationChannelRegistry.CHANNEL_ATHAN_ALERT
@@ -103,7 +117,9 @@ class AthanTriggerReceiver : BroadcastReceiver() {
             .setContentText(body)
             .setAutoCancel(true)
             .setContentIntent(openPi)
-            .setPriority(if (isReminder) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (isPopup) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(if (isPopup || !isReminder) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         val manager = NotificationManagerCompat.from(context)
         if (repeat != null) {
             RepeatScheduler.addAction(context, notif, repeat)
@@ -115,6 +131,8 @@ class AthanTriggerReceiver : BroadcastReceiver() {
 
     companion object {
         const val EXTRA_IS_REMINDER = "extra_is_reminder"
+        const val EXTRA_IS_POPUP = "extra_is_popup"
+        const val EXTRA_POPUP_SOUND = "extra_popup_sound"
         const val EXTRA_SYSTEM_SOUND = "extra_system_sound"
         const val EXTRA_PLAY_AUDIO = "extra_play_audio"
         const val EXTRA_TITLE = "extra_title"

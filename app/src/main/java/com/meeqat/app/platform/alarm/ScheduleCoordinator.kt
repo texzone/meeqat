@@ -14,6 +14,7 @@ import com.meeqat.app.data.db.AlarmRepository
 import com.meeqat.app.data.db.MeeqatDatabase
 import com.meeqat.app.data.prefs.DirectBootSnapshotStore
 import com.meeqat.app.data.prefs.SettingsRepository
+import com.meeqat.app.domain.alarm.BeforePrayerEndsScheduler
 import com.meeqat.app.domain.alarm.PrayerAlarmCalculator
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AppSettings
@@ -48,11 +49,13 @@ object ScheduleCoordinator {
     private const val EXTRA_OCCURRENCE = "occurrence_date"
     private const val KEY_ALARM_CODES = "alarm_codes"
     private const val KEY_ATHAN_CODES = "athan_codes"
+    private const val KEY_BPE_CODES = "bpe_codes"
     private const val KEY_SNOOZE_CODES = "snooze_codes"
     private const val REQ_DAILY_ROLLOVER = 40_001
     private const val REQ_TEST_ALARM = 49_001
     private const val REQ_TEST_ATHAN = 49_002
     private const val REQ_SNOOZE_BASE = 45_000
+    private const val REQ_BPE_BASE = 50_000
 
     private val rescheduleMutex = Mutex()
 
@@ -121,6 +124,7 @@ object ScheduleCoordinator {
         val alarmCount = scheduleNativePrayerAlarms(context, am, settings, effective, now)
         val candidates = mutableMapOf<String, Intent>()
         val athanCount = scheduleAthanAndReminders(context, am, settings, effective, now, candidates)
+        val bpeCount = scheduleBeforePrayerEnds(context, am, settings, now)
         RepeatScheduler.restore(context, candidates, now.toEpochMilli()) { trigger ->
             if (settings.alarmsMasterEnabled) testAlarmIntent(context, settings, trigger) else null
         }
@@ -128,7 +132,7 @@ object ScheduleCoordinator {
 
         return ScheduleSummary(
             scheduledAlarmCount = alarmCount,
-            scheduledNotificationCount = athanCount,
+            scheduledNotificationCount = athanCount + bpeCount,
         )
     }
 
@@ -174,6 +178,10 @@ object ScheduleCoordinator {
             .forEach { cancelBroadcastIntent(context, am, it, AlarmTriggerReceiver::class.java) }
 
         prefs.getStringSet(KEY_ATHAN_CODES, emptySet()).orEmpty()
+            .mapNotNull { it.toIntOrNull() }
+            .forEach { cancelBroadcastIntent(context, am, it, AthanTriggerReceiver::class.java) }
+
+        prefs.getStringSet(KEY_BPE_CODES, emptySet()).orEmpty()
             .mapNotNull { it.toIntOrNull() }
             .forEach { cancelBroadcastIntent(context, am, it, AthanTriggerReceiver::class.java) }
 
@@ -241,6 +249,8 @@ object ScheduleCoordinator {
             ActiveAlarmPayload.attach(this, settings, RepeatSpec.alarm(
                 occ.rule.id, occ.triggerAt, occ.rule.repeatMinutes, occ.windowEnd,
             ))
+            putExtra(AlarmTriggerReceiver.EXTRA_DELIVERY_MODE, settings.alarmDeliveryMode.storageKey)
+            putExtra(AlarmTriggerReceiver.EXTRA_SILENT_POPUP, settings.isSilentMode)
             putExtra(EXTRA_OCCURRENCE, "${occ.rule.id}/${occ.prayerLocalDate}")
             putExtra(AlarmRingingService.EXTRA_RULE_ID, occ.rule.id)
             putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, occ.rule.prayer.storageKey)
@@ -372,6 +382,73 @@ object ScheduleCoordinator {
         return newCodes.size
     }
 
+    private fun scheduleBeforePrayerEnds(
+        context: Context,
+        am: AlarmManager,
+        settings: AppSettings,
+        now: Instant,
+    ): Int {
+        val cfg = settings.beforePrayerEnds
+        val events = BeforePrayerEndsScheduler.upcomingEvents(
+            config = cfg,
+            settings = settings,
+            now = now,
+            horizonDays = 2,
+            maxEvents = 48,
+        )
+        if (events.isEmpty()) {
+            codePrefs(context).edit().putStringSet(KEY_BPE_CODES, emptySet()).apply()
+            return 0
+        }
+
+        val zone = settings.location.zoneId
+        val timeFmt = clockFormat(zone, context.resources.configuration.locales[0], DateFormat.is24HourFormat(context))
+        val locName = context.locationLabel(settings.location)
+        val canExact = canScheduleExactAlarms(context)
+        val playSound = cfg.playSound && !settings.isSilentMode
+        val newCodes = mutableSetOf<String>()
+
+        events.forEachIndexed { idx, event ->
+            val reqCode = REQ_BPE_BASE + idx
+            val timeStr = timeFmt.format(event.targetTime)
+            val ending = event.target.endingPrayer
+            val incoming = event.target.incomingPrayer
+            val targetName = if (incoming != null) {
+                settings.customNameOrNull(incoming) ?: context.getString(incoming.labelRes)
+            } else {
+                context.getString(R.string.bpe_midnight_label)
+            }
+            val title = if (ending != null) {
+                val endingName = settings.customNameOrNull(ending) ?: context.getString(ending.labelRes)
+                context.getString(R.string.bpe_notif_ends_title, endingName, event.minutesRemaining)
+            } else {
+                context.getString(R.string.bpe_notif_incoming_title, targetName, event.minutesRemaining)
+            }
+            val body = context.getString(R.string.bpe_notif_body, event.minutesRemaining, targetName, locName, timeStr)
+
+            val intent = Intent(context, AthanTriggerReceiver::class.java).apply {
+                putExtra(AthanTriggerReceiver.EXTRA_IS_REMINDER, true)
+                putExtra(AthanTriggerReceiver.EXTRA_IS_POPUP, true)
+                putExtra(AthanTriggerReceiver.EXTRA_POPUP_SOUND, playSound)
+                putExtra(AthanTriggerReceiver.EXTRA_PLAY_AUDIO, false)
+                putExtra(AthanTriggerReceiver.EXTRA_TITLE, title)
+                putExtra(AthanTriggerReceiver.EXTRA_BODY, body)
+                putExtra(AthanTriggerReceiver.EXTRA_NOTIF_ID, reqCode)
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                reqCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            if (scheduleExactOrClock(context, am, event.fireAt.toEpochMilli(), pi, useAlarmClock = false, canExact = canExact)) {
+                newCodes.add(reqCode.toString())
+            }
+        }
+        codePrefs(context).edit().putStringSet(KEY_BPE_CODES, newCodes).apply()
+        return newCodes.size
+    }
+
     private fun scheduleDailyRollover(
         context: Context,
         am: AlarmManager,
@@ -458,6 +535,8 @@ object ScheduleCoordinator {
             // Give the five-second tester a simulated window for previewing both controls.
             val start = Instant.ofEpochMilli(triggerMs)
             ActiveAlarmPayload.attach(this, settings, RepeatSpec.alarm(-1L, start, 0, start.plusSeconds(5400)))
+            putExtra(AlarmTriggerReceiver.EXTRA_DELIVERY_MODE, settings.alarmDeliveryMode.storageKey)
+            putExtra(AlarmTriggerReceiver.EXTRA_SILENT_POPUP, settings.isSilentMode)
             putExtra(AlarmRingingService.EXTRA_RULE_ID, -1L)
             putExtra(AlarmRingingService.EXTRA_PRAYER_KEY, PrayerType.FAJR.storageKey)
             putExtra(AlarmRingingService.EXTRA_PRAYER_NAME, context.getString(R.string.test_alarm))

@@ -3,6 +3,9 @@ package com.meeqat.app.domain.share
 import androidx.annotation.StringRes
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.NightSky
+import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.BeforePrayerEndsConfig
+import com.meeqat.app.domain.alarm.BeforePrayerEndsTarget
 import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AlarmPlaybackDuration
@@ -151,6 +154,8 @@ internal data class ShareableSettingsBundle(
     val wallpaper: WallpaperSharePayload? = null,
     val personalization: PersonalizationSharePayload? = null,
     val appPreferences: AppPreferencesSharePayload? = null,
+    val alarmDeliveryMode: AlarmDeliveryMode? = null,
+    val beforePrayerEnds: BeforePrayerEndsConfig? = null,
     val ignoredPlatformExtrasCount: Int = 0,
 ) {
     val includedCategories: Set<ShareCategory>
@@ -236,6 +241,7 @@ internal data class ShareApplyResult(
 internal object SettingsShareCodec {
     const val PREFIX = "MQ1-"
     const val FORMAT_VERSION = 1
+    private const val ALERT_EXTRAS_TAG = 0x11
     private const val MAX_DECOMPRESSED_BYTES = 32_768
     private const val MAX_ALARM_RULES = 64
     private const val MAX_STRING_BYTES = 200
@@ -394,7 +400,36 @@ internal object SettingsShareCodec {
             encodeAppPreferences(settings, writer)
         }
 
-        val payload = writer.finishBytes()
+        val basePayload = writer.finishBytes()
+        val payloadOut = ByteArrayOutputStream(basePayload.size + 8)
+        payloadOut.write(basePayload)
+
+        val emitDelivery = ShareCategory.ALARMS in categories &&
+            settings.alarmDeliveryMode != AlarmDeliveryMode.FULL_SCREEN_ALARM
+        val emitBpe = ShareCategory.NOTIFICATIONS in categories &&
+            settings.beforePrayerEnds != BeforePrayerEndsConfig()
+        if (emitDelivery || emitBpe) {
+            val alertWriter = BitWriter()
+            alertWriter.writeBit(emitDelivery)
+            if (emitDelivery) {
+                alertWriter.writeBit(settings.alarmDeliveryMode == AlarmDeliveryMode.POPUP_NOTIFICATION)
+            }
+            alertWriter.writeBit(emitBpe)
+            if (emitBpe) {
+                val bpe = settings.beforePrayerEnds
+                alertWriter.writeBit(bpe.enabled)
+                alertWriter.writeBits(bpe.clampedLeadMinutes, 7)
+                alertWriter.writeBit(bpe.repeatEnabled)
+                alertWriter.writeBits(bpe.clampedRepeatInterval, 6)
+                alertWriter.writeBits(bpe.sanitizedTargetsMask, 7)
+                alertWriter.writeBit(bpe.playSound)
+            }
+            val alertBytes = alertWriter.finishBytes()
+            payloadOut.write(ALERT_EXTRAS_TAG)
+            writeVarUintByte(alertBytes.size, payloadOut)
+            payloadOut.write(alertBytes)
+        }
+        val payload = payloadOut.toByteArray()
 
         var isCompressed = false
         var body = payload
@@ -472,16 +507,49 @@ internal object SettingsShareCodec {
         val personalization = if ((mask and ShareCategory.PERSONALIZATION.bitMask) != 0) decodePersonalization(reader) else null
         val appPreferences = if ((mask and ShareCategory.APP_PREFERENCES.bitMask) != 0) decodeAppPreferences(reader) else null
 
-        // Skip any trailing platform-specific TLV blocks (e.g., macOS tag 0x10 or future iOS tags).
+        // Parse known cross-platform TLVs (0x11) and skip other-platform TLVs (e.g., macOS 0x10).
         reader.alignToByte()
         val offset = intArrayOf(reader.byteOffset)
         var ignoredExtras = 0
+        var alarmDeliveryMode: AlarmDeliveryMode? = null
+        var beforePrayerEnds: BeforePrayerEndsConfig? = null
         while (offset[0] < payload.size) {
-            offset[0]++ // tag byte
+            val tag = payload[offset[0]++].toInt() and 0xFF
             val length = readVarUint(payload, offset)
             if (length < 0 || offset[0] + length > payload.size) throw ShareCodeException.Corrupted
+            val slice = payload.copyOfRange(offset[0], offset[0] + length)
             offset[0] += length
-            ignoredExtras++
+            if (tag == ALERT_EXTRAS_TAG) {
+                val extReader = BitReader(slice)
+                if (extReader.readBit()) {
+                    alarmDeliveryMode = if (extReader.readBit()) {
+                        AlarmDeliveryMode.POPUP_NOTIFICATION
+                    } else {
+                        AlarmDeliveryMode.FULL_SCREEN_ALARM
+                    }
+                }
+                if (extReader.readBit()) {
+                    val bpeEnabled = extReader.readBit()
+                    val lead = extReader.readBits(7)
+                    val repOn = extReader.readBit()
+                    val repMin = extReader.readBits(6)
+                    val targets = extReader.readBits(7)
+                    val sound = extReader.readBit()
+                    if (lead !in BeforePrayerEndsConfig.LEAD_RANGE || repMin !in BeforePrayerEndsConfig.REPEAT_RANGE) {
+                        throw ShareCodeException.Corrupted
+                    }
+                    beforePrayerEnds = BeforePrayerEndsConfig(
+                        enabled = bpeEnabled,
+                        leadMinutes = lead,
+                        repeatEnabled = repOn,
+                        repeatIntervalMinutes = repMin,
+                        enabledTargetsMask = targets,
+                        playSound = sound,
+                    )
+                }
+            } else {
+                ignoredExtras++
+            }
         }
 
         return ShareableSettingsBundle(
@@ -493,6 +561,8 @@ internal object SettingsShareCodec {
             wallpaper = wallpaper,
             personalization = personalization,
             appPreferences = appPreferences,
+            alarmDeliveryMode = alarmDeliveryMode,
+            beforePrayerEnds = beforePrayerEnds,
             ignoredPlatformExtrasCount = ignoredExtras,
         )
     }
@@ -656,6 +726,7 @@ internal object SettingsShareCodec {
             }
             settings = settings.copy(
                 highReliabilityAthan = notifs.highReliabilityAthan,
+                beforePrayerEnds = bundle.beforePrayerEnds ?: BeforePrayerEndsConfig(),
                 prayerNotifications = notifMap.toMap(),
             )
         }
@@ -677,6 +748,7 @@ internal object SettingsShareCodec {
             }
             settings = settings.copy(
                 alarmsMasterEnabled = alarms.alarmsMasterEnabled,
+                alarmDeliveryMode = bundle.alarmDeliveryMode ?: AlarmDeliveryMode.FULL_SCREEN_ALARM,
                 ishaWindowEndMode = alarms.ishaWindowEndMode,
                 snoozeOptions = alarms.snoozeOptions,
                 skippedAlarmDates = emptyMap(),
@@ -1531,6 +1603,16 @@ internal object SettingsShareCodec {
         }
         if (string.length % 4 == 1) return null
         return runCatching { Base64.getUrlDecoder().decode(string) }.getOrNull()
+    }
+
+    private fun writeVarUintByte(value: Int, out: ByteArrayOutputStream) {
+        var v = value.coerceAtLeast(0)
+        do {
+            var b = v and 0x7F
+            v = v ushr 7
+            if (v != 0) b = b or 0x80
+            out.write(b)
+        } while (v != 0)
     }
 
     private fun readVarUint(bytes: ByteArray, offset: IntArray): Int {

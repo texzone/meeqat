@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d alarm</string>
     <string name="share_preview_skies_count">%1$d Gece Gökyüzü</string>
     <string name="share_preview_custom_names_count">%1$d özel ad</string>
+    <string name="alarm_delivery_title">Uyarı stili</string>
+    <string name="alarm_delivery_fullscreen">Tam ekran alarm</string>
+    <string name="alarm_delivery_fullscreen_desc">Kapatılana kadar tam ekran çalan alarm açar.</string>
+    <string name="alarm_delivery_notification">Açılır bildirim</string>
+    <string name="alarm_delivery_notification_desc">Tam ekran alarm yerine açılır bildirim gösterir.</string>
+    <string name="bpe_section_title">Vakit çıkmadan önce</string>
+    <string name="bpe_toggle">Vakit çıkmadan önce bildir</string>
+    <string name="bpe_start_before">Sonraki vakitten önce başla</string>
+    <string name="bpe_repeat_toggle">Vakit girene kadar tekrarla</string>
+    <string name="bpe_repeat_every">Tekrar sıklığı</string>
+    <string name="bpe_every_min">Her %1$ddk</string>
+    <string name="bpe_preset_min">%1$ddk</string>
+    <string name="bpe_min_value">%1$d dk</string>
+    <string name="bpe_apply_to_prayers">Vakitlere uygula</string>
+    <string name="bpe_prayer_ends_row">%1$s (%2$s biter)</string>
+    <string name="bpe_midnight_label">Gece yarısı</string>
+    <string name="bpe_play_sound">Bildirim sesi</string>
+    <string name="bpe_footer_off">Kapalı. Her namaz vakti bitmeden önce bildirim almak için açın.</string>
+    <string name="bpe_footer_single">Sonraki vakitten %1$d dk önce 1 bildirim gönderir.</string>
+    <string name="bpe_footer_repeating">Sonraki vakitten %2$s dk önce %1$d bildirim gönderir.</string>
+    <string name="bpe_notif_ends_title">%1$s %2$ddk sonra bitiyor</string>
+    <string name="bpe_notif_incoming_title">%1$s %2$ddk sonra</string>
+    <string name="bpe_notif_body">%3$s konumunda %2$s vaktine %1$ddk [%4$s]</string>
 </resources>

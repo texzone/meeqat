@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d alarm</string>
     <string name="share_preview_skies_count">%1$d Langit Malam</string>
     <string name="share_preview_custom_names_count">%1$d nama kustom</string>
+    <string name="alarm_delivery_title">Gaya peringatan</string>
+    <string name="alarm_delivery_fullscreen">Alarm layar penuh</string>
+    <string name="alarm_delivery_fullscreen_desc">Membuka alarm berdering layar penuh hingga dihentikan.</string>
+    <string name="alarm_delivery_notification">Notifikasi pop-up</string>
+    <string name="alarm_delivery_notification_desc">Menampilkan notifikasi pop-up sebagai pengganti alarm layar penuh.</string>
+    <string name="bpe_section_title">Sebelum waktu salat berakhir</string>
+    <string name="bpe_toggle">Beri tahu sebelum waktu salat berakhir</string>
+    <string name="bpe_start_before">Mulai sebelum salat berikutnya</string>
+    <string name="bpe_repeat_toggle">Ulangi hingga waktu salat</string>
+    <string name="bpe_repeat_every">Ulangi setiap</string>
+    <string name="bpe_every_min">Tiap %1$dm</string>
+    <string name="bpe_preset_min">%1$dm</string>
+    <string name="bpe_min_value">%1$d mnt</string>
+    <string name="bpe_apply_to_prayers">Terapkan pada salat</string>
+    <string name="bpe_prayer_ends_row">%1$s (%2$s berakhir)</string>
+    <string name="bpe_midnight_label">Tengah malam</string>
+    <string name="bpe_play_sound">Suara notifikasi</string>
+    <string name="bpe_footer_off">Nonaktif. Aktifkan untuk menerima notifikasi sebelum waktu salat berakhir.</string>
+    <string name="bpe_footer_single">Mengirim 1 notifikasi pada %1$d mnt sebelum salat berikutnya.</string>
+    <string name="bpe_footer_repeating">Mengirim %1$d notifikasi pada %2$s mnt sebelum salat berikutnya.</string>
+    <string name="bpe_notif_ends_title">%1$s berakhir dalam %2$dm</string>
+    <string name="bpe_notif_incoming_title">%1$s dalam %2$dm</string>
+    <string name="bpe_notif_body">%1$dm menuju %2$s di %3$s [%4$s]</string>
 </resources>

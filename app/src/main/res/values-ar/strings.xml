@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d منبهات</string>
     <string name="share_preview_skies_count">%1$d من سماء الليل</string>
     <string name="share_preview_custom_names_count">%1$d أسماء مخصصة</string>
+    <string name="alarm_delivery_title">نمط التنبيه</string>
+    <string name="alarm_delivery_fullscreen">منبه بملء الشاشة</string>
+    <string name="alarm_delivery_fullscreen_desc">يفتح شاشة المنبه الكاملة مع الرنين حتى يتم إيقافه.</string>
+    <string name="alarm_delivery_notification">إشعار منبثق</string>
+    <string name="alarm_delivery_notification_desc">يعرض إشعاراً منبثقاً بدلاً من منبه ملء الشاشة.</string>
+    <string name="bpe_section_title">قبل انتهاء وقت الصلاة</string>
+    <string name="bpe_toggle">تنبيه قبل انتهاء وقت الصلاة</string>
+    <string name="bpe_start_before">البدء قبل الصلاة التالية</string>
+    <string name="bpe_repeat_toggle">التكرار حتى دخول الوقت</string>
+    <string name="bpe_repeat_every">التكرار كل</string>
+    <string name="bpe_every_min">كل %1$d د</string>
+    <string name="bpe_preset_min">%1$d د</string>
+    <string name="bpe_min_value">%1$d دقيقة</string>
+    <string name="bpe_apply_to_prayers">تطبيق على الصلوات</string>
+    <string name="bpe_prayer_ends_row">%1$s (نهاية %2$s)</string>
+    <string name="bpe_midnight_label">منتصف الليل</string>
+    <string name="bpe_play_sound">صوت الإشعار</string>
+    <string name="bpe_footer_off">متوقف. فعّله لتلقي إشعارات قبل انتهاء وقت كل صلاة.</string>
+    <string name="bpe_footer_single">يرسل إشعاراً واحداً قبل دخول الصلاة التالية بـ %1$d دقيقة.</string>
+    <string name="bpe_footer_repeating">يرسل %1$d إشعارات عند %2$s دقيقة قبل دخول الصلاة التالية.</string>
+    <string name="bpe_notif_ends_title">ينتهي %1$s خلال %2$d د</string>
+    <string name="bpe_notif_incoming_title">%1$s خلال %2$d د</string>
+    <string name="bpe_notif_body">باقي %1$d د على %2$s في %3$s [%4$s]</string>
 </resources>

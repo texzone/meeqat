@@ -10,6 +10,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.BeforePrayerEndsConfig
+import com.meeqat.app.domain.alarm.BeforePrayerEndsTarget
 import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AlarmPlaybackDuration
 import com.meeqat.app.domain.model.AppSettings
@@ -80,6 +83,13 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val FINAL_MINUTES = intPreferencesKey("final_minutes")
         val SKIPPED_ALARMS = stringSetPreferencesKey("skipped_alarm_dates")
         val ALARMS_MASTER = booleanPreferencesKey("alarms_master")
+        val ALARM_DELIVERY_MODE = stringPreferencesKey("alarm_delivery_mode")
+        val BPE_ENABLED = booleanPreferencesKey("bpe_enabled")
+        val BPE_LEAD_MIN = intPreferencesKey("bpe_lead_min")
+        val BPE_REPEAT_ENABLED = booleanPreferencesKey("bpe_repeat_enabled")
+        val BPE_REPEAT_INTERVAL = intPreferencesKey("bpe_repeat_interval")
+        val BPE_TARGETS_MASK = intPreferencesKey("bpe_targets_mask")
+        val BPE_PLAY_SOUND = booleanPreferencesKey("bpe_play_sound")
         val ISHA_END_MODE = stringPreferencesKey("isha_end_mode")
 
         val HANDLED_COUNTRY = stringPreferencesKey("handled_auto_country")
@@ -218,6 +228,15 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 runCatching { entry.substringBefore(':').toLong() to LocalDate.parse(entry.substringAfter(':')) }.getOrNull()
             }.toMap(),
             alarmsMasterEnabled = prefs[Keys.ALARMS_MASTER] ?: true,
+            alarmDeliveryMode = AlarmDeliveryMode.fromStorageKey(prefs[Keys.ALARM_DELIVERY_MODE]),
+            beforePrayerEnds = BeforePrayerEndsConfig(
+                enabled = prefs[Keys.BPE_ENABLED] ?: false,
+                leadMinutes = (prefs[Keys.BPE_LEAD_MIN] ?: 15).coerceIn(BeforePrayerEndsConfig.LEAD_RANGE),
+                repeatEnabled = prefs[Keys.BPE_REPEAT_ENABLED] ?: false,
+                repeatIntervalMinutes = (prefs[Keys.BPE_REPEAT_INTERVAL] ?: 5).coerceIn(BeforePrayerEndsConfig.REPEAT_RANGE),
+                enabledTargetsMask = (prefs[Keys.BPE_TARGETS_MASK] ?: BeforePrayerEndsTarget.ALL_MASK) and BeforePrayerEndsTarget.ALL_MASK,
+                playSound = prefs[Keys.BPE_PLAY_SOUND] ?: true,
+            ),
             ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(prefs[Keys.ISHA_END_MODE]),
             handledAutoMethodCountry = resolvedHandledCountry,
             pendingMethodBanner = banner,
@@ -295,6 +314,13 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             prefs[Keys.FINAL_MINUTES] = settings.snoozeOptions.minutesBeforeEnd
             prefs[Keys.SKIPPED_ALARMS] = settings.skippedAlarmDates.map { (id, date) -> "$id:$date" }.toSet()
             prefs[Keys.ALARMS_MASTER] = settings.alarmsMasterEnabled
+            prefs[Keys.ALARM_DELIVERY_MODE] = settings.alarmDeliveryMode.storageKey
+            prefs[Keys.BPE_ENABLED] = settings.beforePrayerEnds.enabled
+            prefs[Keys.BPE_LEAD_MIN] = settings.beforePrayerEnds.clampedLeadMinutes
+            prefs[Keys.BPE_REPEAT_ENABLED] = settings.beforePrayerEnds.repeatEnabled
+            prefs[Keys.BPE_REPEAT_INTERVAL] = settings.beforePrayerEnds.clampedRepeatInterval
+            prefs[Keys.BPE_TARGETS_MASK] = settings.beforePrayerEnds.sanitizedTargetsMask
+            prefs[Keys.BPE_PLAY_SOUND] = settings.beforePrayerEnds.playSound
             prefs[Keys.ISHA_END_MODE] = settings.ishaWindowEndMode.storageKey
 
             prefs[Keys.HANDLED_COUNTRY] = settings.handledAutoMethodCountry.orEmpty()

@@ -280,6 +280,7 @@ fun SettingsScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.import_audio))
                         }
+                        BeforePrayerEndsCard(settings, onUpdateSettings)
                         Text(stringResource(R.string.prayer_notifications), style = MeeqatTypography.titleMedium, color = ChampagneGold)
                         PrayerType.dailyPrayers.forEach { p ->
                             val cfg = settings.prayerNotifications[p] ?: PerPrayerNotificationConfig.defaultFor(p)

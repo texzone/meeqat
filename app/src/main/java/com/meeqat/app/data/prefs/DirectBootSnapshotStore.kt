@@ -1,6 +1,9 @@
 package com.meeqat.app.data.prefs
 
 import android.content.Context
+import com.meeqat.app.domain.alarm.AlarmDeliveryMode
+import com.meeqat.app.domain.alarm.BeforePrayerEndsConfig
+import com.meeqat.app.domain.alarm.BeforePrayerEndsTarget
 import com.meeqat.app.domain.model.AlarmBackground
 import com.meeqat.app.domain.model.AlarmPlaybackDuration
 import com.meeqat.app.domain.model.AlarmTimingMode
@@ -60,6 +63,13 @@ object DirectBootSnapshotStore {
             put("final_snooze", settings.snoozeOptions.finalEnabled)
             put("final_minutes", settings.snoozeOptions.minutesBeforeEnd)
             put("alarms_master", settings.alarmsMasterEnabled)
+            put("alarm_delivery", settings.alarmDeliveryMode.storageKey)
+            put("bpe_enabled", settings.beforePrayerEnds.enabled)
+            put("bpe_lead", settings.beforePrayerEnds.clampedLeadMinutes)
+            put("bpe_repeat_on", settings.beforePrayerEnds.repeatEnabled)
+            put("bpe_repeat_min", settings.beforePrayerEnds.clampedRepeatInterval)
+            put("bpe_targets", settings.beforePrayerEnds.sanitizedTargetsMask)
+            put("bpe_sound", settings.beforePrayerEnds.playSound)
             put("isha_end", settings.ishaWindowEndMode.storageKey)
 
             val names = JSONObject()
@@ -170,6 +180,15 @@ object DirectBootSnapshotStore {
                     minutesBeforeEnd = root.optInt("final_minutes", 15).coerceIn(SnoozeOptions.MINUTES_RANGE),
                 ),
                 alarmsMasterEnabled = root.optBoolean("alarms_master", true),
+                alarmDeliveryMode = AlarmDeliveryMode.fromStorageKey(root.optString("alarm_delivery").ifBlank { null }),
+                beforePrayerEnds = BeforePrayerEndsConfig(
+                    enabled = root.optBoolean("bpe_enabled", false),
+                    leadMinutes = root.optInt("bpe_lead", 15).coerceIn(BeforePrayerEndsConfig.LEAD_RANGE),
+                    repeatEnabled = root.optBoolean("bpe_repeat_on", false),
+                    repeatIntervalMinutes = root.optInt("bpe_repeat_min", 5).coerceIn(BeforePrayerEndsConfig.REPEAT_RANGE),
+                    enabledTargetsMask = root.optInt("bpe_targets", BeforePrayerEndsTarget.ALL_MASK) and BeforePrayerEndsTarget.ALL_MASK,
+                    playSound = root.optBoolean("bpe_sound", true),
+                ),
                 ishaWindowEndMode = IshaWindowEndMode.fromStorageKey(root.optString("isha_end")),
             )
             val skipped = mutableMapOf<Long, LocalDate>()

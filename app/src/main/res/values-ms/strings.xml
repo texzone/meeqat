@@ -543,4 +543,27 @@
     <string name="share_preview_alarms_count">%1$d penggera</string>
     <string name="share_preview_skies_count">%1$d Langit Malam</string>
     <string name="share_preview_custom_names_count">%1$d nama tersuai</string>
+    <string name="alarm_delivery_title">Gaya makluman</string>
+    <string name="alarm_delivery_fullscreen">Penggera skrin penuh</string>
+    <string name="alarm_delivery_fullscreen_desc">Membuka penggera berdering skrin penuh sehingga dihentikan.</string>
+    <string name="alarm_delivery_notification">Pemberitahuan timbul</string>
+    <string name="alarm_delivery_notification_desc">Menunjukkan pemberitahuan timbul sebagai ganti penggera skrin penuh.</string>
+    <string name="bpe_section_title">Sebelum waktu solat tamat</string>
+    <string name="bpe_toggle">Maklumkan sebelum waktu solat tamat</string>
+    <string name="bpe_start_before">Mula sebelum solat seterusnya</string>
+    <string name="bpe_repeat_toggle">Ulang sehingga waktu solat</string>
+    <string name="bpe_repeat_every">Ulang setiap</string>
+    <string name="bpe_every_min">Setiap %1$dm</string>
+    <string name="bpe_preset_min">%1$dm</string>
+    <string name="bpe_min_value">%1$d min</string>
+    <string name="bpe_apply_to_prayers">Gunakan pada solat</string>
+    <string name="bpe_prayer_ends_row">%1$s (%2$s tamat)</string>
+    <string name="bpe_midnight_label">Tengah malam</string>
+    <string name="bpe_play_sound">Bunyi pemberitahuan</string>
+    <string name="bpe_footer_off">Dimatikan. Aktifkan untuk menerima pemberitahuan sebelum waktu solat tamat.</string>
+    <string name="bpe_footer_single">Menghantar 1 pemberitahuan pada %1$d min sebelum solat seterusnya.</string>
+    <string name="bpe_footer_repeating">Menghantar %1$d pemberitahuan pada %2$s min sebelum solat seterusnya.</string>
+    <string name="bpe_notif_ends_title">%1$s tamat dalam %2$dm</string>
+    <string name="bpe_notif_incoming_title">%1$s dalam %2$dm</string>
+    <string name="bpe_notif_body">%1$dm sebelum %2$s di %3$s [%4$s]</string>
 </resources>
