@@ -44,6 +44,8 @@ import com.meeqat.app.domain.model.shouldRefreshLocation
 import com.meeqat.app.domain.model.suggestTravelerMode
 import com.meeqat.app.domain.model.withHomeBase
 import com.meeqat.app.domain.model.withPrayerLocation
+import com.meeqat.app.domain.share.SettingsShareCodec
+import com.meeqat.app.domain.share.ShareCategory
 import com.meeqat.app.localized
 import com.meeqat.app.locationLabel
 import com.meeqat.app.platform.alarm.AlarmPermissions
@@ -52,6 +54,8 @@ import com.meeqat.app.platform.alarm.ScheduleCoordinator
 import com.meeqat.app.platform.notification.AthanPlaybackService
 import com.meeqat.app.platform.sensors.CompassReading
 import com.meeqat.app.platform.sensors.CompassSensorManager
+import com.meeqat.app.platform.wallpaper.saveWallpaper
+import com.meeqat.app.platform.wallpaper.wallpaperStyles
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +65,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -599,6 +604,68 @@ class MeeqatViewModel(application: Application) : AndroidViewModel(application) 
             LocaleListCompat.forLanguageTags(languageTag)
         }
         AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    fun importShareCode(rawCode: String, selectedCategoryMask: Int) {
+        viewModelScope.launch {
+            val bundle = runCatching { SettingsShareCodec.decode(rawCode) }.getOrNull() ?: return@launch
+            val selected = ShareCategory.entries.filter { (selectedCategoryMask and it.bitMask) != 0 }.toSet()
+            if (selected.isEmpty()) return@launch
+
+            val currentSettings = settingsRepo.getCurrent()
+            val currentRules = alarmRepo.getAllRules()
+            val currentDefaults = alarmRepo.getDefaults()
+            val currentWallpaper = appCtx.wallpaperStyles().first()
+            val currentLang = AppCompatDelegate.getApplicationLocales()[0]?.toLanguageTag()?.substringBefore('-')
+            val hasCustomAudio = currentSettings.customAudioFilePath?.let { File(it).isFile } == true
+            val hasAlarmPhoto = File(appCtx.filesDir, "alarm-background.jpg").isFile
+            val hasWallPhoto = File(appCtx.filesDir, "wallpaper.jpg").isFile
+
+            val applied = SettingsShareCodec.apply(
+                bundle = bundle,
+                selectedCategories = selected,
+                currentSettings = currentSettings,
+                currentAlarmRules = currentRules,
+                currentAlarmDefaults = currentDefaults,
+                currentWallpaperStyle = currentWallpaper,
+                currentLanguageCode = currentLang,
+                hasLocalCustomAudio = hasCustomAudio,
+                hasLocalAlarmPhoto = hasAlarmPhoto,
+                hasLocalWallpaperPhoto = hasWallPhoto,
+            )
+
+            profileLock.withLock {
+                settingsRepo.save(applied.settings)
+                if (ShareCategory.ALARMS in applied.appliedCategories) {
+                    currentRules.forEach { ScheduleCoordinator.cancelSnoozeForRule(appCtx, it.id) }
+                    alarmRepo.replaceAll(applied.alarmDefaults, applied.alarmRules)
+                    if (applied.settings.travelerMode) alarmRepo.ensureTravelerTargets()
+                    clearProfileHistory()
+                }
+            }
+            if (ShareCategory.WALLPAPER in applied.appliedCategories) {
+                appCtx.saveWallpaper(applied.wallpaperStyle, photo = null)
+            }
+            if (ShareCategory.APP_PREFERENCES in applied.appliedCategories) {
+                UpdateCheckWorker.syncSchedule(
+                    appCtx,
+                    applied.settings.updateCheckInterval,
+                    applied.settings.updateWifiOnly,
+                )
+            }
+            ScheduleCoordinator.rescheduleAll(appCtx, reason = "share_code_imported")
+
+            if (applied.languageChanged) {
+                setAppLanguage(applied.appLanguageCode)
+            }
+
+            val count = applied.appliedCategories.size
+            if (count == 1) {
+                showToast(R.string.import_applied_one)
+            } else if (count > 1) {
+                showToast(R.string.import_applied_count, count)
+            }
+        }
     }
 
     fun saveGithubToken(rawToken: String) {

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -82,11 +83,13 @@ import com.meeqat.app.BuildConfig
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.GitHubReleaseClient
 import com.meeqat.app.data.updater.GitHubReleaseInfo
+import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
 import com.meeqat.app.domain.model.HighLatitudeOption
 import com.meeqat.app.domain.model.MadhabOption
 import com.meeqat.app.domain.model.PerPrayerNotificationConfig
+import com.meeqat.app.domain.model.PrayerAlarmRule
 import com.meeqat.app.domain.model.PrayerType
 import com.meeqat.app.domain.model.TodayTheme
 import com.meeqat.app.domain.model.UpdateCheckInterval
@@ -112,6 +115,7 @@ private enum class Section(val title: Int, val icon: ImageVector) {
     THEMES(R.string.themes_title, Icons.Rounded.Palette),
     WALLPAPER(R.string.wall_title, Icons.Rounded.Wallpaper),
     APPEARANCE(R.string.personalization_title, Icons.Rounded.Language),
+    SHARE(R.string.share_settings_title, Icons.Rounded.Share),
     UPDATES(R.string.updates_title, Icons.Rounded.CloudDownload),
     ABOUT(R.string.privacy_title, Icons.Rounded.Shield),
 }
@@ -141,6 +145,10 @@ fun SettingsScreen(
     onCheckUpdatesNow: () -> Unit,
     onDownloadUpdate: (GitHubReleaseInfo) -> Unit,
     bottomPadding: Dp,
+    alarmRules: List<PrayerAlarmRule> = emptyList(),
+    alarmDefaults: AlarmDefaults = AlarmDefaults(),
+    onImportShareCode: (String, Int) -> Unit = { _, _ -> },
+    onShowToast: (String) -> Unit = {},
 ) {
     var section by rememberSaveable(focusUpdates) {
         mutableStateOf(
@@ -230,6 +238,7 @@ fun SettingsScreen(
                                     stringResource(if (settings.showSevenTimes) R.string.seven_times else R.string.swipe_up)
                                 Section.WALLPAPER -> stringResource(R.string.wall_summary)
                                 Section.APPEARANCE -> stringResource(R.string.language_names)
+                                Section.SHARE -> stringResource(R.string.share_settings_summary)
                                 Section.UPDATES -> {
                                     val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug")
                                     if (settings.hasNewerUpdate(currentVersion)) {
@@ -350,6 +359,14 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    Section.SHARE -> ShareSetupSection(
+                        settings = settings,
+                        alarmRules = alarmRules,
+                        alarmDefaults = alarmDefaults,
+                        appLanguageCode = lang,
+                        onImportShareCode = onImportShareCode,
+                        onShowToast = onShowToast,
+                    )
                     Section.UPDATES -> {
                         Text("Meeqat ${BuildConfig.VERSION_NAME} · ${BuildConfig.DEFAULT_GITHUB_REPO}", style = MeeqatTypography.bodyMedium, color = MutedIvory)
                         Button(

@@ -405,6 +405,10 @@ private fun MeeqatRootApp(
                         onCheckUpdatesNow = viewModel::checkForUpdatesNow,
                         onDownloadUpdate = viewModel::downloadUpdate,
                         bottomPadding = bottomNavClearance,
+                        alarmRules = alarmRules,
+                        alarmDefaults = defaults,
+                        onImportShareCode = viewModel::importShareCode,
+                        onShowToast = viewModel::showToast,
                     )
                 }
 

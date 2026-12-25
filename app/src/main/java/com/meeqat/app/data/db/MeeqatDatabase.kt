@@ -102,6 +102,9 @@ class AlarmRepository(private val dao: AlarmRuleDao) {
         dao.deleteById(id)
     }
 
+    suspend fun replaceAll(defaults: AlarmDefaults, rules: List<PrayerAlarmRule>) =
+        dao.replaceAll(defaults, rules.map { AlarmRuleEntity.fromDomain(it.copy(id = 0L)) })
+
     suspend fun clearCustomImportedClips() {
         dao.clearCustomImportedClips()
     }

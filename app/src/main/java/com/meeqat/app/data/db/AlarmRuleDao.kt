@@ -125,6 +125,16 @@ interface AlarmRuleDao {
     @Query("DELETE FROM alarm_rules WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM alarm_rules")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(defaults: AlarmDefaults, entities: List<AlarmRuleEntity>) {
+        deleteAll()
+        saveDefaults(AlarmDefaultsEntity(defaults))
+        if (entities.isNotEmpty()) insertAll(entities)
+    }
+
     @Query("UPDATE alarm_rules SET playbackDurationKey = '' WHERE playbackDurationKey LIKE 'clip|custom_imported|%'")
     suspend fun clearCustomImportedClips()
 }
