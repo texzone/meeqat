@@ -135,7 +135,7 @@ internal fun WallpaperEditor(settings: AppSettings) {
     }
 
     var placing by rememberSaveable { mutableStateOf(false) }
-    if (placing) {
+    if (placing && style.showText) {
         PositionEditor(style, image, label, onDismiss = { placing = false }) {
             draft = it
             placing = false
@@ -143,7 +143,9 @@ internal fun WallpaperEditor(settings: AppSettings) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        WallpaperPreview(style, image, label, Modifier.weight(.8f, fill = false).widthIn(max = 136.dp)) { placing = true }
+        WallpaperPreview(style, image, label, Modifier.weight(.8f, fill = false).widthIn(max = 136.dp)) {
+            if (style.showText) placing = true
+        }
         Column(Modifier.weight(1f).selectableGroup(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Background.entries.filterNot { it == Background.SKIES }.forEach { option ->
                 val checked = option == style.background
@@ -177,20 +179,26 @@ internal fun WallpaperEditor(settings: AppSettings) {
         if (!saving) browsing = true
     }
     val ready = !saving && (!(photo || sky != null) || image != null)
-    OutlinedButton({ placing = true }, Modifier.fillMaxWidth(), enabled = ready) {
-        Text(stringResource(R.string.wall_position))
-    }
     if (photo) {
         ToggleSetting(stringResource(R.string.wall_fit), style.fitPhoto) { draft = style.copy(fitPhoto = it) }
         if (!style.fitPhoto) Adjust(R.string.wall_crop, style.crop, 0..100) { draft = style.copy(crop = it) }
     }
-    Adjust(R.string.wall_size, style.size, 14..30) { draft = style.copy(size = it) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            ToggleSetting(stringResource(R.string.wall_serif), style.serif) { draft = style.copy(serif = it) }
+    ToggleSetting(stringResource(R.string.wall_show_text), style.showText) { show ->
+        draft = style.copy(showText = show)
+        if (!show) placing = false
+    }
+    if (style.showText) {
+        OutlinedButton({ placing = true }, Modifier.fillMaxWidth(), enabled = ready) {
+            Text(stringResource(R.string.wall_position))
         }
-        Column(Modifier.weight(1f)) {
-            ToggleSetting(stringResource(R.string.wall_gold), style.gold) { draft = style.copy(gold = it) }
+        Adjust(R.string.wall_size, style.size, 14..30) { draft = style.copy(size = it) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                ToggleSetting(stringResource(R.string.wall_serif), style.serif) { draft = style.copy(serif = it) }
+            }
+            Column(Modifier.weight(1f)) {
+                ToggleSetting(stringResource(R.string.wall_gold), style.gold) { draft = style.copy(gold = it) }
+            }
         }
     }
     error?.let { Text(stringResource(it), style = MeeqatTypography.bodyMedium, color = ChampagneGold) }
@@ -236,9 +244,13 @@ private fun WallpaperPreview(
     val metrics = LocalContext.current.resources.displayMetrics
     val ratio = minOf(metrics.widthPixels, metrics.heightPixels).toFloat() / maxOf(metrics.widthPixels, metrics.heightPixels)
     val shape = RoundedCornerShape(22.dp)
-    Canvas(modifier.aspectRatio(ratio).clip(shape).border(1.dp, SubtleBorder, shape)
-        .semantics { contentDescription = label.text }
-        .clickable(onClickLabel = stringResource(R.string.wall_position), onClick = open)) {
-        drawContext.canvas.nativeCanvas.drawWallpaper(style, image, label, size.width, size.height)
+    val bgLabel = stringResource(style.background.label)
+    val previewModifier = modifier.aspectRatio(ratio).clip(shape).border(1.dp, SubtleBorder, shape)
+        .semantics { contentDescription = if (style.showText) label.text else bgLabel }
+        .let { m ->
+            if (style.showText) m.clickable(onClickLabel = stringResource(R.string.wall_position), onClick = open) else m
+        }
+    Canvas(previewModifier) {
+        drawContext.canvas.nativeCanvas.drawWallpaper(style, image, label.takeIf { style.showText }, size.width, size.height)
     }
 }

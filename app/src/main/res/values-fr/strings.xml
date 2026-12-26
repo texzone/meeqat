@@ -344,6 +344,7 @@
     <string name="wall_photo">Choisir une photo</string>
     <string name="wall_drag">Touchez ou faites glisser. Maintenez une flèche pour répéter. Horloge et alertes approximatives.</string>
     <string name="wall_fit">Afficher la photo entière</string>
+    <string name="wall_show_text">Afficher le texte</string>
     <string name="wall_position">Placer le texte</string>
     <string name="wall_left">À gauche</string>
     <string name="wall_up">Monter</string>

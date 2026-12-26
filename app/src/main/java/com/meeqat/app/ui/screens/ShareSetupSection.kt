@@ -553,8 +553,12 @@ private fun bundleCategorySummary(bundle: ShareableSettingsBundle, category: Sha
                     stringResource(w.style.background.label)
                 },
             )
-            add("${w.style.size}sp")
-            if (w.style.gold) add(stringResource(R.string.wall_gold))
+            if (w.style.showText) {
+                add("${w.style.size}sp")
+                if (w.style.gold) add(stringResource(R.string.wall_gold))
+            } else {
+                add("${stringResource(R.string.wall_show_text)}: ${stringResource(R.string.off_state)}")
+            }
         }.joinToString(" · ")
     }
     ShareCategory.PERSONALIZATION -> {

@@ -344,6 +344,7 @@
     <string name="wall_photo">Fotoğraf seç</string>
     <string name="wall_drag">Dokunun veya sürükleyin. Tekrarlamak için oka basılı tutun. Saat ve uyarı konumları yaklaşık gösterilir.</string>
     <string name="wall_fit">Fotoğrafın tamamını göster</string>
+    <string name="wall_show_text">Metni göster</string>
     <string name="wall_position">Metni yerleştir</string>
     <string name="wall_left">Sola taşı</string>
     <string name="wall_up">Yukarı taşı</string>

@@ -242,6 +242,7 @@ internal object SettingsShareCodec {
     const val PREFIX = "MQ1-"
     const val FORMAT_VERSION = 1
     private const val ALERT_EXTRAS_TAG = 0x11
+    private const val WALLPAPER_EXTRAS_TAG = 0x12
     private const val MAX_DECOMPRESSED_BYTES = 32_768
     private const val MAX_ALARM_RULES = 64
     private const val MAX_STRING_BYTES = 200
@@ -429,6 +430,14 @@ internal object SettingsShareCodec {
             writeVarUintByte(alertBytes.size, payloadOut)
             payloadOut.write(alertBytes)
         }
+        if (ShareCategory.WALLPAPER in categories && !wallpaperStyle.showText) {
+            val wallExtWriter = BitWriter()
+            wallExtWriter.writeBit(wallpaperStyle.showText)
+            val wallExtBytes = wallExtWriter.finishBytes()
+            payloadOut.write(WALLPAPER_EXTRAS_TAG)
+            writeVarUintByte(wallExtBytes.size, payloadOut)
+            payloadOut.write(wallExtBytes)
+        }
         val payload = payloadOut.toByteArray()
 
         var isCompressed = false
@@ -503,7 +512,7 @@ internal object SettingsShareCodec {
         val notifications = if ((mask and ShareCategory.NOTIFICATIONS.bitMask) != 0) decodeNotifications(reader) else null
         val alarms = if ((mask and ShareCategory.ALARMS.bitMask) != 0) decodeAlarms(reader) else null
         val themes = if ((mask and ShareCategory.THEMES.bitMask) != 0) decodeThemes(reader) else null
-        val wallpaper = if ((mask and ShareCategory.WALLPAPER.bitMask) != 0) decodeWallpaper(reader) else null
+        var wallpaper = if ((mask and ShareCategory.WALLPAPER.bitMask) != 0) decodeWallpaper(reader) else null
         val personalization = if ((mask and ShareCategory.PERSONALIZATION.bitMask) != 0) decodePersonalization(reader) else null
         val appPreferences = if ((mask and ShareCategory.APP_PREFERENCES.bitMask) != 0) decodeAppPreferences(reader) else null
 
@@ -547,6 +556,10 @@ internal object SettingsShareCodec {
                         playSound = sound,
                     )
                 }
+            } else if (tag == WALLPAPER_EXTRAS_TAG) {
+                val extReader = BitReader(slice)
+                val showText = extReader.readBit()
+                wallpaper = wallpaper?.let { it.copy(style = it.style.copy(showText = showText)) }
             } else {
                 ignoredExtras++
             }

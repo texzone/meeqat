@@ -436,4 +436,48 @@ class SettingsShareCodecTest {
             assertEquals(0xFF and ShareCategory.WALLPAPER.bitMask.inv(), importedMask)
         }
     }
+
+    @Test
+    fun wallpaperShowTextFalseRoundTripsViaTlv12() {
+        val hiddenCode = SettingsShareCodec.encode(
+            settings = AppSettings(),
+            alarmRules = emptyList(),
+            alarmDefaults = AlarmDefaults(),
+            wallpaperStyle = WallpaperStyle(background = Background.SKIES, skies = listOf(NightSky.AURORA), showText = false),
+            appLanguageCode = null,
+            categories = setOf(ShareCategory.WALLPAPER),
+        )
+        val visibleCode = SettingsShareCodec.encode(
+            settings = AppSettings(),
+            alarmRules = emptyList(),
+            alarmDefaults = AlarmDefaults(),
+            wallpaperStyle = WallpaperStyle(background = Background.SKIES, skies = listOf(NightSky.AURORA), showText = true),
+            appLanguageCode = null,
+            categories = setOf(ShareCategory.WALLPAPER),
+        )
+        assertTrue(hiddenCode != visibleCode)
+
+        val decodedHidden = SettingsShareCodec.decode(hiddenCode)
+        assertEquals(0, decodedHidden.ignoredPlatformExtrasCount)
+        assertEquals(Background.SKIES, decodedHidden.wallpaper?.style?.background)
+        assertEquals(listOf(NightSky.AURORA), decodedHidden.wallpaper?.style?.skies)
+        assertFalse(decodedHidden.wallpaper?.style?.showText ?: true)
+
+        val decodedVisible = SettingsShareCodec.decode(visibleCode)
+        assertTrue(decodedVisible.wallpaper?.style?.showText ?: false)
+
+        val applied = SettingsShareCodec.apply(
+            bundle = decodedHidden,
+            selectedCategories = setOf(ShareCategory.WALLPAPER),
+            currentSettings = AppSettings(),
+            currentAlarmRules = emptyList(),
+            currentAlarmDefaults = AlarmDefaults(),
+            currentWallpaperStyle = WallpaperStyle(showText = true),
+            currentLanguageCode = null,
+            hasLocalCustomAudio = false,
+            hasLocalAlarmPhoto = false,
+            hasLocalWallpaperPhoto = false,
+        )
+        assertFalse(applied.wallpaperStyle.showText)
+    }
 }

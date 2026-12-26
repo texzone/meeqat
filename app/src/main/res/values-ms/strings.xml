@@ -344,6 +344,7 @@
     <string name="wall_photo">Pilih foto</string>
     <string name="wall_drag">Ketik atau seret untuk meletakkan teks. Tahan anak panah untuk mengulang. Jam dan amaran ialah anggaran.</string>
     <string name="wall_fit">Tunjukkan seluruh foto</string>
+    <string name="wall_show_text">Tunjukkan teks</string>
     <string name="wall_position">Letak teks</string>
     <string name="wall_left">Alih ke kiri</string>
     <string name="wall_up">Alih ke atas</string>

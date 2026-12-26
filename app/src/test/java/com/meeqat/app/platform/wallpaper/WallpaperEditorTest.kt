@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -129,5 +130,33 @@ class WallpaperEditorTest {
         assertTrue(saved().serif && saved().gold)
         assertTrue(saved().x > .5f)
         assertTrue(saved().y in 0.65f..0.70f)
+    }
+
+    @Test
+    fun togglingShowTextHidesTextControlsAndPersistsOnSave() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        fun saved() = runBlocking { context.wallpaperStyles().first() }
+        compose.setContent {
+            MeeqatTheme { Column { WallpaperEditor(AppSettings()) } }
+        }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Show text").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Show text").assertIsOn()
+        compose.onNodeWithText("Position text").assertExists()
+        compose.onNodeWithText("Serif").assertExists()
+        compose.onNodeWithText("Gold").assertExists()
+
+        compose.onNodeWithText("Show text").performClick().assertIsOff()
+        compose.onNodeWithText("Position text").assertDoesNotExist()
+        compose.onNodeWithText("Text size").assertDoesNotExist()
+        compose.onNodeWithText("Serif").assertDoesNotExist()
+        compose.onNodeWithText("Gold").assertDoesNotExist()
+
+        compose.onNodeWithText("Save and preview").performClick()
+        compose.waitUntil(5000) { !saved().showText }
+
+        compose.onNodeWithText("Show text").performClick().assertIsOn()
+        compose.onNodeWithText("Position text").assertExists()
+        compose.onNodeWithText("Serif").assertExists()
+        compose.onNodeWithText("Gold").assertExists()
     }
 }

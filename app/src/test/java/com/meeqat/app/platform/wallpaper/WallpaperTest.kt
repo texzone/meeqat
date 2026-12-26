@@ -261,4 +261,25 @@ class WallpaperTest {
         }
         assertEquals(3, colors.size)
     }
+
+    @Test
+    fun hidingTextSkipsDrawingLabelPersistsAndSkipsMinuteTicks() = runBlocking {
+        val label = at(times.dhuhr.minusSeconds(33 * 60)).label(context)
+        val hiddenBitmap = Bitmap.createBitmap(360, 800, Bitmap.Config.ARGB_8888)
+        val pureBitmap = Bitmap.createBitmap(360, 800, Bitmap.Config.ARGB_8888)
+        val bounds = Canvas(hiddenBitmap).drawWallpaper(WallpaperStyle(background = Background.NIGHT, showText = false), null, label)
+        Canvas(pureBitmap).drawWallpaper(WallpaperStyle(background = Background.NIGHT, showText = true), null, null)
+        assertTrue(bounds.isEmpty)
+        assertTrue(hiddenBitmap.sameAs(pureBitmap))
+
+        val countdown = at(times.dhuhr.minusSeconds(33 * 60))
+        assertEquals(countdown.sceneRefreshAt, countdown.nextRefreshAt(false))
+        assertEquals(countdown.refreshAt, countdown.nextRefreshAt(true))
+        assertTrue(countdown.nextRefreshAt(false).isAfter(countdown.nextRefreshAt(true)))
+
+        context.saveWallpaper(WallpaperStyle(background = Background.ARCHES, showText = false), null)
+        val saved = context.wallpaperStyles().first()
+        assertEquals(Background.ARCHES, saved.background)
+        assertFalse(saved.showText)
+    }
 }

@@ -344,6 +344,7 @@
     <string name="wall_photo">اختر صورة</string>
     <string name="wall_drag">انقر لتحديد الموضع أو اسحب للتحريك. اضغط مطولًا على السهم للتكرار. الساعة والتنبيهات تقريبية.</string>
     <string name="wall_fit">إظهار الصورة كاملة</string>
+    <string name="wall_show_text">إظهار النص</string>
     <string name="wall_position">موضع النص</string>
     <string name="wall_left">تحريك لليسار</string>
     <string name="wall_up">تحريك لأعلى</string>

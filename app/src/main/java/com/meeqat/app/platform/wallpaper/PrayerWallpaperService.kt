@@ -42,6 +42,7 @@ internal fun Context.wallpaperPreviewIntent() =
 internal class PositionTrial(val style: WallpaperStyle, val until: Long) {
     fun applyTo(saved: WallpaperStyle, now: Long): WallpaperStyle = if (now >= until) saved else saved.copy(
         x = style.x, y = style.y, inset = style.inset, size = style.size, serif = style.serif, gold = style.gold,
+        showText = style.showText,
     )
 
     companion object {
@@ -146,9 +147,9 @@ class PrayerWallpaperService : WallpaperService() {
                             style = if (trial != null && !isPreview && showingLockScreen()) {
                                 trial.applyTo(selected, SystemClock.elapsedRealtime())
                             } else selected
-                            label = timer.label(localized())
+                            label = if (style.showText) timer.label(localized()) else null
                             draw()
-                            val nextTick = timer.refreshAt.toEpochMilli() - System.currentTimeMillis()
+                            val nextTick = timer.nextRefreshAt(style.showText).toEpochMilli() - System.currentTimeMillis()
                             val remaining = (trial?.until ?: 0L) - SystemClock.elapsedRealtime()
                             delay((if (remaining > 0) minOf(nextTick, remaining) else nextTick).coerceAtLeast(1))
                         }

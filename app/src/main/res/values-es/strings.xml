@@ -344,6 +344,7 @@
     <string name="wall_photo">Elegir foto</string>
     <string name="wall_drag">Toca o arrastra. Mantén pulsada una flecha para repetir. El reloj y los avisos son aproximados.</string>
     <string name="wall_fit">Mostrar foto completa</string>
+    <string name="wall_show_text">Mostrar texto</string>
     <string name="wall_position">Colocar texto</string>
     <string name="wall_left">Mover a la izquierda</string>
     <string name="wall_up">Subir</string>

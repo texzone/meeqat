@@ -344,6 +344,7 @@
     <string name="wall_photo">Foto wählen</string>
     <string name="wall_drag">Tippen oder ziehen. Halte einen Pfeil für mehrere Schritte gedrückt. Uhr und Hinweise sind Näherungen.</string>
     <string name="wall_fit">Ganzes Foto anzeigen</string>
+    <string name="wall_show_text">Text anzeigen</string>
     <string name="wall_position">Text platzieren</string>
     <string name="wall_left">Nach links</string>
     <string name="wall_up">Nach oben</string>

@@ -54,6 +54,7 @@ internal data class WallpaperStyle(
     val fitPhoto: Boolean = true,
     val skies: List<NightSky> = emptyList(),
     val firstSlot: Long = 0,
+    val showText: Boolean = true,
 ) : Serializable {
     fun skyAt(slot: Long): NightSky? {
         if (background != Background.SKIES || skies.isEmpty()) return null
@@ -73,6 +74,7 @@ private val cropKey = intPreferencesKey("crop")
 private val sizeKey = intPreferencesKey("size")
 private val serifKey = booleanPreferencesKey("serif")
 private val goldKey = booleanPreferencesKey("gold")
+private val showTextKey = booleanPreferencesKey("show_text")
 private val revisionKey = intPreferencesKey("revision")
 private val Context.photoFile get() = AtomicFile(File(filesDir, "wallpaper.jpg"))
 
@@ -96,6 +98,7 @@ internal fun Context.wallpaperStyles() = wallpaperStore.data.map { prefs ->
         firstSlot = prefs[firstSlotKey] ?: 0,
         // Keep the framing of a previously saved wallpaper until the user changes it.
         fitPhoto = prefs[fitKey] ?: (prefs[sceneKey] != Background.PHOTO.name),
+        showText = prefs[showTextKey] ?: true,
     )
 }
 
@@ -134,6 +137,7 @@ internal suspend fun Context.saveWallpaper(style: WallpaperStyle, photo: Bitmap?
         it[sizeKey] = style.size
         it[serifKey] = style.serif
         it[goldKey] = style.gold
+        it[showTextKey] = style.showText
         // A replacement photo can have the same style.
         if (style.background == Background.PHOTO && photo != null) it[revisionKey] = (it[revisionKey] ?: 0) + 1
     }

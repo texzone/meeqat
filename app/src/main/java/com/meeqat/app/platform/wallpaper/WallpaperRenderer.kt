@@ -32,9 +32,9 @@ internal class WallpaperCountdown(schedule: PrayerSchedule) {
     private val start = schedule.starts.getValue(prayer)
     private val remaining = (start.toEpochMilli() - schedule.now.toEpochMilli()).coerceAtLeast(1)
     val minutes = (remaining + 59_999) / 60_000
-    val refreshAt: Instant = minOf(
-        schedule.refreshAt, schedule.sceneRefreshAt ?: schedule.refreshAt, start.minusSeconds((minutes - 1) * 60),
-    )
+    val sceneRefreshAt: Instant = minOf(schedule.refreshAt, schedule.sceneRefreshAt ?: schedule.refreshAt)
+    val refreshAt: Instant = minOf(sceneRefreshAt, start.minusSeconds((minutes - 1) * 60))
+    fun nextRefreshAt(showText: Boolean): Instant = if (showText) refreshAt else sceneRefreshAt
     private val customName = schedule.settings.customNameOrNull(prayer)
 
     fun label(context: Context): WallpaperLabel {
@@ -107,7 +107,7 @@ internal fun Canvas.drawWallpaper(style: WallpaperStyle, image: Bitmap?, label: 
     w: Float = width.toFloat(), h: Float = height.toFloat(),
 ): RectF {
     drawBackground(style, image, w, h)
-    if (label == null) return RectF()
+    if (!style.showText || label == null) return RectF()
     return WallpaperLine(style, label, w, h).draw(this, style)
 }
 

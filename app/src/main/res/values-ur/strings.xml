@@ -344,6 +344,7 @@
     <string name="wall_photo">تصویر منتخب کریں</string>
     <string name="wall_drag">ٹیپ کریں یا گھسیٹیں۔ بار بار حرکت کے لیے تیر دبائے رکھیں۔ گھڑی اور اطلاعات کی جگہ تخمینی ہے۔</string>
     <string name="wall_fit">مکمل تصویر دکھائیں</string>
+    <string name="wall_show_text">عبارت دکھائیں</string>
     <string name="wall_position">عبارت کی جگہ</string>
     <string name="wall_left">بائیں منتقل کریں</string>
     <string name="wall_up">اوپر منتقل کریں</string>

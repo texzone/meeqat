@@ -344,6 +344,7 @@
     <string name="wall_photo">Pilih foto</string>
     <string name="wall_drag">Ketuk atau seret untuk mengatur posisi. Tahan panah untuk mengulang. Jam dan notifikasi hanya perkiraan.</string>
     <string name="wall_fit">Tampilkan seluruh foto</string>
+    <string name="wall_show_text">Tampilkan teks</string>
     <string name="wall_position">Atur posisi teks</string>
     <string name="wall_left">Geser ke kiri</string>
     <string name="wall_up">Geser ke atas</string>
