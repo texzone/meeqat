@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,6 +84,7 @@ import com.meeqat.app.BuildConfig
 import com.meeqat.app.R
 import com.meeqat.app.data.updater.GitHubReleaseClient
 import com.meeqat.app.data.updater.GitHubReleaseInfo
+import com.meeqat.app.data.updater.ReleaseNotesMarkdown
 import com.meeqat.app.domain.model.AlarmDefaults
 import com.meeqat.app.domain.model.AppSettings
 import com.meeqat.app.domain.model.CalculationMethodOption
@@ -515,17 +517,35 @@ private fun UpdateStatus(updaterState: UpdaterUiState, reliability: ReliabilityS
         )
         is UpdaterUiState.Available -> {
             val rel = updaterState.release
+            val locale = LocalConfiguration.current.locales[0]
+            val meta = remember(rel.publishedAt, rel.apkAsset?.sizeBytes, locale) {
+                buildList {
+                    ReleaseNotesMarkdown.formatPublishedDate(rel.publishedAt, locale)?.let(::add)
+                    rel.apkAsset?.sizeBytes?.takeIf { it > 0L }?.let { bytes ->
+                        add(Formatter.formatShortFileSize(context, bytes))
+                    }
+                }.joinToString(" · ")
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(ObsidianElevated)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(R.string.available) + " · ${rel.tagName}", style = MeeqatTypography.titleMedium, color = ChampagneGold)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        stringResource(R.string.available) + " · ${rel.tagName}",
+                        style = MeeqatTypography.titleMedium,
+                        color = ChampagneGold,
+                    )
+                    if (meta.isNotEmpty()) {
+                        Text(meta, style = MeeqatTypography.labelSmall, color = MutedIvory)
+                    }
+                }
                 if (rel.body.isNotBlank()) {
-                    Text(rel.body.take(360), style = MeeqatTypography.labelSmall, color = MutedIvory)
+                    ReleaseNotesView(markdown = rel.body)
                 }
                 Button(
                     onClick = { onDownloadUpdate(rel) },
