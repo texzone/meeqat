@@ -10,6 +10,7 @@ import com.meeqat.app.data.updater.SkyAlbum
 import com.meeqat.app.ui.screens.SkyPicker
 import com.meeqat.app.ui.theme.MeeqatTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -92,5 +93,18 @@ class SkyPickerTest {
         filter("Downloaded · 2", "All")
         compose.onNodeWithText("Use selection (2)").performClick()
         assertEquals(local, result)
+    }
+
+    @Test
+    fun randomizeOrderShufflesSelectedSkiesWithoutDisablingRotation() {
+        val initial = listOf(NightSky.FOREST_CANOPY, NightSky.PERSEIDS, NightSky.STAR_TRAILS, NightSky.POLAR_NIGHT, NightSky.AURORA)
+        show(initial)
+        compose.onNodeWithText("Change at each prayer").assertIsOn()
+        compose.onNodeWithText("Randomize order").performClick()
+        compose.onNodeWithText("Change at each prayer").assertIsOn()
+        compose.onNodeWithText("Use selection (5)").performClick()
+        assertEquals(initial.toSet(), result?.toSet())
+        assertEquals(initial.size, result?.size)
+        assertNotEquals(initial, result)
     }
 }

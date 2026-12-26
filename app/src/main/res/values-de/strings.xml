@@ -437,6 +437,7 @@
     <string name="sky_cloud_falls">Wolkenfall</string>
     <string name="sky_selected">%1$d im Wechsel</string>
     <string name="sky_rotation">Bei jedem Gebet wechseln</string>
+    <string name="sky_randomize">Zufällige Reihenfolge</string>
     <string name="sky_aurora">Polarlichttal</string>
     <string name="sky_eclipse">Totale Finsternis</string>
     <string name="sky_dunes">Monddünen</string>

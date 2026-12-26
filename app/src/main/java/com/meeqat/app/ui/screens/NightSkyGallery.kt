@@ -186,6 +186,25 @@ internal fun SkyPicker(
                 Text(stringResource(R.string.sky_rotation), style = MeeqatTypography.titleMedium, color = IvoryText)
                 Text(hint, style = MeeqatTypography.labelMedium, color = MutedIvory)
             }
+            if (rotating && choices.size >= 2) {
+                OutlinedButton(
+                    onClick = {
+                        val next = choices.shuffled().toMutableList()
+                        if (next == choices) {
+                            val tmp = next[0]
+                            next[0] = next[1]
+                            next[1] = tmp
+                        }
+                        choices = next
+                    },
+                    enabled = idle,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Icon(Icons.Rounded.Shuffle, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.sky_randomize), style = MeeqatTypography.labelMedium)
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {

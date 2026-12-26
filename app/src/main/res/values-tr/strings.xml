@@ -437,6 +437,7 @@
     <string name="sky_cloud_falls">Bulut şelalesi</string>
     <string name="sky_selected">%1$d görsel dönüşümlü</string>
     <string name="sky_rotation">Her namazda değiştir</string>
+    <string name="sky_randomize">Sırayı karıştır</string>
     <string name="sky_aurora">Kutup ışıkları vadisi</string>
     <string name="sky_eclipse">Tam tutulma</string>
     <string name="sky_dunes">Ay ışığında kumullar</string>

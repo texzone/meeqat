@@ -437,6 +437,7 @@
     <string name="sky_cloud_falls">شلال السحاب</string>
     <string name="sky_selected">%1$d بالتناوب</string>
     <string name="sky_rotation">تغيير عند كل صلاة</string>
+    <string name="sky_randomize">ترتيب عشوائي</string>
     <string name="sky_aurora">وادي الشفق القطبي</string>
     <string name="sky_eclipse">كسوف كلي</string>
     <string name="sky_dunes">كثبان قمرية</string>

@@ -109,4 +109,24 @@ class NightSkiesTest {
         context.saveWallpaper(WallpaperStyle(), null)
         assertTrue(context.wallpaperStyles().first().skies.isEmpty())
     }
+
+    @Test
+    fun shuffledSkiesPreservesSelectionChangesCurrentSkyAndNoOpsForSingleSky() {
+        val five = listOf(NightSky.FOREST_CANOPY, NightSky.PERSEIDS, NightSky.STAR_TRAILS, NightSky.POLAR_NIGHT, NightSky.AURORA)
+        val multi = WallpaperStyle(background = Background.SKIES, skies = five, firstSlot = 100L)
+        val shuffled = multi.shuffledSkies(102L, kotlin.random.Random(42))
+        assertEquals(five.toSet(), shuffled.skies.toSet())
+        assertEquals(five.size, shuffled.skies.size)
+        assertNotEquals(five, shuffled.skies)
+        assertEquals(102L, shuffled.firstSlot)
+        assertNotEquals(multi.skyAt(102L), shuffled.skyAt(102L))
+
+        val two = WallpaperStyle(background = Background.SKIES, skies = listOf(NightSky.AURORA, NightSky.ECLIPSE), firstSlot = 50L)
+        val shuffledTwo = two.shuffledSkies(50L, kotlin.random.Random(1))
+        assertEquals(NightSky.ECLIPSE, shuffledTwo.skyAt(50L))
+        assertEquals(listOf(NightSky.ECLIPSE, NightSky.AURORA), shuffledTwo.skies)
+
+        val single = WallpaperStyle(background = Background.SKIES, skies = listOf(NightSky.AURORA), firstSlot = 50L)
+        assertEquals(single, single.shuffledSkies(55L))
+    }
 }

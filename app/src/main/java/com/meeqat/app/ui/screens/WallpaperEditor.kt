@@ -13,17 +13,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -177,6 +182,17 @@ internal fun WallpaperEditor(settings: AppSettings) {
     }
     SettingLink(stringResource(R.string.wall_skies), gallerySummary, Icons.Rounded.AutoAwesome) {
         if (!saving) browsing = true
+    }
+    if (style.background == Background.SKIES && style.skies.size >= 2) {
+        OutlinedButton(
+            onClick = { draft = style.shuffledSkies(snapshot.prayerSlot) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !saving,
+        ) {
+            Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.sky_randomize))
+        }
     }
     val ready = !saving && (!(photo || sky != null) || image != null)
     if (photo) {

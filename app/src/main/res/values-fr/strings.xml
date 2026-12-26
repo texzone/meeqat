@@ -437,6 +437,7 @@
     <string name="sky_cloud_falls">Cascade de nuages</string>
     <string name="sky_selected">%1$d en rotation</string>
     <string name="sky_rotation">Changer à chaque prière</string>
+    <string name="sky_randomize">Ordre aléatoire</string>
     <string name="sky_aurora">Vallée boréale</string>
     <string name="sky_eclipse">Éclipse totale</string>
     <string name="sky_dunes">Dunes au clair de lune</string>

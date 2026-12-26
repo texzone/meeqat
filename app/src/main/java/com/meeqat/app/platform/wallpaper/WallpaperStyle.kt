@@ -25,6 +25,7 @@ import com.meeqat.app.ui.screens.TodayScene
 import com.meeqat.app.ui.screens.decodeScene
 import java.io.File
 import java.io.Serializable
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -59,6 +60,24 @@ internal data class WallpaperStyle(
     fun skyAt(slot: Long): NightSky? {
         if (background != Background.SKIES || skies.isEmpty()) return null
         return skies[Math.floorMod(slot - firstSlot, skies.size.toLong()).toInt()]
+    }
+
+    fun shuffledSkies(slot: Long, random: Random = Random.Default): WallpaperStyle {
+        if (background != Background.SKIES || skies.size < 2) return this
+        val current = skyAt(slot)
+        val next = skies.shuffled(random).toMutableList()
+        if (next.first() == current) {
+            val swapIdx = random.nextInt(1, next.size)
+            val tmp = next[0]
+            next[0] = next[swapIdx]
+            next[swapIdx] = tmp
+        }
+        if (next == skies && next.size >= 3) {
+            val tmp = next[1]
+            next[1] = next[2]
+            next[2] = tmp
+        }
+        return copy(skies = next, firstSlot = slot)
     }
 }
 

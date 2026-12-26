@@ -437,6 +437,7 @@
     <string name="sky_cloud_falls">Air terjun awan</string>
     <string name="sky_selected">%1$d bergantian</string>
     <string name="sky_rotation">Ganti setiap waktu salat</string>
+    <string name="sky_randomize">Acak urutan</string>
     <string name="sky_aurora">Lembah aurora</string>
     <string name="sky_eclipse">Gerhana total</string>
     <string name="sky_dunes">Gurun rembulan</string>

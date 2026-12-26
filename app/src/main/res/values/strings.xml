@@ -437,6 +437,7 @@
     <string name="sky_cloud_falls">Cloud Falls</string>
     <string name="sky_selected">%1$d in rotation</string>
     <string name="sky_rotation">Change at each prayer</string>
+    <string name="sky_randomize">Randomize order</string>
     <string name="sky_aurora">Aurora Vale</string>
     <string name="sky_eclipse">Total Eclipse</string>
     <string name="sky_dunes">Moonlit Dunes</string>
